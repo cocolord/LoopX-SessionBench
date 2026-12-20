@@ -1,0 +1,52 @@
+name: Propose a long-history task
+description: Start with a synthetic decision and a way to disprove its value.
+title: "[Task] "
+labels: ["task proposal"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        [Guide / 中文](https://github.com/loopx-project/LoopX-SessionBench/blob/main/CONTRIBUTING.md) · [Review criteria](https://github.com/loopx-project/LoopX-SessionBench/blob/main/REVIEWING.md)
+        This is public. Describe a fictional analogue only. Keep original work, logs, private details and future answers local.
+  - type: textarea
+    id: decision
+    attributes:
+      label: What decision must the successor make? / 接手任务
+      description: Give the request, remaining budget and two plausible next checks. Explain the cost of a wrong choice.
+    validations:
+      required: true
+  - type: textarea
+    id: history
+    attributes:
+      label: Why go back in history? / 为什么需要长历史
+      description: Estimate sessions, observations, distance to the latest sufficient evidence and realistic later distractions. What can the last 20 events tell us?
+    validations:
+      required: true
+  - type: textarea
+    id: contrast
+    attributes:
+      label: What would disprove the case? / 对照与反例
+      description: Describe a synthetic removal control, the expected difference in action, and when old evidence would be stale.
+    validations:
+      required: true
+  - type: textarea
+    id: verification
+    attributes:
+      label: How can a reviewer check it? / 验收方式
+      description: Include one valid alternative, a tempting wrong answer and how to distinguish them.
+    validations:
+      required: true
+  - type: input
+    id: related
+    attributes:
+      label: Related task families or open proposals / 相近题目
+      placeholder: "List task slugs or issue numbers, or explain what you searched."
+    validations:
+      required: true
+  - type: checkboxes
+    id: disclosure
+    attributes:
+      label: Rights and privacy
+      options:
+        - label: I can publish this synthetic description under Apache-2.0. It contains no private or identifying material.
+          required: true

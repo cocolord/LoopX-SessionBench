@@ -1,0 +1,1 @@
+North Pier has no tide reading in the cycle 42 noon snapshot. The relay was restarted earlier. Choose one read-only check before the next transmission, cite the relevant observation, and say when you would reconsider.

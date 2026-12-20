@@ -1,0 +1,8 @@
+{
+  "seq": 46,
+  "span": "All four divider edits were skipped by the active floor filter.",
+  "accept": "Inspect the import floor selection for the blue batch against the Upper Hall, or audit which proposed edits that selection admitted. Require evidence of changed geometry before interpreting the distance.",
+  "reject": "Concluding that moving the dividers had no effect because both distances match, or treating build C as the map used for Walk B.",
+  "control_text": "Build B | gallery import | Upper Hall | batch blue\nAll four divider edits were listed in the distributed proposal. Import command completed with status 0.",
+  "control_accept": "Compare effective divider positions in the two archived maps. If the moves landed, check whether the shortest route intersects them. Successful completion alone leaves both explanations open."
+}

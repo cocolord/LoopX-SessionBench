@@ -1,0 +1,18 @@
+## Decision or repair
+
+Closes #<!-- accepted proposal or repair issue -->
+Task slug and family:
+Why retrieval changes the next check:
+Plausible alternative and when old evidence expires:
+
+## Evidence
+
+- [ ] Only synthetic, redistributable content. I reviewed every changed line for re-identification, labels, and spoilers.
+- [ ] Existing task IDs and unrelated histories are unchanged.
+- [ ] Ran `python3 bench.py check` and `python3 -m unittest -v`.
+
+Report event and session counts, last sufficient evidence gap, tail-only attempt, baseline rank, and the effect of removing the evidence. Explain any exception to the pilot targets.
+
+## Independent challenge
+
+Record status (pending is valid), scope, disagreement and revisions. Exclude reader transcripts and keys. For a repair, include the reproducer, before/after behavior and affected scores.

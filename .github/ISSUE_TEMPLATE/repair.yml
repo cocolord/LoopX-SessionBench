@@ -1,0 +1,25 @@
+name: Challenge or repair a task
+description: Report an ambiguous judgment, leaked answer, shortcut or regression.
+title: "[Repair] "
+labels: ["task repair"]
+body:
+  - type: input
+    id: task
+    attributes:
+      label: Task slug and Git revision
+    validations:
+      required: true
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: How to reproduce using public synthetic observations
+      description: Cite the view and sequence numbers. Do not include private transcripts or credentials.
+    validations:
+      required: true
+  - type: textarea
+    id: impact
+    attributes:
+      label: What should change and why?
+      description: Explain the alternative action, incorrect score or affected release. Suggest a regression check.
+    validations:
+      required: true

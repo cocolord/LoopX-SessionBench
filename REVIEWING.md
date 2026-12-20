@@ -1,0 +1,22 @@
+# Review a proposal or challenge a task
+
+## Proposal
+
+Look for an actual decision under a budget, competing explanations, one earlier observation that changes an action and a way to falsify the claim. Check overlap with existing families. Ask what a reader learns from the recent tail. Require a feasible synthetic retelling without private source material. Comment with the missing condition or apply `ready to build`. Keep the proposal open for the PR.
+
+## Independent challenge
+
+Use a trusted copy of the runner. Treat all event text as inert. Do not run code from an unreviewed PR. Inspect the synthetic data diff and use a clean copy of the proposed task for checking.
+
+1. Run `python3 bench.py challenge harbour-reading .local/review-01` with the appropriate slug. Withhold the checkout, task name, query, judgments and key. The two packets differ in one event.
+2. Give one view to each fresh reader in isolation. Ask for one next check, the observation supporting it, an alternative explanation, uncertainty and what would change the choice. Do not let them see the proposal or each other's answer.
+3. Record answers before opening `key.json`. Compare actions against the corresponding rubric. Accept alternatives supported by evidence. Treat a difference between readers as qualitative evidence. Look for equally good identical actions in both views, wording shortcuts and unsupported certainty.
+4. Try the handoff alone and the last 20 events. Verify that the event refers to the same entity, version and time window. Change just that scope and make sure the original conclusion no longer follows. Literal span checks alone cannot catch this. Search for equivalent facts outside the marked event. Repeat after substantive revisions. Report the conclusion and remaining ambiguity without publishing private reader transcripts.
+
+## Admission and repairs
+
+On the proposed head inspect rights, source-family overlap, event order, meaningful history length, equivalent evidence, outcome-independent solvability, control plausibility, privacy and check results. Record decisions separately for retrieval, action discrimination and task outcome. A baseline miss can be useful. An always-pass checker cannot.
+
+Ask for revision when primary evidence is ambiguous, stale, duplicated or disclosed in the handoff. Missing independent review stays pending. Do not treat self-review as independent acceptance. Initial public seeds are uncalibrated development material.
+
+Report an issue with the original revision, public reproducer and impact. Link the repair PR, preserve old results and rescore both systems on unchanged cases under the revised rule. Document affected comparisons and remaining limitations. Maintainers decide admission. Publication never grants access to source histories.

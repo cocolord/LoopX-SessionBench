@@ -1,0 +1,1 @@
+The gallery report gives 86 m for both walks to the Upper Hall despite the four proposed divider moves. Choose one inspection before another simulation. Cite the prior observation that justifies it and explain what could change your choice.
