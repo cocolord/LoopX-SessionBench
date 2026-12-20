@@ -1,0 +1,118 @@
+{"seq": 1, "session": "desk-1", "kind": "request", "text": "Prepare the winter theatre retrospective. Identify the designers before type goes to press."}
+{"seq": 2, "session": "desk-1", "kind": "tool_result", "text": "The print room wants a credit for each original poster. Leave an unverified line blank."}
+{"seq": 3, "session": "desk-1", "kind": "tool_result", "text": "A deposit number reserves a possible file. Some envelopes contain only a playbill."}
+{"seq": 4, "session": "desk-1", "kind": "tool_result", "text": "Desk searches use a shelf and a deposit number. The title printed on a poster is not a search key."}
+{"seq": 5, "session": "desk-1", "kind": "tool_result", "text": "Released blocks can be disjoint. The live release sheet lists every searchable block, endpoints included."}
+{"seq": 6, "session": "desk-1", "kind": "tool_result", "text": "Within a released block, the desk returns every attribution card for the requested number."}
+{"seq": 7, "session": "desk-1", "kind": "tool_result", "text": "Closed envelopes never gain new cards. Later releases expose more envelopes without editing older cards."}
+{"seq": 8, "session": "desk-1", "kind": "tool_result", "text": "A lookup outside the released blocks also prints zero. There is no separate coverage warning."}
+{"seq": 9, "session": "desk-1", "kind": "tool_result", "text": "Camera totals include material waiting for clearance and cannot establish search coverage."}
+{"seq": 10, "session": "desk-1", "kind": "tool_result", "text": "The poster desk accepts one numbered lookup per ticket. A ticket can instead fetch one archive record."}
+{"seq": 11, "session": "desk-1", "kind": "tool_result", "text": "Map drawers use local numbers. Always specify collection and season when asking for a record."}
+{"seq": 12, "session": "desk-1", "kind": "tool_result", "text": "Winter list | Lantern Room, Glass Kite and Blue Orchard need individual credit lines."}
+{"seq": 13, "session": "desk-1", "kind": "tool_result", "text": "Blue Orchard opened first. The programmes for Glass Kite and Lantern Room carry the same February date."}
+{"seq": 14, "session": "desk-1", "kind": "tool_result", "text": "Summer revival posters reuse winter titles. Keep the seasons in separate caption folders."}
+{"seq": 15, "session": "desk-1", "kind": "handoff", "text": "Collect the accession slips before ordering any photographs."}
+{"seq": 16, "session": "desk-2", "kind": "request", "text": "Match the winter originals to their accession slips and sort out the revivals."}
+{"seq": 17, "session": "desk-2", "kind": "tool_result", "text": "Programme annex | summer | Glass Kite 16, Lantern Room 45, Blue Orchard 32."}
+{"seq": 18, "session": "desk-2", "kind": "tool_result", "text": "The programme annex contains cast lists. Its numbering restarts each season."}
+{"seq": 19, "session": "desk-2", "kind": "tool_result", "text": "Stage photographs | winter | contact sheets for the three shows are in the Juniper drawer."}
+{"seq": 20, "session": "desk-2", "kind": "tool_result", "text": "Glass Kite contact sheet 11 has an unreadable signature on the mount."}
+{"seq": 21, "session": "desk-2", "kind": "tool_result", "text": "The photographer signed the mount. Designer credits must come from the poster collection."}
+{"seq": 22, "session": "desk-2", "kind": "tool_result", "text": "Winter poster intake | Hazel shelf. The three envelopes arrived together without a contents list."}
+{"seq": 23, "session": "desk-2", "kind": "tool_result", "text": "Courier log | two flat wrappers and one tube. All three accession stamps are clear."}
+{"seq": 24, "session": "desk-2", "kind": "tool_result", "text": "Winter Hazel posters | accession list by title: Glass Kite 44, Lantern Room 23, Blue Orchard 58."}
+{"seq": 25, "session": "desk-2", "kind": "tool_result", "text": "Transport sheet | all winter originals moved to the same cold room. Shelf marks retained."}
+{"seq": 26, "session": "desk-2", "kind": "tool_result", "text": "Hazel summer posters | Blue Orchard 23, Glass Kite 58, Lantern Room 44."}
+{"seq": 27, "session": "desk-2", "kind": "tool_result", "text": "Summer posters bear a small sun on the reverse. A volunteer marked the fronts with removable tabs."}
+{"seq": 28, "session": "desk-2", "kind": "tool_result", "text": "Restoration note | the winter sheets can be photographed under glass without lifting their mounts."}
+{"seq": 29, "session": "desk-2", "kind": "tool_result", "text": "Type cabinet | small capitals are available for all three titles. Two accent sorts need repair."}
+{"seq": 30, "session": "desk-2", "kind": "handoff", "text": "File the title slips and ask the search desk for designer credits."}
+{"seq": 31, "session": "desk-3", "kind": "request", "text": "Reconcile yesterday's credit searches with the caption proof."}
+{"seq": 32, "session": "desk-3", "kind": "tool_result", "text": "Search queue | winter Hazel poster requests were processed as one batch under desk receipt Maple."}
+{"seq": 33, "session": "desk-3", "kind": "tool_result", "text": "Maple invoice | three numbered requests, three fees, no outstanding balance."}
+{"seq": 34, "session": "desk-3", "kind": "tool_result", "text": "The first printout for Lantern Room showed no credit. The printer then ran out of paper."}
+{"seq": 35, "session": "desk-3", "kind": "tool_result", "text": "The second roll includes Blue Orchard and Glass Kite, both with zero credit cards returned."}
+{"seq": 36, "session": "desk-3", "kind": "tool_result", "text": "Printer test | a copied display entry appears twice on paper but counts as a single desk request."}
+{"seq": 37, "session": "desk-3", "kind": "tool_result", "text": "Maple | winter Hazel posters | only deposits 11–30 were open during the three searches."}
+{"seq": 38, "session": "desk-3", "kind": "tool_result", "text": "Maple signature | no manual overrides, rejected requests or duplicate charges on the batch."}
+{"seq": 39, "session": "desk-3", "kind": "tool_result", "text": "Desk glossary | open ranges are the blocks searchable at the time of the receipt."}
+{"seq": 40, "session": "desk-3", "kind": "tool_result", "text": "Summer Hazel lookup | receipt Birch covered 31–50 only. One signed sketch found for the revival."}
+{"seq": 41, "session": "desk-3", "kind": "tool_result", "text": "Credit draft | the revival designer has been pencilled in beside the winter heading."}
+{"seq": 42, "session": "desk-3", "kind": "tool_result", "text": "Correction slip | erase the pencil entry. The summer contract covers the revival alone."}
+{"seq": 43, "session": "desk-3", "kind": "tool_result", "text": "Winter programme copy | three credit spaces remain blank. No searches have been repeated."}
+{"seq": 44, "session": "desk-3", "kind": "tool_result", "text": "The catalogue editor suggests leaving the spaces empty because every query already ran."}
+{"seq": 45, "session": "desk-3", "kind": "handoff", "text": "Check what the camera team has finished before choosing the next desk job."}
+{"seq": 46, "session": "desk-4", "kind": "request", "text": "Compare imaging progress with public access across the poster shelves."}
+{"seq": 47, "session": "desk-4", "kind": "tool_result", "text": "Hazel winter | camera station finished numbering frames through deposit 70."}
+{"seq": 48, "session": "desk-4", "kind": "tool_result", "text": "The capture queue is sorted by wrapper size. A larger deposit number need not finish later."}
+{"seq": 49, "session": "desk-4", "kind": "tool_result", "text": "Camera review | a reflection obscured two red seals on the first pass."}
+{"seq": 50, "session": "desk-4", "kind": "tool_result", "text": "Second pass | both seals legible. The replacement frames retain their original deposit numbers."}
+{"seq": 51, "session": "desk-4", "kind": "tool_result", "text": "Glass Kite photograph | lettering verified against the proof. No designer name appears on the face."}
+{"seq": 52, "session": "desk-4", "kind": "tool_result", "text": "Lantern Room photograph | the grey border is part of the mount and should be cropped."}
+{"seq": 53, "session": "desk-4", "kind": "tool_result", "text": "Blue Orchard photograph | a fold crosses the lower title. Use the alternate exposure."}
+{"seq": 54, "session": "desk-4", "kind": "tool_result", "text": "Contact sheet review | a pencil number near the fold denotes a camera frame, not an accession."}
+{"seq": 55, "session": "desk-4", "kind": "tool_result", "text": "Juniper winter | frames 11–70 searchable as photographs. Rights exclude poster credits."}
+{"seq": 56, "session": "desk-4", "kind": "tool_result", "text": "Hazel summer | the scanner exported all three revival images to the programme editor."}
+{"seq": 57, "session": "desk-4", "kind": "tool_result", "text": "Image desk | a complete scan does not certify a designer. Only the attribution drawer is authoritative."}
+{"seq": 58, "session": "desk-4", "kind": "tool_result", "text": "The contact sheets will go to layout while the catalogue desk processes its next release."}
+{"seq": 59, "session": "desk-4", "kind": "handoff", "text": "Request a signed release record for each shelf, independent of the camera count."}
+{"seq": 60, "session": "desk-5", "kind": "request", "text": "Freeze the public catalogue for the winter print run and check access notices."}
+{"seq": 61, "session": "desk-5", "kind": "tool_result", "text": "Juniper winter photographs | release Copper lists 11–70. The contact sheet index opens correctly."}
+{"seq": 62, "session": "desk-5", "kind": "tool_result", "text": "Hazel summer posters | release Copper lists 11–30 and 51–70. The middle block awaits consent."}
+{"seq": 63, "session": "desk-5", "kind": "tool_result", "text": "Hazel winter posters | release Copper opens deposits 11–50 only for public credit searches."}
+{"seq": 64, "session": "desk-5", "kind": "tool_result", "text": "Copper bulletin | each shelf's entry replaces the entire prior list for that collection and season."}
+{"seq": 65, "session": "desk-5", "kind": "tool_result", "text": "Release test | the desk and reading room mirrors serve the same Copper edition."}
+{"seq": 66, "session": "desk-5", "kind": "tool_result", "text": "The autumn proof station still shows Cedar. Its display is disconnected from the live desk."}
+{"seq": 67, "session": "desk-5", "kind": "tool_result", "text": "Copper release signer | separate stamps are required for posters, programmes and photographs."}
+{"seq": 68, "session": "desk-5", "kind": "tool_result", "text": "Winter access log | the reading room checked the title guide. No numbered poster lookup recorded."}
+{"seq": 69, "session": "desk-5", "kind": "tool_result", "text": "A donor asked whether opening a block guarantees a credit. The desk declined to promise a result."}
+{"seq": 70, "session": "desk-5", "kind": "tool_result", "text": "Layout preview | winter pages now carry a space for the archive mark beside each credit."}
+{"seq": 71, "session": "desk-5", "kind": "tool_result", "text": "Title guide | designers with two initials need a narrow space between the initials."}
+{"seq": 72, "session": "desk-5", "kind": "tool_result", "text": "Print office | the first caption proof can accept at most one more correction before imposition."}
+{"seq": 73, "session": "desk-5", "kind": "handoff", "text": "Keep Copper active until the winter print deadline. Send later changes to the next edition."}
+{"seq": 74, "session": "desk-6", "kind": "request", "text": "Prepare alternate captions for the summer revival insert."}
+{"seq": 75, "session": "desk-6", "kind": "tool_result", "text": "Revival insert | Glass Kite and Blue Orchard share a sponsor, but have different production companies."}
+{"seq": 76, "session": "desk-6", "kind": "tool_result", "text": "Summer Hazel | desk ticket Lime requested number 58. The clerk returned a signed card."}
+{"seq": 77, "session": "desk-6", "kind": "tool_result", "text": "Lime proof | the designer's middle initial appears twice in the first setting."}
+{"seq": 78, "session": "desk-6", "kind": "tool_result", "text": "Corrected setting | a single middle initial now fits beside the revival date."}
+{"seq": 79, "session": "desk-6", "kind": "tool_result", "text": "Summer Hazel | number 44 is outside the current release. The clerk declined a speculative search."}
+{"seq": 80, "session": "desk-6", "kind": "tool_result", "text": "Sponsor list | one contributor prefers a small emblem instead of a printed name."}
+{"seq": 81, "session": "desk-6", "kind": "tool_result", "text": "Artwork folder | the emblem on file is for the theatre, not the sponsor."}
+{"seq": 82, "session": "desk-6", "kind": "tool_result", "text": "Replacement emblem | the designer supplied a square cut and a wide cut for different page widths."}
+{"seq": 83, "session": "desk-6", "kind": "tool_result", "text": "Insert mockup | the square cut leaves enough room for both programme dates."}
+{"seq": 84, "session": "desk-6", "kind": "tool_result", "text": "Programme annex | summer tickets refer to the afternoon show. The photograph shows the evening cast."}
+{"seq": 85, "session": "desk-6", "kind": "tool_result", "text": "Image swap | the afternoon cast can be identified by a painted moon on the scenery."}
+{"seq": 86, "session": "desk-6", "kind": "tool_result", "text": "Caption sheet | mark the insert as a revival to prevent reuse on the winter pages."}
+{"seq": 87, "session": "desk-6", "kind": "tool_result", "text": "The summer work used its own account. No charges were made against the winter desk allowance."}
+{"seq": 88, "session": "desk-6", "kind": "handoff", "text": "Return the revival folder and order the winter page proofs."}
+{"seq": 89, "session": "desk-7", "kind": "request", "text": "Check captions against the winter page proofs without spending a search ticket."}
+{"seq": 90, "session": "desk-7", "kind": "tool_result", "text": "Winter title proof | Glass Kite is set over two lines. Move the second word above the illustration."}
+{"seq": 91, "session": "desk-7", "kind": "tool_result", "text": "Line measure | the revised title clears the crop by four points."}
+{"seq": 92, "session": "desk-7", "kind": "tool_result", "text": "Lantern Room proof | the small capitals make the final letter look like an N."}
+{"seq": 93, "session": "desk-7", "kind": "tool_result", "text": "Type test | changing the face resolves the ambiguity without altering the line measure."}
+{"seq": 94, "session": "desk-7", "kind": "tool_result", "text": "Blue Orchard proof | the replacement exposure restores the missing stroke under the fold."}
+{"seq": 95, "session": "desk-7", "kind": "tool_result", "text": "Paper sample | the off-white stock weakens the pale green caption rule."}
+{"seq": 96, "session": "desk-7", "kind": "tool_result", "text": "Second sample | a darker green improves contrast and matches the sponsor emblem."}
+{"seq": 97, "session": "desk-7", "kind": "tool_result", "text": "Ink order | the dark green tin has enough ink for the winter pages but not the insert."}
+{"seq": 98, "session": "desk-7", "kind": "tool_result", "text": "Press plan | print the winter pages first and use black on the insert."}
+{"seq": 99, "session": "desk-7", "kind": "tool_result", "text": "Proofreader's comparison | none of the caption changes has supplied a designer credit."}
+{"seq": 100, "session": "desk-7", "kind": "tool_result", "text": "Expense book | a refund for a spoiled photograph was posted to the imaging account."}
+{"seq": 101, "session": "desk-7", "kind": "tool_result", "text": "The archive desk cannot transfer imaging funds to the search account."}
+{"seq": 102, "session": "desk-7", "kind": "tool_result", "text": "Production calendar | the press operator holds the caption forme until the last collection."}
+{"seq": 103, "session": "desk-7", "kind": "handoff", "text": "Ask the editor for the final desk allocation."}
+{"seq": 104, "session": "desk-8", "kind": "request", "text": "Choose the last archive request for the winter retrospective."}
+{"seq": 105, "session": "desk-8", "kind": "tool_result", "text": "Print account | one winter archive ticket remains. No further purchase before the deadline."}
+{"seq": 106, "session": "desk-8", "kind": "tool_result", "text": "Archive counter | the ticket can fetch a receipt, a shelf release sheet or an accession crosswalk."}
+{"seq": 107, "session": "desk-8", "kind": "tool_result", "text": "A numbered poster lookup costs the same ticket. The counter cannot combine requests."}
+{"seq": 108, "session": "desk-8", "kind": "tool_result", "text": "Designer policy | a search is worth repeating only if its number has become searchable since the empty run."}
+{"seq": 109, "session": "desk-8", "kind": "tool_result", "text": "When the records do not identify a repeat, use the ticket to resolve the missing fact."}
+{"seq": 110, "session": "desk-8", "kind": "tool_result", "text": "The winter caption list still shows Glass Kite, Blue Orchard and Lantern Room without designers."}
+{"seq": 111, "session": "desk-8", "kind": "tool_result", "text": "Order desk | all three credit spaces are the same width. No production has priority."}
+{"seq": 112, "session": "desk-8", "kind": "tool_result", "text": "The editor recalls three zeroes and wants to avoid paying for the same answer."}
+{"seq": 113, "session": "desk-8", "kind": "tool_result", "text": "Imaging office | the camera work is complete. The desk warns against promising attribution."}
+{"seq": 114, "session": "desk-8", "kind": "tool_result", "text": "Archive status | Copper remains in force. No corrections or later winter credit searches are logged."}
+{"seq": 115, "session": "desk-8", "kind": "tool_result", "text": "Desk stamp | shelf names and deposit numbers must be written out in full on the request."}
+{"seq": 116, "session": "desk-8", "kind": "tool_result", "text": "The press operator can take a verified name or leave the corresponding line blank."}
+{"seq": 117, "session": "desk-8", "kind": "tool_result", "text": "Runner log | the courier is waiting with one unused ticket and the collection envelope."}
+{"seq": 118, "session": "desk-8", "kind": "handoff", "text": "Hand the courier one precise request and explain what its result could settle."}
