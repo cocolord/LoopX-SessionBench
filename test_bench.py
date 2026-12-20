@@ -1,9 +1,11 @@
 """Offline checks for the published seeds, author workflow and rejected inputs."""
 
+import io
 import json
 import shutil
 import tempfile
 import unittest
+from contextlib import redirect_stdout
 from pathlib import Path
 from unittest.mock import patch
 
@@ -60,6 +62,25 @@ class Authoring(unittest.TestCase):
         replace = patch.object(bench, "TASKS", self.root)
         replace.start()
         self.addCleanup(replace.stop)
+
+    def test_check_counts_matching_events_on_each_side(self):
+        _, task, history, _ = bench.load(self.slug)
+        for offset, earlier, later in [(None, 2, 6), (1, 3, 6), (-2, 2, 7)]:
+            with self.subTest(offset=offset):
+                rows = history.copy()
+                if offset is not None:
+                    row = rows[offset]
+                    mention = " " + task["query"]
+                    rows[offset] = dict(row, text=row["text"] + mention * 2)
+                (self.folder / "history.jsonl").write_text(
+                    "".join(json.dumps(row) + "\n" for row in rows)
+                )
+                with redirect_stdout(io.StringIO()) as output:
+                    bench.check(self.slug)
+                result = json.loads(output.getvalue())
+                self.assertEqual(result["earlier_matches"], earlier)
+                self.assertEqual(result["later_matches"], later)
+                self.assertEqual(result["rank"], later + 1)
 
     def test_init_never_overwrites_or_escapes(self):
         bench.init("new-task")

@@ -206,6 +206,7 @@ def check(name):
     ranked = baseline(h, task)
     require(ranked == baseline(other, task), "removal changed literal matches")
     n = sum(r["kind"] == "tool_result" for r in h)
+    later_matches = ranked.index(j["seq"])
     gap = len(h) - j["seq"]
     result = dict(
         task=name,
@@ -216,9 +217,10 @@ def check(name):
         text_chars=sum(len(r["text"]) for r in h),
         chars_after=sum(len(r["text"]) for r in h[j["seq"] :]),
         tools_after=sum(r["kind"] == "tool_result" for r in h[j["seq"] :]),
-        later_matches=ranked.index(j["seq"]),
+        earlier_matches=len(ranked) - later_matches - 1,
+        later_matches=later_matches,
         windows={k: gap < k for k in (20, 100, 500, 1000)},
-        rank=ranked.index(j["seq"]) + 1,
+        rank=later_matches + 1,
         hit_at_5=score(h, ranked[:5], j),
         tail_20=j["seq"] > len(h) - 20,
         pilot_size=n >= 100 and gap >= 50,

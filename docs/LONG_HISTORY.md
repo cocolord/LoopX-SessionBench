@@ -64,6 +64,8 @@ Use one primary skill for the mistake that changes the next action. Add a suppor
 
 Run `python3 bench.py check` for lengths in Unicode code points of event text alone. `chars_after` and `tools_after` exclude the marked event. `windows` reports whether the mark falls inside the last 20, 100, 500 or 1,000 events. `later_matches` counts literal competitors after it. These are **position diagnostics**. Read the suffix for equivalent evidence and try the next action before calling a dependency long. With a recent answer, keep it as a recency control. Report native and synthetic sizes separately where disclosure permits.
 
+Check for position shortcuts across tasks. In `check`, `earlier_matches` and `later_matches` count other events containing the literal query on either side of the evidence. Add one to each to get its position from the oldest and newest ends respectively. The latter is `rank`. If positions repeat, try selecting by position alone, then add a neutral query mention before or after the evidence in a scratch copy. Verify that the right action stays the same. Report any rule chosen after seeing the answers as exploratory. A shared position alone does not invalidate a task.
+
 Run `python3 bench.py compare [SLUG]` on the original history. A missing rank means a miss within five. Hit@5 counts tasks with the marked event and span. MRR@5 averages reciprocal ranks over all tasks including zero for misses. Each task has equal weight even when skills overlap. Report the task set and revision. No rankings use the label, span, family or judgment. The author supplies a literal query known to occur in the target. This favorable assumption tests ranking with a known clue.
 
 | Method | Input and policy |
