@@ -4,11 +4,21 @@ import argparse
 import json
 import re
 import secrets
+from collections import Counter
+from math import log
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
 TASKS = ROOT / "tasks"
 FILES = {"instruction.md", "task.json", "history.jsonl", "judgment.json"}
+DIMENSIONS = {
+    "scope-binding",
+    "provenance",
+    "experiment-validity",
+    "retry-policy",
+    "supersession",
+    "causal-diagnosis",
+}
 FIELDS = {"seq", "span", "accept", "reject", "control_text", "control_accept"}
 NAME = re.compile(r"[a-z][a-z0-9]*(?:-[a-z0-9]+)*")
 PRIVATE = re.compile(
@@ -35,7 +45,25 @@ def record(text, keys):
         isinstance(obj, dict) and obj.keys() == keys, f"expected fields {sorted(keys)}"
     )
     for key, value in obj.items():
-        if key in {"seq", "cutoff"}:
+        if key == "dimensions":
+            require(isinstance(value, list) and value, "provide a primary dimension")
+            seen = set()
+            for item in value:
+                require(
+                    isinstance(item, dict) and item.keys() == {"id", "criterion"},
+                    "expected id and criterion",
+                )
+                label, test = item["id"], item["criterion"]
+                require(
+                    isinstance(label, str) and label in DIMENSIONS - seen,
+                    "unknown or repeated dimension",
+                )
+                require(
+                    isinstance(test, str) and test.strip() and not PRIVATE.search(test),
+                    "supply a public criterion",
+                )
+                seen.add(label)
+        elif key in {"seq", "cutoff"}:
             require(
                 type(value) is int and value > 0, f"{key} must be a positive integer"
             )
@@ -63,7 +91,15 @@ def init(name):
     folder = location(name)
     folder.mkdir(exist_ok=False)
     (folder / "instruction.md").touch()
-    write(folder / "task.json", {"family": name, "query": "", "cutoff": 0})
+    write(
+        folder / "task.json",
+        {
+            "family": name,
+            "query": "",
+            "cutoff": 0,
+            "dimensions": [{"id": "", "criterion": ""}],
+        },
+    )
     (folder / "history.jsonl").write_text(
         '{"seq":1,"session":"s01","kind":"request","text":""}\n', encoding="utf-8"
     )
@@ -86,7 +122,7 @@ def load(name):
 
     ask = read("instruction.md")
     require(ask and not PRIVATE.search(ask), "missing or sensitive instruction")
-    task = record(read("task.json"), {"family", "query", "cutoff"})
+    task = record(read("task.json"), {"family", "query", "cutoff", "dimensions"})
     require(NAME.fullmatch(task["family"]), "family must be a slug")
     gold = record(read("judgment.json"), FIELDS)
     history = []
@@ -177,12 +213,83 @@ def check(name):
         events=len(h),
         tools=n,
         gap=gap,
+        text_chars=sum(len(r["text"]) for r in h),
+        chars_after=sum(len(r["text"]) for r in h[j["seq"] :]),
+        tools_after=sum(r["kind"] == "tool_result" for r in h[j["seq"] :]),
+        later_matches=ranked.index(j["seq"]),
+        windows={k: gap < k for k in (20, 100, 500, 1000)},
         rank=ranked.index(j["seq"]) + 1,
         hit_at_5=score(h, ranked[:5], j),
         tail_20=j["seq"] > len(h) - 20,
         pilot_size=n >= 100 and gap >= 50,
     )
     print(json.dumps(result))
+
+
+def coverage(tasks):
+    counts = Counter()
+    primary = Counter()
+    for task in tasks:
+        tags = [item["id"] for item in task["dimensions"]]
+        primary[tags[0]] += 1
+        counts.update(tags)
+    return dict(
+        tasks=len(tasks),
+        families=len({t["family"] for t in tasks}),
+        dimensions={
+            k: dict(primary=primary[k], any_role=counts[k]) for k in sorted(DIMENSIONS)
+        },
+    )
+
+
+def bm25(history, query):
+    def tokens(text):
+        return re.findall(r"\w+", text.casefold())
+
+    terms = sorted(set(tokens(query)))
+    docs = [Counter(tokens(row["text"])) for row in history]
+    avg = sum(d.total() for d in docs) / len(docs) or 1
+    weights = {}
+    for term in terms:
+        df = sum(term in d for d in docs)
+        weights[term] = log(1 + (len(docs) - df + 0.5) / (df + 0.5))
+    scores = []
+    for row, d in zip(history, docs, strict=True):
+        norm = 1.2 * (0.25 + 0.75 * d.total() / avg)
+        value = sum(weights[t] * 2.2 * d[t] / (d[t] + norm) for t in terms if t in d)
+        if value:
+            scores.append((value, row["seq"]))
+    return [seq for _, seq in sorted(scores, reverse=True)[:5]]
+
+
+def compare(names, obelisk=None):
+    results = {}
+    for name in names:
+        ask, task, h, gold = load(name)
+        rankings = {
+            "recent": [r["seq"] for r in h[-5:][::-1]],
+            "literal": baseline(h, task)[:5],
+            "bm25": bm25(h, task["query"]),
+            "bm25_instruction": bm25(h, ask),
+        }
+        if obelisk:
+            from obelisk_baseline import search
+
+            rankings["obelisk_0.5.0"] = search(obelisk, h, task["query"])
+        results[name] = {
+            k: ids.index(gold["seq"]) + 1 if score(h, ids, gold) else None
+            for k, ids in rankings.items()
+        }
+    totals = {}
+    for method in results[names[0]]:
+        ranks = [r[method] for r in results.values() if r[method]]
+        totals[method] = dict(
+            hits=len(ranks),
+            n=len(names),
+            hit_at_5=len(ranks) / len(names),
+            mrr_at_5=sum(1 / r for r in ranks) / len(names),
+        )
+    return dict(rank_at_5=results, summary=totals)
 
 
 def challenge(name, dest):
@@ -203,6 +310,12 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest="command", required=True)
     commands.add_parser("check").add_argument("task", nargs="?")
+    commands.add_parser("coverage")
+    trial = commands.add_parser("compare")
+    trial.add_argument("task", nargs="?")
+    trial.add_argument(
+        "--obelisk", type=Path, help="trusted Obelisk CLI 0.5.0 executable"
+    )
     commands.add_parser("init").add_argument("task")
     review = commands.add_parser("challenge")
     review.add_argument("task")
@@ -221,11 +334,18 @@ def main():
             print(json.dumps({"hit_at_5": score(history, json.loads(args.ids), gold)}))
         else:
             names = (
-                [args.task] if args.task else sorted(p.name for p in TASKS.iterdir())
+                [args.task]
+                if getattr(args, "task", None)
+                else sorted(p.name for p in TASKS.iterdir())
             )
             require(names, "no tasks")
-            for name in names:
-                check(name)
+            if args.command == "coverage":
+                print(json.dumps(coverage([load(n)[1] for n in names]), indent=2))
+            elif args.command == "compare":
+                print(json.dumps(compare(names, args.obelisk), indent=2))
+            else:
+                for name in names:
+                    check(name)
     except (OSError, ValueError) as exc:
         parser.error(str(exc))
 

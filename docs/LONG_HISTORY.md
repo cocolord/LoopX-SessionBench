@@ -43,4 +43,49 @@ Run each view in a fresh store at the same query and output budget. Keep evidenc
 
 A hit is only a retrieval result. For action and outcome claims use the [paired study protocol](https://github.com/loopx-project/loopx/blob/main/docs/architecture/rfcs/session-retrieval-benchmark-study-v0.md) and independent verification. Keep failed searches and no-query runs. Record unsupported projections separately from measured failures.
 
+## Label the decision
+
+在 `task.json` 的 `dimensions` 数组中，第一项是主能力，其余是辅助能力。每项写一条可以被反例推翻的验收标准。按题计分，多标签只用于切片。题目长度、证据位置和难度各自报告。
+
+Use one primary skill for the mistake that changes the next action. Add a supporting skill only if a reader can fail it independently. For example, a reader may locate a receipt yet apply it to the wrong run. Give each `id` a `criterion` that specifies observable behavior consistent with the judgment. Keep labels out of the solver packet.
+
+| ID | What does the reader need to establish? |
+| --- | --- |
+| scope-binding | Which run, job or version does this observation govern? |
+| provenance | Where did the effective input or receipt come from? |
+| supersession | Which authorized change is in force at cutoff? |
+| causal-diagnosis | Which stage failed given the observations? |
+| experiment-validity | Did the comparison actually vary the intended input? |
+| retry-policy | What can advance without repeating exhausted work? |
+
+`python3 bench.py coverage` counts each task once under its primary skill and once under each applicable skill in `any_role`. Only primary counts sum to the task count. Track distinct families too. Variants stay in one split. Propose new skills with an example that existing criteria cannot express.
+
+## Compare retrievers
+
+Run `python3 bench.py check` for lengths in Unicode code points of event text alone. `chars_after` and `tools_after` exclude the marked event. `windows` reports whether the mark falls inside the last 20, 100, 500 or 1,000 events. `later_matches` counts literal competitors after it. These are **position diagnostics**. Read the suffix for equivalent evidence and try the next action before calling a dependency long. With a recent answer, keep it as a recency control. Report native and synthetic sizes separately where disclosure permits.
+
+Run `python3 bench.py compare [SLUG]` on the original history. A missing rank means a miss within five. Hit@5 counts tasks with the marked event and span. MRR@5 averages reciprocal ranks over all tasks including zero for misses. Each task has equal weight even when skills overlap. Report the task set and revision. No rankings use the label, span, family or judgment. The author supplies a literal query known to occur in the target. This favorable assumption tests ranking with a known clue.
+
+| Method | Input and policy |
+| --- | --- |
+| recent | Last five events, newest first, no query |
+| literal | Case-insensitive substring matches for the fixed query, newest first |
+| bm25 | Fixed query over event text |
+| bm25_instruction | Separate trial with the whole handoff, no supplied clue |
+| obelisk_0.5.0 | Optional CLI search with the fixed query and native ranking |
+
+BM25 treats one event as a document. Use casefolded Unicode word runs, distinct query terms, no stop list, positive IDF `log(1+(N-df+0.5)/(df+0.5))`, k1=1.2, b=0.75, positive scores only and newest first on ties. This simple tokenizer has limited support for unsegmented text.
+
+### Optional Obelisk run
+
+Use a trusted [Obelisk CLI](https://github.com/tommy0103/obelisk) with Node 22.13+ on PATH. The optional install needs network access. The runner uses only local processes. No service, agent, existing transcripts or direct database access are needed.
+
+```bash
+prefix=$(mktemp -d)
+npm install --prefix "$prefix" --ignore-scripts --no-audit --no-fund @obelisk-apps/cli@0.5.0
+python3 bench.py compare --obelisk "$prefix/node_modules/.bin/obelisk"
+```
+
+For each task the adapter uses fresh temporary home, Codex and Obelisk directories. It projects synthetic text as one Codex user message per event, preserving session boundaries and order with invented timestamps. Roles and tool structure are flattened. It checks session identities and counts, then maps each returned message to its exact text and sequence. Version, indexing or mapping errors abort the comparison. Search requests five hits with zero context. This measures that particular full-text interface. Agent-guided search, action quality and cost require separate trials.
+
 Adapted for standalone use from [LoopX M4](https://github.com/loopx-project/loopx/blob/6a1a018d142280429fae954bd2e19ef4f8655762/benchmark/microbench/m4_cases/LONG_HISTORY.md), Apache-2.0.

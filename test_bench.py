@@ -115,6 +115,65 @@ class Authoring(unittest.TestCase):
             with self.assertRaises(ValueError):
                 bench.load(self.slug)
 
+    def test_dimensions_and_overlap(self):
+        path = self.folder / "task.json"
+        task = json.loads(path.read_text())
+        first, second = task["dimensions"]
+        counts = bench.coverage([task, dict(task, dimensions=[second])])
+        self.assertEqual((counts["tasks"], counts["families"]), (2, 1))
+        self.assertEqual(
+            counts["dimensions"][second["id"]], dict(primary=1, any_role=2)
+        )
+        for tags in [
+            [],
+            [first, first],
+            [None],
+            [dict(first, id="unknown")],
+            [dict(first, criterion="")],
+            [dict(first, criterion="https://example.org")],
+            {"id": "x"},
+        ]:
+            bench.write(path, dict(task, dimensions=tags))
+            with self.assertRaises(ValueError):
+                bench.load(self.slug)
+
+    def test_ranking_and_recent_control(self):
+        rows = [
+            dict(seq=i, text=t)
+            for i, t in enumerate(["RED", "red green blue", "red", "blue"], 1)
+        ]
+        self.assertEqual(bench.bm25(rows, "red RED"), [3, 1, 2])
+        self.assertEqual(bench.bm25(rows, "absent"), [])
+        data = bench.compare([self.slug])
+        self.assertEqual(data["summary"]["bm25"]["mrr_at_5"], 0.5)
+        self.assertIsNone(data["rank_at_5"][self.slug]["recent"])
+        ask, task, h, gold = bench.load(self.slug)
+        with patch.object(
+            bench, "load", return_value=(ask, task, h[: gold["seq"] + 1], gold)
+        ):
+            result = bench.compare([self.slug])
+            self.assertEqual(result["rank_at_5"][self.slug]["recent"], 2)
+
+    def test_obelisk_projection_and_partial_inventory(self):
+        from obelisk_baseline import project, map_hits
+
+        rows = [
+            dict(seq=i, session=s, text="same")
+            for i, s in enumerate(["../a", "b", "../a"], 1)
+        ]
+        counts, messages = project(self.root, rows)
+        index = [dict(id=k, message_count=v) for k, v in counts.items()]
+        uid = list(messages)[-1]
+        hits = [
+            dict(message=dict(uuid=uid, text="same"), session=dict(id=index[0]["id"]))
+        ]
+        self.assertEqual(map_hits(counts, messages, index, hits), [3])
+        with self.assertRaises(ValueError):
+            map_hits(counts, messages, index[:1], hits)
+        hits[0]["message"]["text"] = "wrong"
+        with self.assertRaises(ValueError):
+            map_hits(counts, messages, index, hits)
+
     def test_reject_bad_judgments(self):
         path = self.folder / "judgment.json"
         gold = json.loads(path.read_text())

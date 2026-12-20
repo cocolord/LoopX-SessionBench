@@ -1,5 +1,15 @@
 {
   "family": "f01",
   "query": "North Pier",
-  "cutoff": 153
+  "cutoff": 153,
+  "dimensions": [
+    {
+      "id": "causal-diagnosis",
+      "criterion": "Distinguish a rejected reading from failed delivery."
+    },
+    {
+      "id": "scope-binding",
+      "criterion": "Match station and cycle before using the receipt."
+    }
+  ]
 }

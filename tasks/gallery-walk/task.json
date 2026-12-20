@@ -1,5 +1,15 @@
 {
   "family": "f02",
   "query": "Upper Hall",
-  "cutoff": 153
+  "cutoff": 153,
+  "dimensions": [
+    {
+      "id": "experiment-validity",
+      "criterion": "Verify that the proposed change reached the compared layout."
+    },
+    {
+      "id": "provenance",
+      "criterion": "Trace the map actually used by the second walk."
+    }
+  ]
 }

@@ -28,7 +28,7 @@ Replace `example-handoff` throughout with your slug. The starter files are inten
 | File | What the author supplies |
 | --- | --- |
 | `instruction.md` | Solver handoff, budget, next decision and request for evidence and a reversal condition. Keep the answer out. |
-| `task.json` | `family` shared across variants, `query` from the handoff for the diagnostic baseline, inclusive `cutoff` equal to the final sequence. |
+| `task.json` | `family` shared across variants, `query` from the handoff for the diagnostic baseline, inclusive `cutoff` equal to the final sequence, and ordered [dimensions](docs/LONG_HISTORY.md#label-the-decision) with a testable criterion per skill. |
 | `history.jsonl` | One object per physical line. Contiguous integer `seq` from 1 across sessions, local `session` alias, `kind` (request, note, tool_result or handoff), and `text`. Stop before the action. Escape embedded newlines. |
 | `judgment.json` | Mark one `seq` and a unique verbatim `span` of at least ten characters. Describe acceptable checks in `accept`, a plausible mistake in `reject`, the entire replacement event text in `control_text` and the changed criterion in `control_accept`. |
 
@@ -38,6 +38,8 @@ Preserve the query in the marked event, replacement and a distractor. Keep the r
 
 ```bash
 python3 bench.py check example-handoff
+python3 bench.py coverage
+python3 bench.py compare example-handoff
 python3 bench.py check
 python3 -m unittest -v
 python3 bench.py challenge example-handoff .local/attempt-01

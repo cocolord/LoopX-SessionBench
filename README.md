@@ -14,6 +14,8 @@ This GitHub repository is the source for tasks, submissions and reviews. Everyth
 git clone https://github.com/loopx-project/LoopX-SessionBench.git
 cd LoopX-SessionBench
 python3 bench.py check
+python3 bench.py coverage
+python3 bench.py compare
 python3 -m unittest -v
 ```
 
@@ -22,7 +24,9 @@ python3 -m unittest -v
 | [Harbour reading](tasks/harbour-reading/) | 9 | 153 | 115 | 7 |
 | [Gallery walk](tasks/gallery-walk/) | 9 | 153 | 107 | 8 |
 
-The baseline takes case-insensitive substring matches newest first. A top-five miss on these two examples is expected. Both are synthetic development exercises with repeated patterns, derived from debugging decisions. Neither is a blind test. Rank measures retrieval only. Reader calibration and real task completion require separate evidence.
+[Read the dimensions and baseline protocol](docs/LONG_HISTORY.md#compare-retrievers). Each task has a primary decision skill and may exercise others. Check evidence distance and test the recent tail separately. The comparison includes recency, literal search, BM25 and an optional Obelisk CLI run.
+
+The literal baseline takes case-insensitive substring matches newest first. A top-five miss on these two examples is expected. Both are synthetic development exercises with repeated patterns, derived from debugging decisions. Neither is a blind test. Rank measures retrieval only. Reader calibration and real task completion require separate evidence.
 
 ## Contribute one decision
 
