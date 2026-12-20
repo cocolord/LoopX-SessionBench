@@ -35,6 +35,8 @@ Run `python3 bench.py check SLUG`, then `python3 bench.py check` and `python3 -m
 
 Run `python3 bench.py challenge SLUG .local/attempt-01` with a new directory. Deliver one anonymous view per authorized fresh reader, without checkout access, filenames that reveal the task, the other view, key or rubric. Do not contact others or call paid models without permission. Collect each proposed check, evidence, remaining uncertainty and reversal condition before opening the key. Do not use your own second attempt as independent evidence. If readers are unavailable, report pending review and prepare the packets. If both views justify the same check, return the objection and revise.
 
+For a scored trial, read docs/METRICS.md before seeing outcomes. Freeze the budget, family assignments and removal schedule. Keep actual agent decisions, retrieval-only replays and independently verified delivery separate. Never synthesize missing grades or usage.
+
 ## 6. Submit and maintain
 
 Stage only the four task files. Use the repository PR template, linking the proposal and reporting actual checks, unresolved questions and challenge status. Commit with sign-off and open a PR only when authorized. Read back the head and link. Maintainers decide admission. For corrections use the repair issue form, reproduce the problem, run the same comparison before and after, and identify changed scores. Do not rewrite previous results.

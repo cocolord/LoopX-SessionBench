@@ -1,0 +1,124 @@
+"""Local scoring checks. The review labels below are synthetic test inputs."""
+
+import unittest
+from unittest.mock import patch
+
+import metrics
+
+
+class MetricsTests(unittest.TestCase):
+    def setUp(self):
+        self.rows = [dict(seq=i, text=f"entry number {i}") for i in range(1, 7)]
+        self.gold = dict(
+            seq=2,
+            span="entry number 2",
+            control_text="unknown",
+            links=[dict(seq=4, span="entry number 4", control_text="not recorded")],
+        )
+        self.case = dict(task="example", repeat=1, hop=2)
+        self.plan = dict(query_cap=5, assignments=[self.case])
+        self.original = dict(
+            **self.case,
+            view="original",
+            status="answered",
+            pages=[[2], [2, 1], [], [4]],
+            cites=[4, 2],
+            action=True,
+            grounded=True,
+        )
+        self.control = dict(self.original, view="control", cites=[2, 4])
+        self.state = dict(
+            self.original, view="state", pages=[], cites=[], action=False, grounded=None
+        )
+        load = patch.object(
+            metrics.bench,
+            "load",
+            return_value=("ask", dict(family="one"), self.rows, self.gold),
+        )
+        load.start()
+        self.addCleanup(load.stop)
+
+    def test_complete_pair_with_repeated_and_empty_pages(self):
+        r = metrics.report(self.plan, [self.control, self.original, self.state])
+        self.assertEqual(r["paired_decision"]["family_mean"], 1)
+        self.assertEqual(r["action_lift"]["family_mean"], 1)
+        self.assertEqual(r["matched_outcomes"], dict(wins=1, losses=0, ties=0))
+        self.assertEqual(r["original_queries"]["total"], 4)
+        self.assertEqual(r["original_events_shown"]["total"], 4)
+        self.assertEqual(r["original_text_chars"]["total"], 4 * len("entry number 2"))
+        self.assertEqual(
+            [x["total"] for x in r["original_chain_by_query"].values()], [0, 0, 1]
+        )
+
+    def test_evidence_and_behavior_are_separate(self):
+        for change in [
+            dict(cites=[2]),
+            dict(grounded=False),
+            dict(action=False),
+            dict(status="timeout"),
+            dict(pages=self.original["pages"] + [[], []]),
+        ]:
+            r = metrics.report(self.plan, [dict(self.original, **change), self.control])
+            self.assertEqual(r["original_chain_by_query"][5]["total"], 1)
+            self.assertEqual(r["paired_decision"]["family_mean"], 0)
+        r = metrics.report(self.plan, [self.original, dict(self.control, action=False)])
+        self.assertEqual(r["paired_decision"]["family_mean"], 0)
+        self.assertIsNone(r["action_lift"]["family_mean"])
+
+    def test_missing_and_unreviewed(self):
+        r = metrics.report(self.plan, [dict(self.original, grounded=None)])
+        self.assertEqual(r["original_chain_cited"]["total"], 1)
+        self.assertEqual(r["statuses"]["control"]["missing"], 1)
+        self.assertIsNone(r["paired_decision"]["family_mean"])
+        self.assertIsNone(r["original_supported"]["family_mean"])
+
+    def test_zero_query_and_negative_lift(self):
+        r = metrics.report(
+            self.plan,
+            [
+                dict(self.original, pages=[], cites=[], action=False),
+                self.control,
+                dict(self.state, action=True),
+            ],
+        )
+        self.assertEqual(r["paired_decision"]["total"], 0)
+        self.assertEqual(r["action_lift"]["family_mean"], -1)
+        self.assertEqual(r["original_queries"]["known"], 1)
+
+    def test_replay_cannot_claim_decisions(self):
+        row = dict(self.original, status="replay", action=None, grounded=None, cites=[])
+        r = metrics.report(self.plan, [row])
+        for key in (
+            "original_chain_cited",
+            "original_supported",
+            "original_action",
+            "action_lift",
+            "paired_decision",
+        ):
+            self.assertIsNone(r[key]["family_mean"])
+        with self.assertRaises(ValueError):
+            metrics.report(self.plan, [row, self.control])
+
+    def test_invalid_observations(self):
+        for change in [
+            dict(hop=1),
+            dict(cites=[6]),
+            dict(repeat=3),
+            dict(action=1),
+            dict(pages=[[2, 2]]),
+            dict(view="state"),
+            dict(status="replay"),
+            dict(private="x"),
+        ]:
+            with self.assertRaises(ValueError):
+                metrics.report(self.plan, [dict(self.original, **change)])
+        with self.assertRaises(ValueError):
+            metrics.report(self.plan, [self.original] * 2)
+        with self.assertRaises(ValueError):
+            metrics.report(dict(self.plan, assignments=[self.case] * 2), [])
+
+    def test_equal_family_weight(self):
+        units = {("a", 1): ("X",), ("a", 2): ("X",), ("b", 1): ("X",), ("c", 1): ("Y",)}
+        result = metrics.summarize(units, dict(zip(units, [1, 0, 1, 0])))
+        self.assertEqual(result["total"], 2)
+        self.assertEqual(result["family_mean"], 0.375)

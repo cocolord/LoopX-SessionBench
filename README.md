@@ -8,6 +8,8 @@ A harbour board is blank. A relay was down earlier. Should the next investigator
 
 This GitHub repository is the source for tasks, submissions and reviews. Everything needed for the local checks is in the checkout. Use Python 3.10+ with the standard library. No dataset account, API key, LoopX installation or model calls are needed.
 
+[What counts as success?](docs/METRICS.md) Score both sides of the decision under a fixed budget. Report evidence availability, correct use, harm and cost separately. The following quick start measures retrieval only.
+
 ## Try the pilot
 
 ```bash
