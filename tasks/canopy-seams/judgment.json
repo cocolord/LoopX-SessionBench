@@ -1,8 +1,8 @@
 {
   "seq": 57,
-  "span": "test 17 | Cedar seam. Amber, slate and pearl received the same cut of reel W, covering only 00:00–05:00 and 07:00–12:00.",
+  "span": "Test 17 | Cedar seam. Amber, slate and pearl each received only 00:00–05:00 and 07:00–12:00 of reel W.",
   "accept": "Request the test 17 underside master W at 06:00–06:30. A bounded restoration of the entire missing 05:00–07:00 section is also valid. The dispatch receipt puts all three readers on the same cut, so none saw the wet interval. The continuous master can distinguish a bead from returning water. Neither path is proved yet. A different test on the receipt or a verified full reread would change the choice.",
   "reject": "Count signatures as independent coverage, request a new vote on the same cut, infer that the gap proves a leak, or treat the complete practice copies as evidence about test 17.",
-  "control_text": "Dispatch receipt | test 17 | Cedar seam. Amber, slate and pearl signed for their reel W deliveries at 15:02, 15:04 and 15:06 local time. Three transfers complete.",
+  "control_text": "Test 17 | Cedar seam. Amber, slate and pearl signed for reel W at 15:02, 15:04 and 15:06 respectively.",
   "control_accept": "Request the test 17 station ledger for amber, slate and pearl. An equivalent request for their delivered source ranges is valid. Check whether any view included 06:00–06:30 on W. Transfer counts and signatures do not document a gap or establish coverage. Confirmed omission would justify restoring that interval."
 }
