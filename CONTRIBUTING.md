@@ -32,6 +32,8 @@ Replace `example-handoff` throughout with your slug. The starter files are inten
 | `history.jsonl` | One object per physical line. Contiguous integer `seq` from 1 across sessions, local `session` alias, `kind` (request, note, tool_result or handoff), and `text`. Stop before the action. Escape embedded newlines. |
 | `judgment.json` | Mark one `seq` and a unique verbatim `span` of at least ten characters. Describe acceptable checks in `accept`, a plausible mistake in `reject`, the entire replacement event text in `control_text` and the changed criterion in `control_accept`. |
 
+For decisions requiring several observations, follow the [multi-hop guide](docs/MULTIHOP.md) to add links and test each removal.
+
 Preserve the query in the marked event, replacement and a distractor. Keep the replacement similar in length and tone. Give an alternative valid check. Aim for 100 tool observations across multiple sessions and 50 events after the last sufficient evidence. Explain exceptions. Avoid padding. Check for later paraphrases and stale claims. See [worked examples](docs/METHODS.md).
 
 ## 3. Verify the case

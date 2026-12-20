@@ -17,7 +17,15 @@ class PublicTasks(unittest.TestCase):
                 _, task, history, gold = bench.load(folder.name)
                 removed = bench.removed(history, gold)
                 index = gold["seq"]
-                self.assertTrue(bench.score(history, [index], gold))
+                target = [item["seq"] for item in bench.evidence(gold)]
+                self.assertTrue(bench.score(history, target, gold))
+                for i, link in enumerate(bench.evidence(gold)):
+                    self.assertFalse(
+                        bench.score(history, target[:i] + target[i + 1 :], gold)
+                    )
+                    self.assertFalse(
+                        bench.score(bench.removed(history, link), target, gold)
+                    )
                 self.assertFalse(bench.score(removed, [index], gold))
                 self.assertFalse(bench.score(history, [], gold))
                 self.assertEqual(
@@ -173,6 +181,58 @@ class Authoring(unittest.TestCase):
         hits[0]["message"]["text"] = "wrong"
         with self.assertRaises(ValueError):
             map_hits(counts, messages, index, hits)
+
+    def test_chain_rank_controls_and_invalid_links(self):
+        _, _, h, gold = bench.load(self.slug)
+        path = self.folder / "judgment.json"
+        ref = h[0]
+        link = dict(
+            seq=1,
+            span=ref["text"],
+            control_text=ref["text"][:24] + " inspection pending",
+            control_accept="Recover the missing ledger.",
+        )
+        if "North Pier" in ref["text"] and "North Pier" not in link["control_text"]:
+            link["control_text"] += " North Pier"
+        bench.write(path, dict(gold, links=[link]))
+        _, _, _, chain = bench.load(self.slug)
+        self.assertFalse(bench.score(h, [38], chain))
+        self.assertTrue(bench.score(h, [1, 38], chain))
+        with patch.object(bench, "bm25", return_value=[1, 3, 38]):
+            report = bench.compare([self.slug])
+        self.assertEqual(report["rank_at_5"][self.slug]["bm25"], 3)
+        self.assertEqual(report["links_at_5"][self.slug]["bm25"], 2)
+        dest = self.root / "paired"
+        bench.challenge(self.slug, dest, 2)
+        a, b = [json.loads((dest / f"{label}.json").read_text()) for label in "ab"]
+        self.assertNotEqual(a["history"][0], b["history"][0])
+        self.assertEqual(a["history"][1:], b["history"][1:])
+        with self.assertRaises(ValueError):
+            bench.challenge(self.slug, self.root / "invalid", 3)
+        for links in [
+            [link, link],
+            [dict(link, seq=38)],
+            [None],
+            [dict(link, seq=True)],
+            [dict(link, control_text=gold["span"])],
+            [dict(link, control_text=link["span"])],
+            [link] * 5,
+        ]:
+            bench.write(path, dict(gold, links=links))
+            with self.assertRaises(ValueError):
+                bench.load(self.slug)
+
+    def test_loopx_malformed_batch(self):
+        import explore
+
+        for output in ["[]", "[[false]]", "[[0]]", "[[1,1]]", "[[2]]"]:
+            with patch.object(
+                explore.subprocess,
+                "run",
+                return_value=explore.subprocess.CompletedProcess([], 0, output),
+            ):
+                with self.assertRaises(ValueError):
+                    explore.loopx_search(self.root, [{"seq": 1}], ["lamp"])
 
     def test_reject_bad_judgments(self):
         path = self.folder / "judgment.json"

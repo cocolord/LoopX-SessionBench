@@ -23,6 +23,8 @@ Run `python3 bench.py init SLUG` once on a clean branch. Never overwrite an exis
 
 Run `python3 bench.py coverage` to spot gaps. Follow docs/LONG_HISTORY.md to label one primary decision skill, then optional supporting skills. State what a reader must demonstrate for each. Keep history size, distance and difficulty separate. Record whether reconstruction changes source scale. Never lengthen a case with duplicates to satisfy a threshold.
 
+For multi-hop decisions follow docs/MULTIHOP.md. Check every link with its own replacement. Report whole-chain coverage and the chosen tokenizer for any length claim. Keep fixed-query runs separate from adaptive agent trials.
+
 Select a natural query present in the request. Give the same observation a plausible replacement preserving the query and surface cues. Demonstrate what a solver can and cannot infer in each view. Identify a valid alternative action and a tempting invalid one. If a second event suffices, redesign or report that limitation. Never paste original records or later fixes into the task.
 
 ## 4. Break your own case
