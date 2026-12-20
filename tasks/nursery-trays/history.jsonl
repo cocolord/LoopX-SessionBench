@@ -1,0 +1,120 @@
+{"seq": 1, "session": "shift-1", "kind": "request", "text": "Set the spring comparison rules and reserve shelf space."}
+{"seq": 2, "session": "shift-1", "kind": "tool_result", "text": "Trial register | green basil, East house, spring run B. Compare mist against drip."}
+{"seq": 3, "session": "shift-1", "kind": "tool_result", "text": "Decision card | adopt mist only if its observed fraction strictly exceeds drip at day seven. Keep drip on a tie."}
+{"seq": 4, "session": "shift-1", "kind": "tool_result", "text": "Count one success per tray showing at least one shoot at the morning census."}
+{"seq": 5, "session": "shift-1", "kind": "tool_result", "text": "Use all trays assigned at first watering, including later removals. Unused reservations never enter the trial."}
+{"seq": 6, "session": "shift-1", "kind": "tool_result", "text": "Schedule sheet | compare at the same elapsed day even when sowing dates differ."}
+{"seq": 7, "session": "shift-1", "kind": "tool_result", "text": "East rack map | north aisle holds six banks of ten. South aisle mirrors north."}
+{"seq": 8, "session": "shift-1", "kind": "tool_result", "text": "Flow meter label | blue is drip, yellow is mist. A white clip means reserved."}
+{"seq": 9, "session": "shift-1", "kind": "tool_result", "text": "Seed store | B takes basil from sack 22. Reserve sack 23 for autumn repeats."}
+{"seq": 10, "session": "shift-1", "kind": "tool_result", "text": "West house takes parsley from sack 14 for a separate spacing demonstration."}
+{"seq": 11, "session": "shift-1", "kind": "tool_result", "text": "Spring archive menu | the assignment book shows who entered but no outcomes."}
+{"seq": 12, "session": "shift-1", "kind": "tool_result", "text": "Scoring packets pair inspection sheets with export omissions. A pull requires an entry reference from a signed disposition or assignment book."}
+{"seq": 13, "session": "shift-1", "kind": "tool_result", "text": "Archive desk | one packet per pull. Supply house, run, crop and schedule."}
+{"seq": 14, "session": "shift-1", "kind": "tool_result", "text": "Allocation queue | East gets first use of both pumps after cleaning."}
+{"seq": 15, "session": "shift-1", "kind": "handoff", "text": "Keep trial and teaching records on separate boards."}
+{"seq": 16, "session": "shift-2", "kind": "request", "text": "Lay out the two East schedules before opening the valves."}
+{"seq": 17, "session": "shift-2", "kind": "tool_result", "text": "Sprayer bench | nozzle 4 gave a narrow fan at low pressure."}
+{"seq": 18, "session": "shift-2", "kind": "tool_result", "text": "Service sheet | replaced the screen and reran the spray test."}
+{"seq": 19, "session": "shift-2", "kind": "tool_result", "text": "Catch cups | all six banks now within one spoon of target volume."}
+{"seq": 20, "session": "shift-2", "kind": "tool_result", "text": "Drip line | one end cap loose on south bank six."}
+{"seq": 21, "session": "shift-2", "kind": "tool_result", "text": "Pressure log | stable through the second cycle after reseating."}
+{"seq": 22, "session": "shift-2", "kind": "tool_result", "text": "Green basil reservations | spring B holds 60 places per schedule."}
+{"seq": 23, "session": "shift-2", "kind": "tool_result", "text": "East drip | 60 marked blue at first watering. No spare places."}
+{"seq": 24, "session": "shift-2", "kind": "tool_result", "text": "East mist | staging sheet shows four full banks plus two banks awaiting label inspection."}
+{"seq": 25, "session": "shift-2", "kind": "tool_result", "text": "Label desk | a wrinkled slip can be returned before watering or countersigned after census."}
+{"seq": 26, "session": "shift-2", "kind": "tool_result", "text": "Carrier index | East B groups returns by schedule. A cart can carry two banks."}
+{"seq": 27, "session": "shift-2", "kind": "tool_result", "text": "Bench reader | first watering register sealed for transfer to the archive."}
+{"seq": 28, "session": "shift-2", "kind": "tool_result", "text": "West parsley | the last rack stays empty to leave a walking aisle."}
+{"seq": 29, "session": "shift-2", "kind": "tool_result", "text": "Teaching card | photo only. No entry in either East score."}
+{"seq": 30, "session": "shift-2", "kind": "handoff", "text": "Leave the white clips on the cart until the desk closes."}
+{"seq": 31, "session": "shift-3", "kind": "request", "text": "Close the day seven East census and route spring paperwork."}
+{"seq": 32, "session": "shift-3", "kind": "tool_result", "text": "Clock sheet | both East rounds began at sunrise on their respective seventh day."}
+{"seq": 33, "session": "shift-3", "kind": "tool_result", "text": "Drip B | six banks show 8, 7, 8, 6, 8 and 8 successful trays."}
+{"seq": 34, "session": "shift-3", "kind": "tool_result", "text": "Drip export check | all sixty assigned trays present once."}
+{"seq": 35, "session": "shift-3", "kind": "tool_result", "text": "Mist B | banks one through four show 9, 9, 8 and 10 successful trays."}
+{"seq": 36, "session": "shift-3", "kind": "tool_result", "text": "Mist export check | forty rows from these four banks, no other rows."}
+{"seq": 37, "session": "shift-3", "kind": "tool_result", "text": "Green basil | East B carrier ticket T8 lists twenty reserved places in banks five and six."}
+{"seq": 38, "session": "shift-3", "kind": "tool_result", "text": "T8 loading bay | return cart sealed, destination paper records."}
+{"seq": 39, "session": "shift-3", "kind": "tool_result", "text": "West parsley | twelve unused clips surrendered before demonstration."}
+{"seq": 40, "session": "shift-3", "kind": "tool_result", "text": "East B | Green basil, mist, T8. All twenty entered at first watering. Day seven found four with shoots and sixteen bare. Returned after scoring. Signed disposition filed under T8."}
+{"seq": 41, "session": "shift-3", "kind": "tool_result", "text": "East B scanner | returned blocks are dropped wholesale from the live board regardless of return reason."}
+{"seq": 42, "session": "shift-3", "kind": "tool_result", "text": "Drip archive | bank six cap repair occurred before sowing."}
+{"seq": 43, "session": "shift-3", "kind": "tool_result", "text": "East B board | no manual entries in the first export."}
+{"seq": 44, "session": "shift-3", "kind": "tool_result", "text": "Cold store | discard opened seed envelopes after the count."}
+{"seq": 45, "session": "shift-3", "kind": "handoff", "text": "Keep spring slips in storage while the summer teaching beds open."}
+{"seq": 46, "session": "shift-4", "kind": "request", "text": "Check whether West spacing photos can be displayed with the nursery tour."}
+{"seq": 47, "session": "shift-4", "kind": "tool_result", "text": "West parsley | wide rows left enough room for a ruler in each frame."}
+{"seq": 48, "session": "shift-4", "kind": "tool_result", "text": "Camera roll | frames 11 and 12 share the same rack label."}
+{"seq": 49, "session": "shift-4", "kind": "tool_result", "text": "Contact sheet | frame 11 shows the dry rehearsal. Use frame 12 for watered trays."}
+{"seq": 50, "session": "shift-4", "kind": "tool_result", "text": "West mist | six practice trays returned after scoring, all six with shoots."}
+{"seq": 51, "session": "shift-4", "kind": "tool_result", "text": "West drip | the end bank was removed before watering to clear the exit."}
+{"seq": 52, "session": "shift-4", "kind": "tool_result", "text": "Guide draft | compare aisle width only. The demonstration used unequal sowing depths."}
+{"seq": 53, "session": "shift-4", "kind": "tool_result", "text": "Green basil tour pot | taken from the kitchen nursery, outside both trials."}
+{"seq": 54, "session": "shift-4", "kind": "tool_result", "text": "Photo board | the pot blocks the scale on the bottom row."}
+{"seq": 55, "session": "shift-4", "kind": "tool_result", "text": "Second crop | trimming the lower edge removes the ruler markings."}
+{"seq": 56, "session": "shift-4", "kind": "tool_result", "text": "Mount plan | move the pot image to the facing page."}
+{"seq": 57, "session": "shift-4", "kind": "tool_result", "text": "Printer proof | the aisle labels are legible at half size."}
+{"seq": 58, "session": "shift-4", "kind": "tool_result", "text": "West carrier | ticket T8 belongs to parsley here. Ticket numbers restart per house and run."}
+{"seq": 59, "session": "shift-4", "kind": "tool_result", "text": "Exhibit index | add the house code to each photograph."}
+{"seq": 60, "session": "shift-4", "kind": "handoff", "text": "Send the wide shot and the second scale detail for mounting."}
+{"seq": 61, "session": "shift-5", "kind": "request", "text": "Reconcile summer pump use before assigning the spare line."}
+{"seq": 62, "session": "shift-5", "kind": "tool_result", "text": "East summer A | green basil cuttings use mist for rooting, no seed trial."}
+{"seq": 63, "session": "shift-5", "kind": "tool_result", "text": "Pump counter | 18 cycles since spring shutdown."}
+{"seq": 64, "session": "shift-5", "kind": "tool_result", "text": "Queue log | four flushes, ten rooting rounds and four nozzle tests."}
+{"seq": 65, "session": "shift-5", "kind": "tool_result", "text": "Water ledger | flush water drains into the recovery barrel."}
+{"seq": 66, "session": "shift-5", "kind": "tool_result", "text": "Barrel gauge | first mark at 20 litres. Current level below that mark."}
+{"seq": 67, "session": "shift-5", "kind": "tool_result", "text": "Recovery sheet | two cans drawn for the West ferns."}
+{"seq": 68, "session": "shift-5", "kind": "tool_result", "text": "Fern bench | leaves curled on the side nearest the walkway."}
+{"seq": 69, "session": "shift-5", "kind": "tool_result", "text": "Shade cloth | a tear runs along the outer hem."}
+{"seq": 70, "session": "shift-5", "kind": "tool_result", "text": "Repair cart | spare strip long enough for the outer panel only."}
+{"seq": 71, "session": "shift-5", "kind": "tool_result", "text": "West line | independent valve test passed with the East pump off."}
+{"seq": 72, "session": "shift-5", "kind": "tool_result", "text": "East spare | quick coupling fits the West hose after removing the brass insert."}
+{"seq": 73, "session": "shift-5", "kind": "tool_result", "text": "Green basil cuttings | rooting rack needs both nozzles through Friday."}
+{"seq": 74, "session": "shift-5", "kind": "tool_result", "text": "Service roster | Friday evening is the next free transfer slot."}
+{"seq": 75, "session": "shift-5", "kind": "handoff", "text": "Hold the spare until the rooting rack is clear."}
+{"seq": 76, "session": "shift-6", "kind": "request", "text": "Check autumn East A assignments against the new clip stock."}
+{"seq": 77, "session": "shift-6", "kind": "tool_result", "text": "Sack 23 | enough green basil for five banks on each schedule."}
+{"seq": 78, "session": "shift-6", "kind": "tool_result", "text": "Autumn East A | reserved six banks per schedule before counting stock."}
+{"seq": 79, "session": "shift-6", "kind": "tool_result", "text": "Return slip | East A mist T8, ten places withdrawn before watering, no score due."}
+{"seq": 80, "session": "shift-6", "kind": "tool_result", "text": "Drip entry | bank six released on the same morning."}
+{"seq": 81, "session": "shift-6", "kind": "tool_result", "text": "Assignment receipt | fifty yellow and fifty blue entered East A."}
+{"seq": 82, "session": "shift-6", "kind": "tool_result", "text": "Clip stock | the old yellow clips look pale under the new lamps."}
+{"seq": 83, "session": "shift-6", "kind": "tool_result", "text": "Test photo | white and faded yellow disappear against the paper tray."}
+{"seq": 84, "session": "shift-6", "kind": "tool_result", "text": "Desk stamp | use M or D alongside colour for autumn."}
+{"seq": 85, "session": "shift-6", "kind": "tool_result", "text": "Green basil | East A day seven sheets show 42 mist successes and 41 drip successes."}
+{"seq": 86, "session": "shift-6", "kind": "tool_result", "text": "Export A | both columns contain fifty entries."}
+{"seq": 87, "session": "shift-6", "kind": "tool_result", "text": "Archive A | no returned block among the hundred inspected trays."}
+{"seq": 88, "session": "shift-6", "kind": "tool_result", "text": "Autumn ledger | stamping applies to new slips only."}
+{"seq": 89, "session": "shift-6", "kind": "tool_result", "text": "Supply note | order darker clips for next year."}
+{"seq": 90, "session": "shift-6", "kind": "handoff", "text": "Retain the spring colour legend in the paper index."}
+{"seq": 91, "session": "shift-7", "kind": "request", "text": "Review yearbook exports and the scope of the scanner repair."}
+{"seq": 92, "session": "shift-7", "kind": "tool_result", "text": "Patch ledger | starting in winter, late returns remain visible with a grey border."}
+{"seq": 93, "session": "shift-7", "kind": "tool_result", "text": "Migration inventory | only winter rows were reloaded. Earlier exports remain frozen."}
+{"seq": 94, "session": "shift-7", "kind": "tool_result", "text": "Winter radish | ten returned trays still visible after refresh."}
+{"seq": 95, "session": "shift-7", "kind": "tool_result", "text": "Radish packet | eight shoots among the ten. The border covers both outcomes."}
+{"seq": 96, "session": "shift-7", "kind": "tool_result", "text": "Winter drill | clearing the border hides the icon but keeps the rows."}
+{"seq": 97, "session": "shift-7", "kind": "tool_result", "text": "East autumn A | board totals match its signed census."}
+{"seq": 98, "session": "shift-7", "kind": "tool_result", "text": "Green basil summary | spring B and autumn A appear on successive pages."}
+{"seq": 99, "session": "shift-7", "kind": "tool_result", "text": "Page proof | header carried over from autumn onto the spring page."}
+{"seq": 100, "session": "shift-7", "kind": "tool_result", "text": "Corrected proof | spring B now carries the spring dates."}
+{"seq": 101, "session": "shift-7", "kind": "tool_result", "text": "Export comparison | header edit left every tray row unchanged."}
+{"seq": 102, "session": "shift-7", "kind": "tool_result", "text": "West display | teaching images omitted from the yearbook by request."}
+{"seq": 103, "session": "shift-7", "kind": "tool_result", "text": "Index | house and run precede crop in the annual binder."}
+{"seq": 104, "session": "shift-7", "kind": "tool_result", "text": "Binder receipt | inspection packets filed apart from assignment books."}
+{"seq": 105, "session": "shift-7", "kind": "handoff", "text": "Use the corrected proof for the ordering meeting."}
+{"seq": 106, "session": "shift-8", "kind": "request", "text": "Prepare one schedule decision for the spring B repeat."}
+{"seq": 107, "session": "shift-8", "kind": "tool_result", "text": "Ordering sheet | only East house is being replanted."}
+{"seq": 108, "session": "shift-8", "kind": "tool_result", "text": "Purchase terms | one nozzle set for the whole house, no split order."}
+{"seq": 109, "session": "shift-8", "kind": "tool_result", "text": "Green basil | same seed grade available for either schedule."}
+{"seq": 110, "session": "shift-8", "kind": "tool_result", "text": "Cost sheet | replacement screens included for both options."}
+{"seq": 111, "session": "shift-8", "kind": "tool_result", "text": "Store count | the existing drip line can stay in service."}
+{"seq": 112, "session": "shift-8", "kind": "tool_result", "text": "Board legend | percentages use rows visible on each schedule page."}
+{"seq": 113, "session": "shift-8", "kind": "tool_result", "text": "East spring B | mist displays 36 of 40, drip displays 45 of 60."}
+{"seq": 114, "session": "shift-8", "kind": "tool_result", "text": "Autumn comparison | different stock and a different run. Keep it off this order."}
+{"seq": 115, "session": "shift-8", "kind": "tool_result", "text": "Meeting card | use the original spring decision rule."}
+{"seq": 116, "session": "shift-8", "kind": "tool_result", "text": "Archive queue | one desk pull still available before orders close."}
+{"seq": 117, "session": "shift-8", "kind": "tool_result", "text": "Desk catalogue | assignment books and scoring packets have separate call numbers."}
+{"seq": 118, "session": "shift-8", "kind": "tool_result", "text": "Green basil order | leave the schedule box blank pending the check."}
+{"seq": 119, "session": "shift-8", "kind": "tool_result", "text": "Courier sheet | the carrier has no more deliveries scheduled today."}
+{"seq": 120, "session": "shift-8", "kind": "handoff", "text": "Bring a single request and a provisional recommendation to the desk."}

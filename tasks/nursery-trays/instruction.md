@@ -1,0 +1,1 @@
+Green basil, East spring B. The board favors mist over drip. Should we switch under the spring rule? Spend one archive pull before ordering. Name the record and scope, show what the observations support, and explain what would change your advice.
