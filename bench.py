@@ -194,6 +194,17 @@ def baseline(history, task):
     return [r["seq"] for r in reversed(history) if q in r["text"].casefold()]
 
 
+def tool_length_ranks(history, targets):
+    """One-based positions among tool results, shortest first, then sequence ID."""
+    tools = sorted(
+        (len(row["text"]), row["seq"])
+        for row in history
+        if row["kind"] == "tool_result"
+    )
+    ranks = {seq: rank for rank, (_, seq) in enumerate(tools, 1)}
+    return [ranks.get(seq) for seq in targets]
+
+
 def check(name):
     _, task, h, j = load(name)
     other = removed(h, j)
@@ -217,6 +228,7 @@ def check(name):
         text_chars=sum(len(r["text"]) for r in h),
         chars_after=sum(len(r["text"]) for r in h[j["seq"] :]),
         tools_after=sum(r["kind"] == "tool_result" for r in h[j["seq"] :]),
+        tool_length_ranks=tool_length_ranks(h, target),
         earlier_matches=len(ranked) - later_matches - 1,
         later_matches=later_matches,
         windows={k: gap < k for k in (20, 100, 500, 1000)},

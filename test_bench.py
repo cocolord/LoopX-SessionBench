@@ -63,6 +63,15 @@ class Authoring(unittest.TestCase):
         replace.start()
         self.addCleanup(replace.stop)
 
+    def test_tool_length_ranks_preserve_target_order_and_break_ties_by_seq(self):
+        history = [
+            dict(seq=1, kind="tool_result", text="文"),
+            dict(seq=2, kind="note", text="a"),
+            dict(seq=3, kind="tool_result", text="ab"),
+            dict(seq=4, kind="tool_result", text="z"),
+        ]
+        self.assertEqual(bench.tool_length_ranks(history, [3, 2, 4, 1]), [3, None, 2, 1])
+
     def test_check_counts_matching_events_on_each_side(self):
         _, task, history, _ = bench.load(self.slug)
         for offset, earlier, later in [(None, 2, 6), (1, 3, 6), (-2, 2, 7)]:
