@@ -43,12 +43,35 @@ class MetricsTests(unittest.TestCase):
         self.assertEqual(r["paired_decision"]["family_mean"], 1)
         self.assertEqual(r["action_lift"]["family_mean"], 1)
         self.assertEqual(r["matched_outcomes"], dict(wins=1, losses=0, ties=0))
+        self.assertEqual(r["original_searched"]["family_mean"], 1)
+        self.assertEqual(r["original_unique_events"]["total"], 3)
         self.assertEqual(r["original_queries"]["total"], 4)
         self.assertEqual(r["original_events_shown"]["total"], 4)
         self.assertEqual(r["original_text_chars"]["total"], 4 * len("entry number 2"))
         self.assertEqual(
             [x["total"] for x in r["original_chain_by_query"].values()], [0, 0, 1]
         )
+
+    def test_usage_includes_empty_and_over_budget_searches(self):
+        row = dict(self.original, pages=[[]], cites=[], status="error")
+        r = metrics.report(self.plan, [row])
+        self.assertEqual(r["original_searched"]["total"], 1)
+        self.assertEqual(r["original_unique_events"]["total"], 0)
+
+        row = dict(self.original, pages=[[2], [2], [], [], [], [4]])
+        r = metrics.report(self.plan, [row])
+        self.assertEqual(r["original_unique_events"]["total"], 2)
+        self.assertEqual(r["original_chain_by_query"][5]["total"], 0)
+        self.assertEqual(r["original_supported"]["total"], 0)
+
+    def test_usage_counts_each_assignment_separately(self):
+        plan = dict(self.plan, assignments=[self.case, dict(self.case, repeat=2)])
+        r = metrics.report(plan, [self.original])
+        self.assertIsNone(r["original_searched"]["family_mean"])
+        self.assertEqual(r["original_unique_events"]["known"], 1)
+        r = metrics.report(plan, [self.original, dict(self.original, repeat=2)])
+        self.assertEqual(r["original_unique_events"]["total"], 6)
+        self.assertEqual(r["original_unique_events"]["family_mean"], 3)
 
     def test_evidence_and_behavior_are_separate(self):
         for change in [
@@ -84,10 +107,14 @@ class MetricsTests(unittest.TestCase):
         self.assertEqual(r["paired_decision"]["total"], 0)
         self.assertEqual(r["action_lift"]["family_mean"], -1)
         self.assertEqual(r["original_queries"]["known"], 1)
+        self.assertEqual(r["original_searched"]["total"], 0)
+        self.assertEqual(r["original_unique_events"]["total"], 0)
 
     def test_replay_cannot_claim_decisions(self):
         row = dict(self.original, status="replay", action=None, grounded=None, cites=[])
         r = metrics.report(self.plan, [row])
+        self.assertEqual(r["original_searched"]["total"], 1)
+        self.assertEqual(r["original_unique_events"]["total"], 3)
         for key in (
             "original_chain_cited",
             "original_supported",

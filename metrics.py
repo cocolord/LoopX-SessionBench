@@ -76,9 +76,8 @@ def evaluate(row, unit, cap):
             ):
                 first = i
     complete = bench.score(history, cites, gold)
-    bench.require(
-        set(cites).issubset({seq for page in pages for seq in page}), "unseen citation"
-    )
+    shown = {seq for page in pages for seq in page}
+    bench.require(set(cites).issubset(shown), "unseen citation")
     action, grounded = row["action"], row["grounded"]
     bench.require(
         all(v is None or type(v) is bool for v in (action, grounded)),
@@ -110,7 +109,9 @@ def evaluate(row, unit, cap):
         if replay
         else complete and status == "answered" and len(pages) <= cap,
         characters=characters,
+        searched=bool(pages),
         queries=len(pages),
+        unique_events=len(shown),
         events=sum(map(len, pages)),
         status="over_budget" if len(pages) > cap else status,
     )
@@ -210,7 +211,9 @@ def report(plan, observations):
             for budget in sorted({1, min(3, cap), min(5, cap), cap})
         },
         original_chain_cited=column(orig, "cited"),
+        original_searched=column(orig, "searched"),
         original_queries=column(orig, "queries"),
+        original_unique_events=column(orig, "unique_events"),
         original_events_shown=column(orig, "events"),
         original_text_chars=column(orig, "characters"),
     )
