@@ -1,0 +1,1 @@
+Three readers ruled out the Cedar seam in test 17, yet the witness card got wet. The crew is ready to replace the gutter. You have one archive request before the next shower. What exactly would you request, and why? Cite the observation that makes your request the best use of the slot, say what remains uncertain and explain what would change your choice.
