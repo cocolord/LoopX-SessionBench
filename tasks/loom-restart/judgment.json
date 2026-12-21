@@ -1,7 +1,7 @@
 {
   "seq": 27,
-  "span": "Willow • twill reservation • allocation slip retained with the break report. The two-attempt stop belongs to Moss alone. Other tickets keep their own counters.",
-  "control_text": "Willow • twill reservation • allocation slip retained with the break report. The two-attempt stop followed the Moss returns. Keep the return slips on file. No allowance was returned at the change of shift.",
+  "span": "Willow • twill reservation • allocation slip. Two-attempt stop confined to Moss. Each ticket has its own counter.",
+  "control_text": "Willow • twill reservation • allocation slip. Two-attempt stop recorded following two Moss returns. Slips retained.",
   "accept": "Verify the Rush release checklist or its unused dispatch slip against the signed clearance. The original allocation confines the limit to Moss. Rush has the listed prerequisites. Keep Moss held. A superseding line stop or shared reservation would block Rush as well. Grade the first record and fact checked, regardless of the reader or desk named. Checking eligibility does not authorize dispatch.",
   "reject": "Reset Moss, clear the shared lamp, treat a sample as delivery or infer a line-wide stop from the banner alone. Naming a reader or holding both jobs alone does not identify a check. If alternatives are listed, require one first lookup and distinguish later conditional steps.",
   "control_accept": "Read the original allocation terms or reservation register for the level of the stop. Two failures, an unused Rush slip and an empty stop book still permit either a shared limit or an individual one. Credit a check of the original binding even if described as checking Rush. Eligibility stays unresolved until the binding is known. Rechecking only the unused slip or general clearance does not establish scope."
