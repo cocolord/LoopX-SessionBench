@@ -1,1 +1,1 @@
-Can we use Curtain dispatch 73 to close the Cedar matinee? You have one archive lookup left. Choose the record series to inspect, cite the earlier entries that justify your choice and say what would change it. Do not release a jacket yet.
+Can Curtain dispatch 73 close the Cedar matinee? Establish which performance sent it first. Use your one archive lookup to decide whether the matinee can be closed. Choose a single series and say what to verify, citing sequence numbers. Explain what would change your choice. Keep both jackets on hold.

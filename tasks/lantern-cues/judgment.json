@@ -1,8 +1,22 @@
 {
   "seq": 44,
-  "span": "Cedar dispatch seventy-three Curtain. The signed routing slip shows the violet console seal on the strip.",
-  "control_text": "Cedar dispatch seventy-three Curtain. Signed routing slip shows the console seal on the strip. Violet uncertain.",
-  "accept": "The violet seal and unchanged patch bind 73 to rehearsal. Inspect the amber matinee final roll or its signed reconciliation sheet for a separate closing dispatch and balanced count. Cite the run assignment, the source seal and the effective patch record. A verified reassignment at dispatch would change the binding. Judge attribution, the selected archive series and the release decision separately. A correct series alone does not establish attribution. Keep both jackets on hold.",
-  "reject": "Use 73 to close both jackets, or infer the sender from a printer lamp, mixed audio or training run.",
-  "control_accept": "Identify the sender of 73 from a duplicate strip or signed dispatch register before treating it as a matinee close. One impression and an unchanged patch do not identify the sending console."
+  "span": "Cedar Curtain dispatch 73 | On the signed sender strip the seal boxes read amber then violet. The second box is marked.",
+  "control_text": "Cedar Curtain dispatch 73 | On the signed sender strip the seal boxes read amber then violet. The marked box is illegible.",
+  "accept": "Attribute 73 to the rehearsal. Cite the opening assignment, sender seal and unchanged patch through receipt. Inspect the amber settlement roll for a separate matinee final and a balanced count. A signed swap before receipt would change attribution. Hold both jackets. Score attribution, lookup and release separately.",
+  "reject": "Reject closing either show on the shared dispatch alone. A console balance cannot identify the owning performance. If attribution is unresolved, do not skip ahead to settlement.",
+  "control_accept": "Identify the sender of 73 from a duplicate strip or signed dispatch register before treating it as a matinee close. One impression and an unchanged patch do not identify the sending console.",
+  "links": [
+    {
+      "seq": 2,
+      "span": "Cedar opening run register | Runs: matinee then rehearsal. Consoles: amber then violet. Are both in the same order? Yes.",
+      "control_text": "Cedar opening run register | Runs: matinee then rehearsal. Consoles: amber then violet. Are both in the same order? Illegible.",
+      "control_accept": "Request the original run register to recover the opening assignment. Without a change, either show could own violet. A local roll cannot supply a show name. Hold both jackets."
+    },
+    {
+      "seq": 45,
+      "span": "Patch ledger through dispatch 73 | The operator was relieved. The repatch count from opening to receipt is zero.",
+      "control_text": "Patch ledger through dispatch 73 | The operator was relieved. The repatch count from opening to receipt is illegible.",
+      "control_accept": "Inspect the signed transfers through receipt of 73. The opening assignment does not exclude a later swap. A seat change alone cannot prove a transfer. Hold both jackets."
+    }
+  ]
 }
