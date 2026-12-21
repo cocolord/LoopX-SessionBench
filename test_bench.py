@@ -28,10 +28,13 @@ class PublicTasks(unittest.TestCase):
                 )
 
     def test_seed_rank_and_budget(self):
-        for slug, index, rank in [("harbour-reading", 38, 7), ("gallery-walk", 46, 8)]:
+        for slug, index, rank, sessions, events in [
+            ("harbour-reading", 38, 7, 10, 143),
+            ("gallery-walk", 46, 8, 9, 153),
+        ]:
             _, task, history, gold = bench.load(slug)
-            self.assertEqual(len(history), 153)
-            self.assertEqual(len({e["session"] for e in history}), 9)
+            self.assertEqual(len(history), events)
+            self.assertEqual(len({e["session"] for e in history}), sessions)
             self.assertEqual(gold["seq"], index)
             hits = bench.baseline(history, task)
             self.assertEqual(hits[rank - 1], index)
@@ -41,7 +44,7 @@ class PublicTasks(unittest.TestCase):
                 [0],
                 [None],
                 [True],
-                [154],
+                [events + 1],
                 hits[:6],
                 {"seq": index},
             ):
@@ -155,7 +158,8 @@ class Authoring(unittest.TestCase):
         self.assertEqual(bench.bm25(rows, "red RED"), [3, 1, 2])
         self.assertEqual(bench.bm25(rows, "absent"), [])
         data = bench.compare([self.slug])
-        self.assertEqual(data["summary"]["bm25"]["mrr_at_5"], 0.5)
+        self.assertEqual(data["summary"]["bm25"]["mrr_at_5"], 0.0)
+        self.assertEqual(data["summary"]["bm25_instruction"]["mrr_at_5"], 0.2)
         self.assertIsNone(data["rank_at_5"][self.slug]["recent"])
         ask, task, h, gold = bench.load(self.slug)
         with patch.object(
@@ -163,6 +167,7 @@ class Authoring(unittest.TestCase):
         ):
             result = bench.compare([self.slug])
             self.assertEqual(result["rank_at_5"][self.slug]["recent"], 2)
+            self.assertEqual(result["summary"]["recent"]["mrr_at_5"], 0.5)
 
     def test_obelisk_projection_and_partial_inventory(self):
         from obelisk_baseline import project, map_hits
