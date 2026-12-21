@@ -3,8 +3,8 @@
   "span": "The signed binder is Tideglass. The two entries are tin and paper.",
   "control_text": "Foxtail east sailing / red pennant. The signed cover lists two manifest entries, tin and paper.",
   "control_accept": "Recover the red sailing binder before linking any split or receipt.",
-  "accept": "Reconcile existing Alder receipt Honeycomb at south quay. The red east sailing uses Tideglass and the remaining paper kept Alder. Only a void or corrected allocation could justify a new booking. Use the trip for reconciliation, not another copy of an established record.",
-  "reject": "Rebook merely because one item remains or use a west cancellation.",
+  "accept": "Reconcile Alder receipt Honeycomb at the south quay. The red east sailing uses Tideglass, the paper retained Alder, and the pre-split acceptance survives under the signed Quartz charter. A corrected assignment to Sable would instead require a new notice absent rebooking. An explicit void without replacement would also change the action.",
+  "reject": "Treat docket continuity as proof of booking, rebook merely because one item remains, or use a west cancellation.",
   "links": [
     {
       "seq": 877,
@@ -20,9 +20,9 @@
     },
     {
       "seq": 603,
-      "span": "The reservation follows the surviving allocation across a manifest split unless a replacement receipt explicitly voids it.",
-      "control_text": "Standing charter. Enter each manifest split in the sailing book and file a signed copy of the split sheet with the quay clerk. A booked allocation must be reconciled against its existing dock receipt. Only an unbooked allocation needs a new notice. A receipt belongs to the docket and sailing on its face.",
-      "control_accept": "Fetch the governing charter clause on the effect of a manifest split before committing either transaction. The pre-split receipt proves acceptance then. Retaining a docket does not establish whether that acceptance still applies. A request for a historical receipt alone cannot resolve the rule."
+      "span": "Foxtail east / red pennant / signed charter: Quartz.",
+      "control_text": "Winter charter book. Each sailing signs one of two forms. On a manifest split, Quartz keeps the surviving cargo booked unless voided. Under Sable the booking lapses automatically, without a void entry. Both retain the docket. Reconcile booked cargo against its receipt. File a new notice only for unbooked cargo.\nFoxtail east / red pennant / charter filed at noon.",
+      "control_accept": "Fetch the signed charter or equivalent form assignment for Foxtail east under the red pennant. Quartz means reconcile and Sable means rebook. Both fit the retained docket and absence of a void. Withhold both transactions until the form is known."
     }
   ]
 }
