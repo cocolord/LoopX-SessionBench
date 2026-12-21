@@ -61,20 +61,19 @@ def evaluate(row, unit, cap):
     history = (
         bench.removed(h, bench.evidence(gold)[hop - 1]) if view == "control" else h
     )
+    required = {e["seq"] for e in bench.evidence(gold)}
     seen = set()
     characters = 0
-    first = None
+    first = single = None
     for i, page in enumerate(pages, 1):
-        bench.found(history, page, gold)  # validates a page, including duplicate IDs
+        hits = bench.found(history, page, gold)
         characters += sum(len(history[n - 1]["text"]) for n in page)
-        if i <= cap:
-            seen.update(page)
-            if (
-                first is None
-                and all(e["seq"] in seen for e in bench.evidence(gold))
-                and view == "original"
-            ):
+        if view == "original" and i <= cap:
+            seen.update(hits)
+            if first is None and required <= seen:
                 first = i
+            if single is None and required.issubset(hits):
+                single = i
     complete = bench.score(history, cites, gold)
     shown = {seq for page in pages for seq in page}
     bench.require(set(cites).issubset(shown), "unseen citation")
@@ -105,6 +104,7 @@ def evaluate(row, unit, cap):
         action=action,
         supported=supported,
         first=first,
+        single=single,
         cited=None
         if replay
         else complete and status == "answered" and len(pages) <= cap,
@@ -169,6 +169,17 @@ def report(plan, observations):
     def column(group, field):
         return measure({k: r[field] for k, r in group.items()})
 
+    def curve(field):
+        return {
+            budget: measure(
+                {
+                    k: r[field] is not None and r[field] <= budget
+                    for k, r in orig.items()
+                }
+            )
+            for budget in sorted({1, min(3, cap), min(5, cap), cap})
+        }
+
     pairs = {}
     deltas = {}
     for k in units:
@@ -201,15 +212,8 @@ def report(plan, observations):
             losses=sum(v == -1 for v in deltas.values()),
             ties=sum(v == 0 for v in deltas.values()),
         ),
-        original_chain_by_query={
-            budget: measure(
-                {
-                    k: r["first"] is not None and r["first"] <= budget
-                    for k, r in orig.items()
-                }
-            )
-            for budget in sorted({1, min(3, cap), min(5, cap), cap})
-        },
+        original_chain_by_query=curve("first"),
+        original_single_page_chain_by_query=curve("single"),
         original_chain_cited=column(orig, "cited"),
         original_searched=column(orig, "searched"),
         original_queries=column(orig, "queries"),

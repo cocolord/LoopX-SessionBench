@@ -64,6 +64,38 @@ class MetricsTests(unittest.TestCase):
         self.assertEqual(r["original_chain_by_query"][5]["total"], 0)
         self.assertEqual(r["original_supported"]["total"], 0)
 
+    def test_one_page_can_complete_after_the_union(self):
+        row = dict(self.original, pages=[[2], [4], [], [4, 2]])
+        report = metrics.report(self.plan, [row])
+        union = report["original_chain_by_query"]
+        single = report["original_single_page_chain_by_query"]
+        self.assertEqual([union[k]["total"] for k in (1, 3, 5)], [0, 1, 1])
+        self.assertEqual([single[k]["total"] for k in (1, 3, 5)], [0, 0, 1])
+
+    def test_single_page_respects_cap_and_missing_runs(self):
+        plan = dict(
+            self.plan, query_cap=2, assignments=[self.case, dict(self.case, repeat=2)]
+        )
+        row = dict(self.original, pages=[[2], [4], [2, 4]])
+        report = metrics.report(plan, [row])
+        single = report["original_single_page_chain_by_query"][2]
+        self.assertEqual(single, dict(known=1, assigned=2, total=0, family_mean=None))
+        self.assertEqual(report["original_chain_by_query"][2]["total"], 1)
+        self.assertEqual(report["original_events_shown"]["total"], 4)
+
+    def test_single_page_replay_has_no_decision_grade(self):
+        row = dict(
+            self.original,
+            status="replay",
+            pages=[[2, 4]],
+            cites=[],
+            action=None,
+            grounded=None,
+        )
+        report = metrics.report(self.plan, [row])
+        self.assertEqual(report["original_single_page_chain_by_query"][1]["total"], 1)
+        self.assertIsNone(report["original_supported"]["total"])
+
     def test_usage_counts_each_assignment_separately(self):
         plan = dict(self.plan, assignments=[self.case, dict(self.case, repeat=2)])
         r = metrics.report(plan, [self.original])
