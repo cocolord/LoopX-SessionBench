@@ -41,7 +41,7 @@
 {"seq": 41, "session": "s05", "kind": "request", "text": "Resolve the torn entry in the closing batch."}
 {"seq": 42, "session": "s05", "kind": "tool_result", "text": "Combined roll / dispatch 73 / Curtain. The paper edge carrying the sender is torn. A single line survives. The archive clerk placed both show jackets on hold."}
 {"seq": 43, "session": "s05", "kind": "tool_result", "text": "The caller thinks the audience heard the last cue. Floor audio is mixed and the ushers are still moving between rooms."}
-{"seq": 44, "session": "s05", "kind": "tool_result", "text": "Cedar • dispatch 73 • Curtain • preserved routing slip. The source strip carries the violet console seal. The duty clerk signed across the fold before the roll went to binding."}
+{"seq": 44, "session": "s05", "kind": "tool_result", "text": "Cedar • dispatch 73 • Curtain • signed routing slip. Source strip bears the violet console seal."}
 {"seq": 45, "session": "s05", "kind": "tool_result", "text": "Patch ledger through dispatch 73. No repatch was booked between opening call and receipt. The relief operator signed for a headset at the existing seat."}
 {"seq": 46, "session": "s05", "kind": "tool_result", "text": "Repair log | The replacement margin was cut from blank stock. The conservator left the original dispatch number visible."}
 {"seq": 47, "session": "s05", "kind": "tool_result", "text": "Binding note | A clerk stamped the fold after checking the paper count. The stamp does not authenticate a room or an operator."}
