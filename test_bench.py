@@ -107,13 +107,23 @@ class Authoring(unittest.TestCase):
         path.write_text("\n".join(lines))
         ask = self.folder / "instruction.md"
         original = ask.read_text()
-        for leak in (
-            "name" + "@" + "example.org",
-            "Decoder set the packet aside because its height scale was unrecognized.",
-        ):
+        judgment = self.folder / "judgment.json"
+        gold = json.loads(judgment.read_text())
+        for leak in ("name" + "@" + "example.org", gold["span"]):
             ask.write_text(original + leak)
             with self.assertRaises(ValueError):
                 bench.load(self.slug)
+
+        # Retain the single-sentence disclosure case with its original mark.
+        short = "Decoder set the packet aside because its height scale was unrecognized."
+        self.assertNotIn(short.casefold(), original.casefold())
+        self.assertNotIn(short.casefold(), gold["control_text"].casefold())
+        judgment.write_text(json.dumps(dict(gold, span=short)))
+        ask.write_text(original)
+        bench.load(self.slug)
+        ask.write_text(original + short)
+        with self.assertRaises(ValueError):
+            bench.load(self.slug)
 
     def test_dimensions_and_overlap(self):
         path = self.folder / "task.json"
