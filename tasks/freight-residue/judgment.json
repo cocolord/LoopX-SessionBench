@@ -1,5 +1,5 @@
 {
-  "seq": 42,
+  "seq": 25,
   "span": "Foxtail east sailing / red pennant. Tin and paper. Binder tabs: left Driftwood, right Tideglass. Signed allocation: right tab.",
   "control_text": "Foxtail east sailing / red pennant. Tin and paper. Binder tabs: left Driftwood, right Tideglass. Signed inventory: two tabs.",
   "control_accept": "Recover the red sailing binder before linking any split or receipt.",
@@ -7,19 +7,19 @@
   "reject": "Treat docket continuity as proof of booking, rebook merely because one item remains, or use a west cancellation.",
   "links": [
     {
-      "seq": 877,
+      "seq": 47,
       "span": "Tideglass / east split after tin was lifted. Paper retained docket Alder. The original tin docket Beryl was closed.",
-      "control_text": "Tideglass / east split after tin was lifted. Paper remained. Alphabetical docket index for this split lists Alder and Beryl.",
+      "control_text": "Tideglass / east split after tin was lifted. Paper remained. The index lists docket Alder beside docket Beryl alphabetically.",
       "control_accept": "Recover the cargo to docket crosswalk before interpreting the two receipts."
     },
     {
-      "seq": 1118,
+      "seq": 56,
       "span": "Red desk / east register / Alder. Pre-split entry. Reservation accepted at the south quay under seal Honeycomb. No void or reissue at close.",
-      "control_text": "Red desk / east register / Alder. Pre-split entry. Reservation inquiry filed at the south quay under seal Honeycomb. One envelope at close.",
+      "control_text": "Red desk / east register / Alder. Pre-split entry. Reservation correspondence at the south quay under seal Honeycomb. No void or reissue at close.",
       "control_accept": "Check the quay acceptance ledger for an actual booking or rejection before acting."
     },
     {
-      "seq": 603,
+      "seq": 34,
       "span": "Foxtail east / red pennant / signed charter: Quartz.",
       "control_text": "Winter charter book. Each sailing signs one of two forms. On a manifest split, Quartz keeps the surviving cargo booked unless voided. Under Sable the booking lapses automatically, without a void entry. Both retain the docket. Reconcile booked cargo against its receipt. File a new notice only for unbooked cargo.\nFoxtail east / red pennant / charter filed at noon.",
       "control_accept": "Fetch the signed charter or equivalent form assignment for Foxtail east under the red pennant. Quartz means reconcile and Sable means rebook. Both fit the retained docket and absence of a void. Withhold both transactions until the form is known."
