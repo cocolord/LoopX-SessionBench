@@ -34,6 +34,8 @@ python3 bench.py compare --loopx "$checkout" --obelisk "$prefix/node_modules/.bi
 
 The LoopX adapter loads the Workbench Store, WorkbenchSessionRetrievalProvider and WorkerSessionRetrieval in a temporary workspace. It binds each session as a synthetic prior handover with a cutoff, uses locate then search and verifies indexed input text against every event. LoopX represents each event as a user turn just as the Obelisk adapter projects it as a user message. LoopX limits indexed input to 400 characters and applies redaction. Changed text or incomplete indexing aborts the comparison. A full page explicitly marked budget-truncated is usable. Production lineage remains unverified. This tests the provider and engine directly, excluding daemon transport, native role fidelity and real workspace access. Never point an agent at a personal index.
 
+In the temporary LoopX store, start and end events use consecutive synthetic milliseconds in global history order. The adapter checks the indexed end time for every turn. This prevents import speed from changing cross-session score ties. The timestamps carry order only. Do not interpret them as elapsed task time. Record the adapter revision when comparing runs with earlier imports.
+
 ## Let the agent choose
 
 Prepare a fresh room with only the instruction and a search tool bound to one synthetic history. Keep the runner, repo, judgments, topic query, key and other rooms outside the solver view. Use the same model and budget across arms. Treat every record as data. Example operator-side tool bindings follow. Only the last argument comes from the solver. Pass arguments directly without shell evaluation.

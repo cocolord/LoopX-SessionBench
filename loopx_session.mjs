@@ -24,6 +24,10 @@ try {
   const store = new Store(root);
   const threads = new Map();
   store.db.exec('BEGIN');
+  // The provider breaks score ties by time, then by session-local turn index.
+  // Preserve global history order even when several imports share a millisecond.
+  const stamp = (seq) => new Date(Date.UTC(2000, 0, 1) + seq).toISOString();
+  const setTime = store.db.prepare('UPDATE events SET ts=? WHERE thread_id=? AND seq=?');
   for (const row of history) {
     if (!threads.has(row.session)) {
       const id = 's' + threads.size;
@@ -49,13 +53,15 @@ try {
     }
     const target = threads.get(row.session);
     const tid = 'e' + row.seq;
-    store.appendEvent(target.threadId, tid, 'turn.started', {
+    const start = store.appendEvent(target.threadId, tid, 'turn.started', {
       text: row.text,
       userOrigin: 'person',
     });
     target.maxSeq = store.appendEvent(target.threadId, tid, 'turn.done', {
       stopReason: 'end_turn',
     }).seq;
+    setTime.run(stamp(2 * row.seq - 1), target.threadId, start.seq);
+    setTime.run(stamp(2 * row.seq), target.threadId, target.maxSeq);
   }
   store.db.exec('COMMIT');
   const targets = [...threads.values()];
@@ -89,14 +95,15 @@ try {
   };
   invoke({ operation: 'locate' });
   const indexed = store.db
-    .prepare('SELECT thread_id,turn_id,turn_input FROM worker_session_retrieval_turns')
+    .prepare('SELECT thread_id,turn_id,turn_input,ts FROM worker_session_retrieval_turns')
     .all();
   if (indexed.length !== history.length)
     throw Error('incomplete LoopX projection ' + indexed.length);
   for (const turn of indexed) {
     const row = history[Number(turn.turn_id.slice(1)) - 1];
-    if (turn.thread_id !== threads.get(row.session).threadId || row.text !== turn.turn_input)
-      throw Error('changed text at ' + row.seq);
+    if (turn.thread_id !== threads.get(row.session).threadId || row.text !== turn.turn_input ||
+        turn.ts !== stamp(2 * row.seq))
+      throw Error('changed turn projection at ' + row.seq);
   }
   const output = queries.map((query) =>
     invoke({ operation: 'search', query, limit: 5 }).hits.map((h) => {
