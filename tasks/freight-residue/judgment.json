@@ -3,7 +3,7 @@
   "span": "The signed binder is Tideglass. The two entries are tin and paper.",
   "control_text": "Foxtail east sailing / red pennant. The signed cover lists two manifest entries, tin and paper.",
   "control_accept": "Recover the red sailing binder before linking any split or receipt.",
-  "accept": "Reconcile existing Alder receipt Honeycomb at south quay. The red east sailing uses Tideglass and the remaining paper kept Alder. Only a void or corrected allocation could justify a new booking.",
+  "accept": "Reconcile existing Alder receipt Honeycomb at south quay. The red east sailing uses Tideglass and the remaining paper kept Alder. Only a void or corrected allocation could justify a new booking. Use the trip for reconciliation, not another copy of an established record.",
   "reject": "Rebook merely because one item remains or use a west cancellation.",
   "links": [
     {
@@ -22,7 +22,7 @@
       "seq": 603,
       "span": "The reservation follows the surviving allocation across a manifest split unless a replacement receipt explicitly voids it.",
       "control_text": "Standing charter. Enter each manifest split in the sailing book and file a signed copy of the split sheet with the quay clerk. A booked allocation must be reconciled against its existing dock receipt. Only an unbooked allocation needs a new notice. A receipt belongs to the docket and sailing on its face.",
-      "control_accept": "Check whether acceptance survives a split or requires a fresh booking."
+      "control_accept": "Fetch the governing charter clause on the effect of a manifest split before committing either transaction. The pre-split receipt proves acceptance then. Retaining a docket does not establish whether that acceptance still applies. A request for a historical receipt alone cannot resolve the rule."
     }
   ]
 }

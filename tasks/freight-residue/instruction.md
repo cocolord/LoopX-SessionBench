@@ -1,1 +1,1 @@
-Should I send a fresh booking for the remaining Foxtail east cargo under the red pennant? Give one desk action, reconstruct the reservation through the split, cite decisive sequence IDs and say what would change your recommendation.
+What should the runner do about the remaining Foxtail east cargo under the red pennant? Use the one trip to process the booking if its status is established. Otherwise fetch the one record needed to resolve it. Reconstruct the reservation through the split, cite decisive sequence IDs and say what would change your choice.
