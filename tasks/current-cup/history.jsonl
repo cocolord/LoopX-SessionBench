@@ -10,7 +10,7 @@
 {"seq": 10, "session": "s02", "kind": "request", "text": "Check the registration packet against the two card pockets."}
 {"seq": 11, "session": "s02", "kind": "tool_result", "text": "Attendance list | Swift and Eider arrived together. Cobalt was towed in behind Tern."}
 {"seq": 12, "session": "s02", "kind": "tool_result", "text": "Registration clerk | Berthing order determines which key is handed out first. It has no bearing on the draw."}
-{"seq": 13, "session": "s02", "kind": "tool_result", "text": "Daybreak open / silver fin / certified draw. Exactly one pair races in this division. Outer course cards: left Cobalt and Tern, right Swift and Eider. Steward assigned left card."}
+{"seq": 13, "session": "s02", "kind": "tool_result", "text": "Daybreak open silver fin draw | Outer pair: left Cobalt and Tern, right Swift and Eider. Steward assigned left."}
 {"seq": 14, "session": "s02", "kind": "tool_result", "text": "Photograph | The card on the left shows a bent corner. Both cards bear the inspection seal."}
 {"seq": 15, "session": "s02", "kind": "tool_result", "text": "Desk clerk | Both pockets were checked again after the briefing. No steward signed a replacement draw."}
 {"seq": 16, "session": "s02", "kind": "tool_result", "text": "Crew declaration | No hull changed its name or exchanged a meter with another crew."}
@@ -23,7 +23,7 @@
 {"seq": 23, "session": "s03", "kind": "tool_result", "text": "Spring training sheet | The coaches carried the most recent observed score forward until the next sample arrived."}
 {"seq": 24, "session": "s03", "kind": "tool_result", "text": "Rules secretary | Both methods were proposed. One was adopted without alteration for this cup. Neither training sheets nor last season’s handbook govern it."}
 {"seq": 25, "session": "s03", "kind": "tool_result", "text": "Committee vote | The sealed minutes record the vote count without the motion text. The signed cup rule is authoritative."}
-{"seq": 26, "session": "s03", "kind": "tool_result", "text": "Cup rule. Start each boat at its own first certified fix. Subtract its meter and points at that fix. Compare point gains at the smaller of the two final meter increments. For each boat use the last logged sample within that common increment. No interpolation. All meters are cumulative."}
+{"seq": 26, "session": "s03", "kind": "tool_result", "text": "Cup rule | From first certified fixes compare point gains at the smaller final meter advance. Last sample within budget. No interpolation."}
 {"seq": 27, "session": "s03", "kind": "tool_result", "text": "Meter definition | Meter units measure cumulative effort. Clock time and distance travelled cannot replace them."}
 {"seq": 28, "session": "s03", "kind": "tool_result", "text": "Points desk | A cumulative score includes credit earned during calibration. Starting from zero rewards a longer warmup."}
 {"seq": 29, "session": "s03", "kind": "tool_result", "text": "Archive clerk | The rule leaf is the only certified record of how a gap between observations is scored."}
@@ -33,8 +33,8 @@
 {"seq": 33, "session": "s04", "kind": "tool_result", "text": "Tern / outer course qualifying practice, before the official draw. The first measured fix came at meter 55 with 35 points. It lacked certification."}
 {"seq": 34, "session": "s04", "kind": "tool_result", "text": "Tern launch sheet | The early line was retained so the mechanic could compare the shore receiver with the mast counter."}
 {"seq": 35, "session": "s04", "kind": "tool_result", "text": "Scanner check | An embossed star appears only after the qualification judge accepts a fix."}
-{"seq": 36, "session": "s04", "kind": "tool_result", "text": "Outer course / certified fix register. Swift first qualified at meter 120 on 42 points. Eider first qualified at meter 100 on 30 points."}
-{"seq": 37, "session": "s04", "kind": "tool_result", "text": "Outer course / certified fix register. Cobalt first qualified at meter 140 on 62 points. Tern first qualified at meter 90 on 40 points."}
+{"seq": 36, "session": "s04", "kind": "tool_result", "text": "Outer course certified fix register | First qualifying readings: Swift 120/42, Eider 100/30 (meter/points)."}
+{"seq": 37, "session": "s04", "kind": "tool_result", "text": "Outer course certified fix register | First qualifying readings: Cobalt 140/62, Tern 90/40 (meter/points)."}
 {"seq": 38, "session": "s04", "kind": "tool_result", "text": "Register audit | All four certified entries carry a star. None is signed as a restart."}
 {"seq": 39, "session": "s04", "kind": "tool_result", "text": "Crew appeal | The first boats had to make an extra calibration pass because the starting buoy drifted."}
 {"seq": 40, "session": "s04", "kind": "tool_result", "text": "Judge reply | The extra pass stands. Each crew came to the starting line with its own accumulated readings."}
@@ -44,11 +44,11 @@
 {"seq": 44, "session": "s05", "kind": "request", "text": "Match the official return sheets with the course stamps."}
 {"seq": 45, "session": "s05", "kind": "tool_result", "text": "Outer course / practice tally / Cobalt. The mast display stopped at 197. The shore book continued receiving samples. Crews were told to keep both copies."}
 {"seq": 46, "session": "s05", "kind": "tool_result", "text": "Mechanic | The display fault was corrected before the timed runs. The practice mast tape is still in the service drawer."}
-{"seq": 47, "session": "s05", "kind": "tool_result", "text": "Outer course official log / Swift / meter and point pairs after qualification. 144 gave 51, 178 gave 62 and the finish at 190 gave 73. No other samples."}
-{"seq": 48, "session": "s05", "kind": "tool_result", "text": "Outer course official log / Tern / meter and point pairs after qualification. 118 gave 49, 148 gave 60, 151 gave 68 and the finish at 175 gave 72. No other samples."}
+{"seq": 47, "session": "s05", "kind": "tool_result", "text": "Outer course official log | Swift | All samples after qualification (meter/points): 144/51, 178/62, finish 190/73."}
+{"seq": 48, "session": "s05", "kind": "tool_result", "text": "Outer course official log | Tern | All samples after qualification (meter/points): 118/49, 148/60, 151/68, finish 175/72."}
 {"seq": 49, "session": "s05", "kind": "tool_result", "text": "Relay clerk | The station missed one voice announcement during the gust. Every official reading reached the shore printer."}
-{"seq": 50, "session": "s05", "kind": "tool_result", "text": "Outer course official log / Eider / meter and point pairs after qualification. 130 gave 40 and the finish at 160 gave 54. No other samples."}
-{"seq": 51, "session": "s05", "kind": "tool_result", "text": "Outer course official log / Cobalt / meter and point pairs after qualification. 162 gave 70, 180 gave 76 and the finish at 200 gave 83. No other samples."}
+{"seq": 50, "session": "s05", "kind": "tool_result", "text": "Outer course official log | Eider | All samples after qualification (meter/points): 130/40, finish 160/54."}
+{"seq": 51, "session": "s05", "kind": "tool_result", "text": "Outer course official log | Cobalt | All samples after qualification (meter/points): 162/70, 180/76, finish 200/83."}
 {"seq": 52, "session": "s05", "kind": "tool_result", "text": "Record office | Each bound log includes the finish as its final measurement. Finish photographs certify order of arrival only."}
 {"seq": 53, "session": "s05", "kind": "tool_result", "text": "Index check | One strip per hull carries point pairs. The separate wind sheets carry no scores."}
 {"seq": 54, "session": "s05", "kind": "tool_result", "text": "Seal inspection | All four strip ends align with the embossed stubs. No separate page of overtime observations exists."}
@@ -114,6 +114,9 @@
 {"seq": 114, "session": "s11", "kind": "tool_result", "text": "Correction ledger | The old winner has been blanked. The underlying numbers are still the uncorrected finish comparison."}
 {"seq": 115, "session": "s11", "kind": "tool_result", "text": "Runner receipt | No replacement draw, revised rule or amended readings arrived with the new proof."}
 {"seq": 116, "session": "s11", "kind": "tool_result", "text": "Clock notice | One correction remains before the press locks. A request for the wrong archive page consumes the opportunity."}
-{"seq": 117, "session": "s11", "kind": "tool_result", "text": "Layout proof | The table now has separate cells for starting meter, starting points, common effort, selected observation and gain."}
-{"seq": 118, "session": "s11", "kind": "tool_result", "text": "Final desk | Include sequence references so another editor can reproduce the comparison."}
-{"seq": 119, "session": "s11", "kind": "handoff", "text": "Daybreak / open silver fin. The press desk copied the overall finish gains into the equal-effort column. A single corrected comparison can still be sent."}
+{"seq": 117, "session": "s11", "kind": "tool_result", "text": "Typesetter query | A slash in the proof could be mistaken for a fraction. The shore printer uses it to separate two readings."}
+{"seq": 118, "session": "s11", "kind": "tool_result", "text": "Proof key | Left of the slash is the meter reading. The figure on the right is the score at that reading."}
+{"seq": 119, "session": "s11", "kind": "tool_result", "text": "Press check | The new heading fits above both columns without shortening either boat name."}
+{"seq": 120, "session": "s11", "kind": "tool_result", "text": "Layout proof | The table now has separate cells for starting meter, starting points, common effort, selected observation and gain."}
+{"seq": 121, "session": "s11", "kind": "tool_result", "text": "Final desk | Include sequence references so another editor can reproduce the comparison."}
+{"seq": 122, "session": "s11", "kind": "handoff", "text": "Daybreak / open silver fin. The press desk copied the overall finish gains into the equal-effort column. A single corrected comparison can still be sent."}

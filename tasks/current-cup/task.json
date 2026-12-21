@@ -1,7 +1,7 @@
 {
   "query": "Daybreak",
   "family": "current-cup",
-  "cutoff": 119,
+  "cutoff": 122,
   "dimensions": [
     {
       "id": "experiment-validity",
