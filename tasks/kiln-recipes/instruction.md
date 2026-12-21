@@ -1,1 +1,1 @@
-Before repeating the Ash Blue firing on Wren, how should we spend our one inspection credit? Cite the records behind your choice, say what the booth trial establishes and identify a finding that would reverse your plan.
+Before repeating the Ash Blue firing on Wren, which single record should the credit buy to explain the short soak? Cite the evidence behind your choice, explain what the booth trial establishes and name a finding that would reverse your plan.
