@@ -1,7 +1,7 @@
 {
   "seq": 15,
   "span": "Monday civic Plover roster. Consoles: Juniper and Indigo. Signed duty assignment: Juniper.",
-  "control_text": "Monday civic Plover roster. Consoles: Juniper and Indigo. Signed equipment inventory: complete.",
+  "control_text": "Monday civic Plover roster. Consoles: Juniper and Indigo. Signed duty assignment: illegible.",
   "control_accept": "Recover the Monday civic assignment. The goods line and Tuesday registers cannot choose the console.",
   "accept": "Keep outer loop. Verify the Monday civic Juniper return carbon against the last signed Larch request. Mica arrived last but was issued first. A later signed change or corrected console register would reverse this.",
   "reject": "Copy the inner loop lamp or use a goods-line reply.",
@@ -15,7 +15,7 @@
     {
       "seq": 48,
       "span": "Monday civic | Juniper | authenticated loop returns. Larch carried outer loop at bell four. Mica carried inner loop at bell six.",
-      "control_text": "Monday civic | Juniper | authenticated loop returns. Larch entered loop tray at bell four. Mica entered loop tray at bell six.",
+      "control_text": "Monday civic | Juniper | authenticated loop returns. Larch at bell four. Mica at bell six. Inner and outer loop labels detached.",
       "control_accept": "Pull the signed reply carbon to establish the route payload for the winning key."
     },
     {
