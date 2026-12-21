@@ -1,7 +1,7 @@
 {
   "family": "f01",
   "query": "North Pier",
-  "cutoff": 153,
+  "cutoff": 143,
   "dimensions": [
     {
       "id": "causal-diagnosis",

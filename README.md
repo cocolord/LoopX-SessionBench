@@ -21,7 +21,7 @@ python3 -m unittest -v
 
 | Task | Sessions | Events | Events after marked observation | Literal rank |
 | --- | ---: | ---: | ---: | ---: |
-| [Harbour reading](tasks/harbour-reading/) | 9 | 153 | 115 | 7 |
+| [Harbour reading](tasks/harbour-reading/) | 10 | 143 | 105 | 7 |
 | [Gallery walk](tasks/gallery-walk/) | 9 | 153 | 107 | 8 |
 
 [Read the dimensions and baseline protocol](docs/LONG_HISTORY.md#compare-retrievers). Each task has a primary decision skill and may exercise others. Check evidence distance and test the recent tail separately. The comparison includes recency, literal search, BM25 and an optional Obelisk CLI run.
