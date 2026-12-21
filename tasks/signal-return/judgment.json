@@ -20,8 +20,8 @@
     },
     {
       "seq": 27,
-      "span": "Festival rule. For each console and service date keep the reply for the last signed request in issue order. Delivery can overtake. A lamp shows the last arrival. Unsigned previews and test requests do not count.",
-      "control_text": "Festival rule. For each console and service date record the signed issue order separately from each authenticated reply timestamp. Delivery can overtake. A lamp shows the last arrival. Unsigned previews and test requests do not count.",
+      "span": "Festival rule | Per console and date use the reply to the last signed request in issue order. Lamp shows last arrival.",
+      "control_text": "Festival rule | Per console and date log signed request issue order and reply times separately. Lamp shows last arrival.",
       "control_accept": "Recover the precedence clause before preferring issue time to arrival time."
     }
   ]

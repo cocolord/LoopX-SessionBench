@@ -24,9 +24,9 @@
 {"seq": 24, "session": "s03", "kind": "tool_result", "text": "Printer correction | Withdraw that edition. It governed the winter fair only and cannot govern either festival day."}
 {"seq": 25, "session": "s03", "kind": "tool_result", "text": "Committee minutes | Two proposed rules went to the festival editor. One uses the last signed issue. The other uses the last authenticated arrival."}
 {"seq": 26, "session": "s03", "kind": "tool_result", "text": "Voting record | The editor chose one of the two without amendment. The minutes record attendance but omit the choice."}
-{"seq": 27, "session": "s03", "kind": "tool_result", "text": "Festival rule. For each console and service date keep the reply for the last signed request in issue order. Delivery can overtake. A lamp shows the last arrival. Unsigned previews and test requests do not count."}
+{"seq": 27, "session": "s03", "kind": "tool_result", "text": "Festival rule | Per console and date use the reply to the last signed request in issue order. Lamp shows last arrival."}
 {"seq": 28, "session": "s03", "kind": "tool_result", "text": "Publication register | The festival edition covered both days. There was no station exception and no correction after printing."}
-{"seq": 29, "session": "s03", "kind": "tool_result", "text": "Training circular | Workshop drills may use an instructor override. Drill keys never enter the signed service account."}
+{"seq": 29, "session": "s03", "kind": "tool_result", "text": "Service guide | Replies can overtake. Unsigned previews and test requests never count. Only workshop drills allow instructor overrides."}
 {"seq": 30, "session": "s03", "kind": "tool_result", "text": "Returns guide | Match each signed key to its own authenticated reply. Consecutive requests can carry the same route."}
 {"seq": 31, "session": "s03", "kind": "handoff", "text": "Check both orderings before relying on a photograph of the final display."}
 {"seq": 32, "session": "s04", "kind": "request", "text": "Identify which slips came from the service book and which from the practice pad."}
