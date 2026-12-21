@@ -52,6 +52,42 @@ class MetricsTests(unittest.TestCase):
             [x["total"] for x in r["original_chain_by_query"].values()], [0, 0, 1]
         )
 
+    def test_position_baselines_match_distinct_events_within_cap(self):
+        # History 1..6 requires 2 and 4. The prefix needs four events, the suffix five.
+        for pages, prefix, suffix in (
+            ([], 0, 0),
+            ([[2, 4], [4, 6]], 0, 0),
+            ([[1, 3], [5, 6]], 1, 0),
+            ([[1, 3], [5, 6], [2]], 1, 0),
+            ([[1, 2, 3, 4, 5]], 1, 1),
+        ):
+            with self.subTest(pages=pages):
+                row = dict(self.original, pages=pages, cites=[], grounded=None)
+                report = metrics.report(dict(self.plan, query_cap=2), [row])
+                self.assertEqual(report["original_prefix_chain"]["total"], prefix)
+                self.assertEqual(report["original_suffix_chain"]["total"], suffix)
+
+    def test_position_replay_uses_whole_chain_in_any_order(self):
+        self.gold.update(seq=5, span="entry number 5")
+        self.gold["links"][0].update(seq=3, span="entry number 3")
+        row = dict(
+            self.original,
+            status="replay",
+            pages=[[1, 2, 4, 6]],
+            cites=[],
+            action=None,
+            grounded=None,
+        )
+        plan = dict(self.plan, assignments=[self.case, dict(self.case, repeat=2)])
+        report = metrics.report(plan, [row])
+        self.assertEqual(report["original_prefix_chain"]["total"], 0)
+        self.assertEqual(
+            report["original_suffix_chain"],
+            dict(known=1, assigned=2, total=1, family_mean=None),
+        )
+        self.assertEqual(report["original_chain_by_query"][5]["total"], 0)
+        self.assertIsNone(report["original_action"]["total"])
+
     def test_same_returns_compare_content_and_ignore_page_order(self):
         def metric(*rows):
             return metrics.report(self.plan, rows)["paired_same_returns"]

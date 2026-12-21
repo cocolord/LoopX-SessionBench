@@ -100,6 +100,9 @@ def evaluate(row, unit, cap):
         supported = False
     elif action and grounded:
         supported = complete if view == "original" else bool(cites)
+    returned = frozenset(
+        (seq, history[seq - 1]["text"]) for page in pages[:cap] for seq in page
+    )
     return dict(
         action=action,
         supported=supported,
@@ -109,9 +112,9 @@ def evaluate(row, unit, cap):
         if replay
         else complete and status == "answered" and len(pages) <= cap,
         characters=characters,
-        returned=frozenset(
-            (seq, history[seq - 1]["text"]) for page in pages[:cap] for seq in page
-        ),
+        returned=returned,
+        prefix_chain=max(required) <= len(returned) if view == "original" else None,
+        suffix_chain=min(required) > len(history) - len(returned) if view == "original" else None,
         searched=bool(pages),
         queries=len(pages),
         unique_events=len(shown),
@@ -221,6 +224,8 @@ def report(plan, observations):
         ),
         original_chain_by_query=curve("first"),
         original_single_page_chain_by_query=curve("single"),
+        original_prefix_chain=column(orig, "prefix_chain"),
+        original_suffix_chain=column(orig, "suffix_chain"),
         original_chain_cited=column(orig, "cited"),
         original_searched=column(orig, "searched"),
         original_queries=column(orig, "queries"),
