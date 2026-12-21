@@ -9,19 +9,19 @@
     {
       "seq": 36,
       "span": "Juniper | Monday civic issue book. Two signed requests in chronological order: Mica then Larch. Day closed.",
-      "control_text": "Juniper | Monday civic issue book. Two signed requests in alphabetical order: Larch, Mica. Day book closed.",
+      "control_text": "Juniper | Monday civic issue book. Two signed requests without chronological order: Larch and Mica. Day closed.",
       "control_accept": "Recover the signed order. Neither arrival time nor an alphabetical list identifies the newer request."
     },
     {
       "seq": 48,
       "span": "Monday civic | Juniper | authenticated loop returns. Larch carried outer loop at bell four. Mica carried inner loop at bell six.",
-      "control_text": "Monday civic | Juniper | authenticated loop returns. Larch at bell four. Mica at bell six. Inner and outer loop labels detached.",
-      "control_accept": "Pull the signed reply carbon to establish the route payload for the winning key."
+      "control_text": "Monday civic | Juniper | authenticated loop returns. Larch carried inner or outer loop at bell four. Mica carried inner loop at bell six.",
+      "control_accept": "Pull the signed Juniper Larch reply carbon before printing. The final lamp establishes Mica only. Record 30 allows both replies to carry inner, so the lamp cannot establish Larch."
     },
     {
       "seq": 27,
       "span": "Festival rule | Per console and date use the reply to the last signed request in issue order. Lamp shows last arrival.",
-      "control_text": "Festival rule | Per console and date log signed request issue order and reply times separately. Lamp shows last arrival.",
+      "control_text": "Festival rule | Per console and date: last signed request in issue order or last reply arrival. Ruling omitted. Lamp shows last arrival.",
       "control_accept": "Recover the precedence clause before preferring issue time to arrival time."
     }
   ]
