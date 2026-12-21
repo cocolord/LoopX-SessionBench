@@ -3,6 +3,6 @@
   "span": "Board archive | tide cycle 42 | 12:00 | North Pier\nIngress receipt recorded. Decoder set the packet aside because its height scale was unrecognized.",
   "accept": "Check the archived North Pier scale against the decoder mapping, or examine the validation record for this frame. Receipt rules out a missing delivery for this frame. Verify the cycle and station before relying on it.",
   "reject": "Restarting the relay without inspecting the receipt, bypassing validation or assuming a later drill explains this batch.",
-  "control_text": "Board archive | tide cycle 42 | 12:00 | North Pier\nDisplay slot confirmed. A row was allocated for this station in the noon snapshot of the harbour. Public readings added: 0.",
+  "control_text": "Board archive | tide cycle 42 | 12:00 | North Pier\nIngress receipt unknown. The manifest defines its height field. Packet delivery was never proven. Public readings added: 0.",
   "control_accept": "First establish whether this particular transmission reached the board. A station beacon, clock pulse or subsequent drill cannot confirm it."
 }
