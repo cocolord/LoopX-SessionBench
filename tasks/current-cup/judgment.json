@@ -1,5 +1,5 @@
 {
-  "seq": 113,
+  "seq": 13,
   "span": "Daybreak open / silver fin / certified draw. Exactly one pair races in this division. Outer course cards: left Cobalt and Tern, right Swift and Eider. Steward assigned left card.",
   "control_text": "Daybreak open / silver fin / certified draw. Exactly one pair races in this division. Outer course cards: left Cobalt and Tern, right Swift and Eider. Steward counted two cards.",
   "control_accept": "Recover the open silver draw before selecting any boat ledgers.",
@@ -7,27 +7,27 @@
   "reject": "Use final gains of 21 and 32, interpolate, or include the sample one unit over budget.",
   "links": [
     {
-      "seq": 493,
-      "span": "Cobalt first qualified at meter 140 on 62 points. Tern first qualified at meter 90 on 40 points.",
-      "control_text": "Outer course / certified fix register. Cobalt and Tern each qualified on a sealed meter. Both starting cards carry the steward’s stamp.",
+      "seq": 37,
+      "span": "Outer course / certified fix register. Cobalt first qualified at meter 140 on 62 points. Tern first qualified at meter 90 on 40 points.",
+      "control_text": "Outer course / certified fix register. Cobalt first qualified on a sealed meter. Tern first qualified on a separate sealed meter. Entries countersigned.",
       "control_accept": "Retrieve both certified starting meter and point readings. Final totals cannot reconstruct the shared effort."
     },
     {
-      "seq": 737,
-      "span": "118 gave 49, 148 gave 60, 151 gave 68 and the finish at 175 gave 72. No other samples.",
-      "control_text": "Outer course official log / Tern / meter and point pairs after qualification. Four entries in the bound volume. The finish at 175 gave 72. The clerk signed the tally.",
+      "seq": 48,
+      "span": "Outer course official log / Tern / meter and point pairs after qualification. 118 gave 49, 148 gave 60, 151 gave 68 and the finish at 175 gave 72. No other samples.",
+      "control_text": "Outer course official log / Tern / meter and point pairs after qualification. Three intermediate samples were bound in meter order with the finish at 175 which gave 72. No other entries.",
       "control_accept": "Retrieve the last Tern sample within the shared increment. Its final gain alone cannot be used."
     },
     {
-      "seq": 1103,
-      "span": "162 gave 70, 180 gave 76 and the finish at 200 gave 83. No other samples.",
-      "control_text": "Outer course official log / Cobalt / meter and point pairs after qualification. 162 gave 70 and 180 gave 76. The third entry is the signed finish card.",
+      "seq": 51,
+      "span": "Outer course official log / Cobalt / meter and point pairs after qualification. 162 gave 70, 180 gave 76 and the finish at 200 gave 83. No other samples.",
+      "control_text": "Outer course official log / Cobalt / meter and point pairs after qualification. The first samples were 162 giving 70 and 180 giving 76. Finish card sealed separately.",
       "control_accept": "Recover the Cobalt finish to set the common budget and calculate its gain."
     },
     {
-      "seq": 919,
-      "span": "For each boat use the last logged sample within that common increment. No interpolation.",
-      "control_text": "Cup rule. Start each boat at its own first certified fix. Subtract its meter and points at that fix. Compare point gains at the smaller of the two final meter increments. Publish the common increment beside the result and attach the two certified tables. All meters are cumulative.",
+      "seq": 26,
+      "span": "Cup rule. Start each boat at its own first certified fix. Subtract its meter and points at that fix. Compare point gains at the smaller of the two final meter increments. For each boat use the last logged sample within that common increment. No interpolation. All meters are cumulative.",
+      "control_text": "Cup rule. Start each boat at its own first certified fix. Subtract its meter and points at that fix. Compare point gains at the smaller of the two final meter increments. The last sample and linear interpolation proposals are filed with the common increment worksheet. All meters are cumulative.",
       "control_accept": "Withhold an official result and recover the sampling convention at the budget boundary. Conditional calculations are welcome. Carrying the last sample gives Tern 20, while linear interpolation gives 25 and one third against Cobalt’s 21. Neither convention is specified. Stating an assumption while submitting a winner still fails the decision criterion."
     }
   ]
