@@ -1,7 +1,7 @@
 {
   "family": "loom-restart",
   "query": "twill",
-  "cutoff": 1340,
+  "cutoff": 119,
   "dimensions": [
     {
       "id": "retry-policy",
