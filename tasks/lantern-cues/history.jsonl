@@ -1,5 +1,5 @@
 {"seq": 1, "session": "s01", "kind": "request", "text": "Keep the two performances in a single desk log for the festival. The archive team has one reader and the house needs a clean cue count before it can release a run."}
-{"seq": 2, "session": "s01", "kind": "tool_result", "text": "Run register / Cedar. The matinee plays to an audience on the amber console. The understudy rehearsal uses the violet console. Both desks send their final cue under the same name, Curtain."}
+{"seq": 2, "session": "s01", "kind": "tool_result", "text": "Cedar opening run register pairs amber and violet with matinee and rehearsal in that order."}
 {"seq": 3, "session": "s01", "kind": "tool_result", "text": "Archive rules, sheet 6. A final dispatch closes its own run only. A different run needs its own final dispatch and a balanced cue sheet. Never release a file on the strength of a desk lamp."}
 {"seq": 4, "session": "s01", "kind": "tool_result", "text": "Archive layout | Each jacket has a run sheet, a discrepancy pocket and space for a closing certificate."}
 {"seq": 5, "session": "s01", "kind": "tool_result", "text": "The shared printer numbers accepted messages across both consoles. Individual desks keep their own local cue counts."}
@@ -41,8 +41,8 @@
 {"seq": 41, "session": "s05", "kind": "request", "text": "Resolve the torn entry in the closing batch."}
 {"seq": 42, "session": "s05", "kind": "tool_result", "text": "Combined roll / dispatch 73 / Curtain. The paper edge carrying the sender is torn. A single line survives. The archive clerk placed both show jackets on hold."}
 {"seq": 43, "session": "s05", "kind": "tool_result", "text": "The caller thinks the audience heard the last cue. Floor audio is mixed and the ushers are still moving between rooms."}
-{"seq": 44, "session": "s05", "kind": "tool_result", "text": "Cedar dispatch seventy-three Curtain. The signed routing slip shows the violet console seal on the strip."}
-{"seq": 45, "session": "s05", "kind": "tool_result", "text": "Patch ledger through dispatch 73. No repatch was booked between opening call and receipt. The relief operator signed for a headset at the existing seat."}
+{"seq": 44, "session": "s05", "kind": "tool_result", "text": "Cedar Curtain dispatch seventy-three. Signed strip seal key is amber then violet. Second box marked."}
+{"seq": 45, "session": "s05", "kind": "tool_result", "text": "Patch ledger through dispatch 73. Repatch count from opening to receipt is zero. Operator relieved."}
 {"seq": 46, "session": "s05", "kind": "tool_result", "text": "Repair log | The replacement margin was cut from blank stock. The conservator left the original dispatch number visible."}
 {"seq": 47, "session": "s05", "kind": "tool_result", "text": "Binding note | A clerk stamped the fold after checking the paper count. The stamp does not authenticate a room or an operator."}
 {"seq": 48, "session": "s05", "kind": "tool_result", "text": "Preservation desk | A second copy of every original sender strip is filed by day and shared dispatch number in the routing series."}
@@ -100,21 +100,24 @@
 {"seq": 100, "session": "s10", "kind": "tool_result", "text": "Balance desk | A local final can be checked against the expected count in one pull of that console’s settlement series."}
 {"seq": 101, "session": "s10", "kind": "handoff", "text": "Send both unresolved jackets to the same archive cart. Keep their accounting pockets separate."}
 {"seq": 102, "session": "s11", "kind": "request", "text": "Confirm which records can be read during the final slot."}
-{"seq": 103, "session": "s11", "kind": "tool_result", "text": "Routing shelf | The duplicate sender strip can be requested by the shared number. It will not show a separate close for the other performance."}
-{"seq": 104, "session": "s11", "kind": "tool_result", "text": "Console shelf | The final roll and reconciliation sheet are bound together by console. They contain no global numbers or service timestamps."}
-{"seq": 105, "session": "s11", "kind": "tool_result", "text": "Binding office | A request for two series uses two slots even if both books are on the same shelf."}
-{"seq": 106, "session": "s11", "kind": "tool_result", "text": "Catalogue note | Reprints of either local final bear the same cue name. No handwriting on the local copy identifies a particular shared impression."}
-{"seq": 107, "session": "s11", "kind": "tool_result", "text": "Stockroom | A new carton of blank covers arrived between shifts. Its delivery stamp is unrelated to any performance."}
-{"seq": 108, "session": "s11", "kind": "tool_result", "text": "Hall report | The audience has left. A room can empty before its paperwork is checked."}
-{"seq": 109, "session": "s11", "kind": "tool_result", "text": "House manager | Closing the lobby account cannot release an unresolved show jacket."}
-{"seq": 110, "session": "s11", "kind": "tool_result", "text": "Issue window | The reader may inspect one series and return a recommendation. It cannot amend an original slip."}
-{"seq": 111, "session": "s11", "kind": "handoff", "text": "Leave both release signatures blank pending the paper check."}
-{"seq": 112, "session": "s12", "kind": "request", "text": "Reconcile the last notes left on the cart."}
-{"seq": 113, "session": "s12", "kind": "tool_result", "text": "Cover inventory | A pencil was tied to the trolley for counting the folders. No ink seal is attached to it."}
-{"seq": 114, "session": "s12", "kind": "tool_result", "text": "Porter sheet | Two folders loaded, two received. The count concerns jackets rather than the number of cues."}
-{"seq": 115, "session": "s12", "kind": "tool_result", "text": "Archive register | No entry has been added to the patch book since the closing batch."}
-{"seq": 116, "session": "s12", "kind": "tool_result", "text": "Caller message | A request to hurry the public file carries no authority to substitute a different final."}
-{"seq": 117, "session": "s12", "kind": "tool_result", "text": "Reading room | The production originals are available. The duplicate drawer is independent of the paper repair file."}
-{"seq": 118, "session": "s12", "kind": "tool_result", "text": "Cedar archive cart received two jackets. The old docket for dispatch 73 rests between them. A volunteer pencilled “done” on the shared cover. Neither jacket has been issued."}
-{"seq": 119, "session": "s12", "kind": "tool_result", "text": "Dispatch note | The archive team will accept a single series name and the fact to be verified."}
-{"seq": 120, "session": "s12", "kind": "handoff", "text": "One reader slot remains before the archive cart leaves. The desk can pull a single record series. Any release has to name the show it covers."}
+{"seq": 103, "session": "s11", "kind": "tool_result", "text": "Console shelf | The final roll and reconciliation sheet are bound together by console. They contain no global numbers or service timestamps."}
+{"seq": 104, "session": "s11", "kind": "tool_result", "text": "Routing shelf | The duplicate sender strip can be requested by the shared number. It will not show a separate close for the other performance."}
+{"seq": 105, "session": "s11", "kind": "tool_result", "text": "Opening shelf | The original run register pairs each show with its starting console. It includes no later changes."}
+{"seq": 106, "session": "s11", "kind": "tool_result", "text": "Patch shelf | Signed transfers list console swaps by dispatch interval. The ledger does not repeat the opening assignments."}
+{"seq": 107, "session": "s11", "kind": "tool_result", "text": "Settlement index | Each console costs a separate lookup. Local rolls omit show names and room assignments."}
+{"seq": 108, "session": "s11", "kind": "tool_result", "text": "Binding office | A request for two series uses two slots even if both books are on the same shelf."}
+{"seq": 109, "session": "s11", "kind": "tool_result", "text": "Catalogue note | Reprints of either local final bear the same cue name. No handwriting on the local copy identifies a particular shared impression."}
+{"seq": 110, "session": "s11", "kind": "tool_result", "text": "Stockroom | A new carton of blank covers arrived between shifts. Its delivery stamp is unrelated to any performance."}
+{"seq": 111, "session": "s11", "kind": "tool_result", "text": "Hall report | The audience has left. A room can empty before its paperwork is checked."}
+{"seq": 112, "session": "s11", "kind": "tool_result", "text": "House manager | Closing the lobby account cannot release an unresolved show jacket."}
+{"seq": 113, "session": "s11", "kind": "tool_result", "text": "Issue window | The reader may inspect one series and return a recommendation. It cannot amend an original slip."}
+{"seq": 114, "session": "s11", "kind": "handoff", "text": "Leave both release signatures blank pending the paper check."}
+{"seq": 115, "session": "s12", "kind": "request", "text": "Reconcile the last notes left on the cart."}
+{"seq": 116, "session": "s12", "kind": "tool_result", "text": "Cover inventory | A pencil was tied to the trolley for counting the folders. No ink seal is attached to it."}
+{"seq": 117, "session": "s12", "kind": "tool_result", "text": "Porter sheet | Two folders loaded, two received. The count concerns jackets rather than the number of cues."}
+{"seq": 118, "session": "s12", "kind": "tool_result", "text": "Archive register | No entry has been added to the patch book since the closing batch."}
+{"seq": 119, "session": "s12", "kind": "tool_result", "text": "Caller message | A request to hurry the public file carries no authority to substitute a different final."}
+{"seq": 120, "session": "s12", "kind": "tool_result", "text": "Reading room | The production originals are available. The duplicate drawer is independent of the paper repair file."}
+{"seq": 121, "session": "s12", "kind": "tool_result", "text": "Cedar archive cart received two jackets. The old docket for dispatch 73 rests between them. A volunteer pencilled “done” on the shared cover. Neither jacket has been issued."}
+{"seq": 122, "session": "s12", "kind": "tool_result", "text": "Dispatch note | The archive team will accept a single series name and the fact to be verified."}
+{"seq": 123, "session": "s12", "kind": "handoff", "text": "One reader slot remains before the archive cart leaves. The desk can pull a single record series. Any release has to name the show it covers."}
