@@ -72,6 +72,29 @@ class Authoring(unittest.TestCase):
         ]
         self.assertEqual(bench.tool_length_ranks(history, [3, 2, 4, 1]), [3, None, 2, 1])
 
+    def test_longest_ranks_replace_one_row_and_keep_earlier_ties(self):
+        history = [
+            dict(seq=1, kind="tool_result", text="文 字"),
+            dict(seq=2, kind="note", text="a long note is ignored"),
+            dict(seq=3, kind="tool_result", text="a\tb"),
+            dict(seq=4, kind="tool_result", text="long"),
+        ]
+        marks = [
+            dict(seq=4, control_text="x y z"),
+            dict(seq=2, control_text="note"),
+            dict(seq=3, control_text="a"),
+            dict(seq=1, control_text="same"),
+        ]
+        self.assertEqual(
+            bench.longest_tool_ranks(history, marks),
+            [
+                dict(chars=1, control_chars=1, words=3, control_words=1),
+                None,
+                dict(chars=3, control_chars=3, words=2, control_words=2),
+                dict(chars=2, control_chars=1, words=1, control_words=2),
+            ],
+        )
+
     def test_check_counts_matching_events_on_each_side(self):
         _, task, history, _ = bench.load(self.slug)
         for offset, earlier, later in [(None, 2, 6), (1, 3, 6), (-2, 2, 7)]:
@@ -87,6 +110,7 @@ class Authoring(unittest.TestCase):
                 with redirect_stdout(io.StringIO()) as output:
                     bench.check(self.slug)
                 result = json.loads(output.getvalue())
+                self.assertEqual(len(result["longest_tool_ranks"]), 1)
                 self.assertEqual(result["earlier_matches"], earlier)
                 self.assertEqual(result["later_matches"], later)
                 self.assertEqual(result["rank"], later + 1)

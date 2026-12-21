@@ -205,6 +205,40 @@ def tool_length_ranks(history, targets):
     return [ranks.get(seq) for seq in targets]
 
 
+def longest_tool_ranks(history, marks):
+    """Rank each marked row against unchanged peers in its own contrast."""
+    tools = {
+        row["seq"]: (len(row["text"]), len(row["text"].split()))
+        for row in history
+        if row["kind"] == "tool_result"
+    }
+
+    def rank(seq, size, field):
+        # Earlier sequence IDs win ties in either direction.
+        return 1 + sum(
+            other != seq and (-lengths[field], other) < (-size, seq)
+            for other, lengths in tools.items()
+        )
+
+    result = []
+    for mark in marks:
+        seq = mark["seq"]
+        if seq not in tools:
+            result.append(None)
+            continue
+        chars, words = tools[seq]
+        replacement = mark["control_text"]
+        result.append(
+            dict(
+                chars=rank(seq, chars, 0),
+                control_chars=rank(seq, len(replacement), 0),
+                words=rank(seq, words, 1),
+                control_words=rank(seq, len(replacement.split()), 1),
+            )
+        )
+    return result
+
+
 def check(name):
     _, task, h, j = load(name)
     other = removed(h, j)
@@ -229,6 +263,7 @@ def check(name):
         chars_after=sum(len(r["text"]) for r in h[j["seq"] :]),
         tools_after=sum(r["kind"] == "tool_result" for r in h[j["seq"] :]),
         tool_length_ranks=tool_length_ranks(h, target),
+        longest_tool_ranks=longest_tool_ranks(h, [j, *j.get("links", [])]),
         earlier_matches=len(ranked) - later_matches - 1,
         later_matches=later_matches,
         windows={k: gap < k for k in (20, 100, 500, 1000)},
