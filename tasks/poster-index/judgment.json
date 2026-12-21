@@ -1,7 +1,7 @@
 {
   "seq": 24,
-  "span": "Winter Hazel posters | accession list by title: Glass Kite 44, Lantern Room 23, Blue Orchard 58.",
-  "control_text": "Winter Hazel posters | accession list by title: Glass Kite, Lantern Room, Blue Orchard. Set of 3.",
+  "span": "Winter Hazel posters | deposit numbers by title: Glass Kite 44, Lantern Room 23, Blue Orchard 58.",
+  "control_text": "Winter Hazel posters | deposit numbers by title: Glass Kite, Lantern Room, Blue Orchard. Set of 3.",
   "control_accept": "Request the winter Hazel poster accession crosswalk. The range change alone cannot identify the numbered request. Neither the summer numbers nor the photograph labels establish it.",
   "accept": "Request the winter Hazel poster attribution card for deposit 44, Glass Kite. A numbered credit lookup for that deposit is equivalent. Cite 24, 37 and 63. Maple covered 11–30 and Copper covers 11–50, so 44 alone is newly searchable. Lantern Room 23 was already covered and Blue Orchard 58 remains outside. Coverage does not guarantee a credit. A corrected mapping, changed release or intervening equivalent lookup could change the request.",
   "reject": "Repeat a covered miss, equate camera completion with coverage, import summer numbers, promise a credit or spend the ticket reconfirming an already documented fact.",
@@ -15,7 +15,7 @@
     {
       "seq": 63,
       "span": "Hazel winter posters | release Copper opens deposits 11–50 only for public credit searches.",
-      "control_text": "Hazel winter posters | release Copper for public credit searches carries clerk Vale’s signature.",
+      "control_text": "Hazel winter posters | release Copper opens deposits only for public credit searches. Range lost.",
       "control_accept": "Fetch the winter Hazel poster Copper release sheet. Neither the scanner total nor another collection establishes whether 44 or 58 has opened."
     }
   ]
