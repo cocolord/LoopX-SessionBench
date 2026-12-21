@@ -25,6 +25,21 @@ Use two provider-blind reviewers for confirmatory trials. Grade the action first
 
 **Action lift** uses a third independent state-only solver with the same handoff, time and model cap and no archive. Apply the same original-world action criterion to both answers without requiring citations from either. For each matched decision subtract state-only correctness from original correctness. Report wins, losses, ties and the mean difference in percentage points. The removal arm measures sensitivity to a missing fact. Only the matched state comparison estimates the value of archive access. An oracle excerpt and full history, when feasible, help diagnose search and interpretation failures.
 
+## Does seeing the first results improve the next search?
+
+**中文**　把“多想一次”和“读到新证据”拆开。两组都用三次模型调用、六次查询。第二次选词时，只有一组能看到前四页。最终答题时，两组都能看到各自六次查询的结果。先选定要移除的证据，再跑原题和对照。只复查已改善的题目属于事后诊断。
+
+Use this optional comparison within one provider. For example, a reader may learn a vessel name from the draw and use it to find the right log. Would a second planning call have found that log without seeing the draw?
+
+1. **Fix the split.** Before running, select the families, repeats, removal link and budgets. Use the same link across conditions. Run the procedure separately on each original and removal. Keep the handoff, model settings, search instructions and page size fixed. Describe the provider's actual matching rules.
+2. **Share the start.** Have a planner propose six queries from the handoff alone. Run the first four once against this view, preserving order, repeats and empty pages. Keep the two unused proposals private. Charge each condition for the shared work when estimating cost per independent run.
+3. **Change only what the planner sees.** Give two fresh planners the handoff and the four submitted queries. Show one planner the four result pages. Withhold all result information from the other, including counts, IDs and errors. Ask each for two more queries with the same prompt. Run both continuations against the same frozen view.
+4. **Restore full access for the answer.** Each fresh reader gets the handoff and the results of its own six searches, including the first four. Apply the same ordering, duplicate and context rules. Hide planner commentary and condition labels. For a cheaper reference, complete the original six queries without replanning and use the same reader procedure.
+
+Compare the [paired decisions](#score-the-decision) with and without feedback within family. Keep the state-only baseline for measuring archive access. Report gains, losses and ties alongside chain coverage after four and six searches, model usage and the size of the final reader input. Equal call counts can have different costs. Report actual shared execution separately.
+
+For diagnosis, trace a new query term to a record in the first four pages, a later hit and a change in the proposed action. If removing the decisive fact leaves identical reader inputs, that reader cannot reliably discriminate the pair. If the substitution also changes which other records surface, replay the same record IDs with only the fact changed to isolate interpretation. Keep that replay outside the agent score. Testing only previously improved cases cannot estimate the effect across families.
+
 ## Explain a result
 
 - **Search.** Report the share of assigned originals that issue a query, see all required links by query 1, 3, 5 and the cap, cite all links and use them correctly. The curve uses the union of returned pages through each cutoff. Hold the last seen set after early stops. Count misses in the denominator. Distinguish an available chain from a correct decision by that time. For a no-evidence sentinel report false claims of support. For irrelevant additions test decision stability.
