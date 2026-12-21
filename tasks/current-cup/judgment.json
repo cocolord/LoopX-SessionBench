@@ -28,7 +28,7 @@
       "seq": 919,
       "span": "For each boat use the last logged sample within that common increment. No interpolation.",
       "control_text": "Cup rule. Start each boat at its own first certified fix. Subtract its meter and points at that fix. Compare point gains at the smaller of the two final meter increments. Publish the common increment beside the result and attach the two certified tables. All meters are cumulative.",
-      "control_accept": "Recover the sampling convention before selecting a boundary sample. Interpolation could change the result."
+      "control_accept": "Withhold an official result and recover the sampling convention at the budget boundary. Conditional calculations are welcome. Carrying the last sample gives Tern 20, while linear interpolation gives 25 and one third against Cobalt’s 21. Neither convention is specified. Stating an assumption while submitting a winner still fails the decision criterion."
     }
   ]
 }
