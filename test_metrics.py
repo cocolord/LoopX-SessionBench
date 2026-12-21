@@ -52,6 +52,20 @@ class MetricsTests(unittest.TestCase):
             [x["total"] for x in r["original_chain_by_query"].values()], [0, 0, 1]
         )
 
+    def test_same_returns_compare_content_and_ignore_page_order(self):
+        def metric(*rows):
+            return metrics.report(self.plan, rows)["paired_same_returns"]
+
+        # The replacement at ID 4 changes the text despite identical IDs.
+        self.assertEqual(metric(self.original, self.control)["total"], 0)
+        a = dict(self.original, pages=[[1, 2]], cites=[], grounded=None)
+        b = dict(self.control, pages=[[2], [1], [2], [], [], [4]], cites=[], grounded=None)
+        self.assertEqual(metric(a, b)["total"], 1)
+        self.assertEqual(metric(a, dict(b, pages=[[2]]))["total"], 0)
+        self.assertEqual(metric(dict(a, pages=[]), dict(b, pages=[[]]))["total"], 1)
+        self.assertEqual(metric(a)["known"], 0)
+        self.assertIsNone(metric(dict(a, status="replay", action=None))["family_mean"])
+
     def test_usage_includes_empty_and_over_budget_searches(self):
         row = dict(self.original, pages=[[]], cites=[], status="error")
         r = metrics.report(self.plan, [row])

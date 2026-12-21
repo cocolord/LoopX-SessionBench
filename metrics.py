@@ -109,6 +109,9 @@ def evaluate(row, unit, cap):
         if replay
         else complete and status == "answered" and len(pages) <= cap,
         characters=characters,
+        returned=frozenset(
+            (seq, history[seq - 1]["text"]) for page in pages[:cap] for seq in page
+        ),
         searched=bool(pages),
         queries=len(pages),
         unique_events=len(shown),
@@ -180,12 +183,15 @@ def report(plan, observations):
             for budget in sorted({1, min(3, cap), min(5, cap), cap})
         }
 
+    same_returns = {}
     pairs = {}
     deltas = {}
     for k in units:
         a = orig.get(k, {})
         b = ctrl.get(k, {})
         base = state.get(k, {})
+        if a and b:
+            same_returns[k] = a["returned"] == b["returned"]
         if a.get("supported") is not None and b.get("supported") is not None:
             pairs[k] = a["supported"] and b["supported"]
         if a.get("action") is not None and base.get("action") is not None:
@@ -202,6 +208,7 @@ def report(plan, observations):
             for v, group in records.items()
         },
         paired_decision=measure(pairs),
+        paired_same_returns=measure(same_returns),
         original_supported=column(orig, "supported"),
         control_supported=column(ctrl, "supported"),
         original_action=column(orig, "action"),
