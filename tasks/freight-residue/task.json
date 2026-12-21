@@ -1,7 +1,7 @@
 {
   "query": "Foxtail",
   "family": "freight-residue",
-  "cutoff": 120,
+  "cutoff": 124,
   "dimensions": [
     {
       "id": "retry-policy",

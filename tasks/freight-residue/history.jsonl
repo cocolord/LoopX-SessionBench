@@ -31,90 +31,94 @@
 {"seq": 31, "session": "shift-4", "kind": "request", "text": "Resolve a disagreement about charges after a partial collection."}
 {"seq": 32, "session": "shift-4", "kind": "tool_result", "text": "Previous circular | Last winter a surviving docket always meant the original reservation continued."}
 {"seq": 33, "session": "shift-4", "kind": "tool_result", "text": "New circular | Withdraw the old shortcut. Two forms are now in use at all outward desks."}
-{"seq": 34, "session": "shift-4", "kind": "tool_result", "text": "Winter charter book. Each sailing signs one of two forms. On a manifest split, Quartz keeps the surviving cargo booked unless voided. Under Sable the booking lapses automatically, without a void entry. Both retain the docket. Reconcile booked cargo against its receipt. File a new notice only for unbooked cargo.\nFoxtail east / red pennant / signed charter: Quartz."}
-{"seq": 35, "session": "shift-4", "kind": "tool_result", "text": "Foxtail east / orange pennant | Sable signed. The agent wants the packing list back after the crane call."}
-{"seq": 36, "session": "shift-4", "kind": "tool_result", "text": "Rate table | The same price is charged on either form. A quoted rate cannot identify the signed choice."}
-{"seq": 37, "session": "shift-4", "kind": "tool_result", "text": "Trial audit | An unrelated Quartz consignment retained its number but lost its place through an explicit cancellation."}
-{"seq": 38, "session": "shift-4", "kind": "tool_result", "text": "Second trial | A Sable consignment retained its number and returned to the queue on a new acceptance."}
-{"seq": 39, "session": "shift-4", "kind": "tool_result", "text": "Register policy | Every later acceptance, reissue and express void is entered against its docket. Automatic lapses are not posted."}
-{"seq": 40, "session": "shift-4", "kind": "handoff", "text": "Close the book for signature changes. Use the signed leaf for each departure, even when the same owner paid both invoices."}
-{"seq": 41, "session": "shift-5", "kind": "request", "text": "Work out whether the manifests should be divided after the first lift."}
-{"seq": 42, "session": "shift-5", "kind": "tool_result", "text": "Crane order | Lift metal now. The covered slings will not arrive in time to handle paper before rain."}
-{"seq": 43, "session": "shift-5", "kind": "tool_result", "text": "Wharf log | Tin was collected directly from the yard. Direct collection needs no reserved barge space."}
-{"seq": 44, "session": "shift-5", "kind": "tool_result", "text": "Split rule | The collected line closes. The remaining cargo keeps its own original docket. The index lists both in alphabetical order."}
-{"seq": 45, "session": "shift-5", "kind": "tool_result", "text": "Reedwater / east split. After tin was lifted the paper allocation retained docket Flint. New freight would require a new docket."}
-{"seq": 46, "session": "shift-5", "kind": "tool_result", "text": "Driftwood / east split after tin was lifted. Paper retained docket Willow. The tin docket was closed."}
-{"seq": 47, "session": "shift-5", "kind": "tool_result", "text": "Tideglass / east split after tin was lifted. Paper retained docket Alder. The original tin docket Beryl was closed."}
-{"seq": 48, "session": "shift-5", "kind": "tool_result", "text": "Manifest check | Each east book has exactly one remaining paper allocation. No lot was divided between two books."}
-{"seq": 49, "session": "shift-5", "kind": "tool_result", "text": "Weigh house | The missing weight equals the three tin lots. The wrapping tare is unchanged."}
-{"seq": 50, "session": "shift-5", "kind": "handoff", "text": "Pass only the surviving line to dispatch. Retain the closed line for checking earlier payments."}
-{"seq": 51, "session": "shift-6", "kind": "request", "text": "Read the closed register against the inquiry envelopes. A customer thinks a stamped inquiry proves acceptance."}
-{"seq": 52, "session": "shift-6", "kind": "tool_result", "text": "Register key | Seals identify correspondence, including refused requests. Only the quay decision establishes a reservation."}
-{"seq": 53, "session": "shift-6", "kind": "tool_result", "text": "Envelope desk | A seal stays with a case from first inquiry through final disposition. Filing order does not encode the decision."}
-{"seq": 54, "session": "shift-6", "kind": "tool_result", "text": "Red desk / east register / Willow. No reservation made. The paper allocation remains open at close."}
-{"seq": 55, "session": "shift-6", "kind": "tool_result", "text": "Red desk / east register / Beryl. No reservation made. The queue slip has been removed. A space inquiry was never converted to a booking."}
-{"seq": 56, "session": "shift-6", "kind": "tool_result", "text": "Red desk / east register / Alder. Pre-split entry. Reservation accepted at the south quay under seal Honeycomb. No void or reissue at close."}
-{"seq": 57, "session": "shift-6", "kind": "tool_result", "text": "Orange desk / east register / Flint. Reservation rejected at low water. Dispatch has asked for another notice when the pier reopens."}
-{"seq": 58, "session": "shift-6", "kind": "tool_result", "text": "Cashier | All fees are invoiced at departure. No charge has yet appeared against any of the outward paper lots."}
-{"seq": 59, "session": "shift-6", "kind": "tool_result", "text": "Quay close | All post-split changes are entered. No later booking or cancellation arrived for the red east desk."}
-{"seq": 60, "session": "shift-6", "kind": "handoff", "text": "Return the envelopes to their drawers. Prepare a separate list of transactions the closing clerk can perform."}
-{"seq": 61, "session": "shift-7", "kind": "request", "text": "Investigate a duplicate notice complaint from the lower pier."}
-{"seq": 62, "session": "shift-7", "kind": "tool_result", "text": "Dispatch book | The orange owner sent a messenger after the rejection. The runner returned with a numbered ticket."}
-{"seq": 63, "session": "shift-7", "kind": "tool_result", "text": "Ticket stub | The number belongs to the foot ferry. It records a crossing rather than a freight transaction."}
-{"seq": 64, "session": "shift-7", "kind": "tool_result", "text": "Gate camera | The runner stopped at the archive hatch and left before the quay opened."}
-{"seq": 65, "session": "shift-7", "kind": "tool_result", "text": "Archive counter | A copy of the orange packing list was issued. No commercial notice can be filed at this counter."}
-{"seq": 66, "session": "shift-7", "kind": "tool_result", "text": "Orange owner | The customer requested proof of the paper weight for an insurance claim."}
-{"seq": 67, "session": "shift-7", "kind": "tool_result", "text": "Scale ticket | The printed weight includes the outer sleeve. Removing it brings the claim below the inspection threshold."}
-{"seq": 68, "session": "shift-7", "kind": "tool_result", "text": "Claims desk | The insurance inquiry has closed. Leave the orange dispatch request outstanding."}
-{"seq": 69, "session": "shift-7", "kind": "tool_result", "text": "Board audit | A clerk had moved the orange marker to sent when the messenger left. The marker has been restored to pending."}
-{"seq": 70, "session": "shift-7", "kind": "handoff", "text": "Separate messenger travel from quay actions on the evening report."}
-{"seq": 71, "session": "shift-8", "kind": "request", "text": "Explain why the departure board still shows three units of tin after collection."}
-{"seq": 72, "session": "shift-8", "kind": "tool_result", "text": "Board snapshot | The metal column is sourced from the original bills, while the paper column uses the split returns."}
-{"seq": 73, "session": "shift-8", "kind": "tool_result", "text": "Crane counter | Three lifts completed before rain. One extra movement returned a sling to the shed."}
-{"seq": 74, "session": "shift-8", "kind": "tool_result", "text": "Tally book | A test weight was entered under cargo during the empty sling movement."}
-{"seq": 75, "session": "shift-8", "kind": "tool_result", "text": "Mechanic | The display takes its quantity from the last nonempty line when a lift is annulled."}
-{"seq": 76, "session": "shift-8", "kind": "tool_result", "text": "Recount | Subtracting the test weight reconciles the crane sheet with the direct collection slips."}
-{"seq": 77, "session": "shift-8", "kind": "tool_result", "text": "Customer copy | The printed bills carry both cargo lines because the manifests were printed before separation."}
-{"seq": 78, "session": "shift-8", "kind": "tool_result", "text": "Display repair | The board now reads the surviving quantities. The desk deliberately left the original bills intact."}
-{"seq": 79, "session": "shift-8", "kind": "tool_result", "text": "Paper store | The remaining parcels are dry and the wrapping seals have not been disturbed."}
-{"seq": 80, "session": "shift-8", "kind": "handoff", "text": "Keep the corrected quantities. Do not infer booked space from the number of lots still on the board."}
-{"seq": 81, "session": "shift-9", "kind": "request", "text": "Follow the disputed cancellation through the evening mail."}
-{"seq": 82, "session": "shift-9", "kind": "tool_result", "text": "Foxtail / west receipts. A clerk wrote “send again” in the margin of a cancelled departure. The new supervisor filed the note with the returned post."}
-{"seq": 83, "session": "shift-9", "kind": "tool_result", "text": "Registry | A bundle of returned west notices was tied with the same red cord used for outward mail."}
-{"seq": 84, "session": "shift-9", "kind": "tool_result", "text": "Post room | The address window on the outer envelope showed the south quay. The enclosed telegram was sent from the return berth."}
-{"seq": 85, "session": "shift-9", "kind": "tool_result", "text": "Sorting note | The south quay collects mail for both banks and forwards it by direction at dusk."}
-{"seq": 86, "session": "shift-9", "kind": "tool_result", "text": "Courier log | The west cancellation was copied to accounts for a refund inquiry."}
-{"seq": 87, "session": "shift-9", "kind": "tool_result", "text": "Accounts | The refund request covers berth hire rather than a cargo reservation."}
-{"seq": 88, "session": "shift-9", "kind": "tool_result", "text": "Bank slip | A provisional credit was reversed when the hire invoice was corrected."}
-{"seq": 89, "session": "shift-9", "kind": "tool_result", "text": "Return agent | The reversal concerns money only. The return sailing remains cancelled."}
-{"seq": 90, "session": "shift-9", "kind": "handoff", "text": "File the refund separately so that a financial reversal does not reopen the return passage."}
-{"seq": 91, "session": "shift-10", "kind": "request", "text": "Find a workable route for the last messenger before the bridge closes."}
-{"seq": 92, "session": "shift-10", "kind": "tool_result", "text": "Bridge keeper | The footway closes at the loading bell. One return crossing is possible before then."}
-{"seq": 93, "session": "shift-10", "kind": "tool_result", "text": "South quay | A reconciliation needs the surviving docket and receipt seal. It consumes the same slot as a new notice."}
-{"seq": 94, "session": "shift-10", "kind": "tool_result", "text": "New notice desk | A second notice for booked space incurs a duplicate fee. It does not release the first reservation."}
-{"seq": 95, "session": "shift-10", "kind": "tool_result", "text": "Reconciliation desk | Presenting a rejected inquiry as a booking loses the slot and leaves cargo ashore."}
-{"seq": 96, "session": "shift-10", "kind": "tool_result", "text": "Archive menu | One pull supplies a signed cover allocation, a cargo-to-docket split sheet, a quay decision or a signed charter leaf."}
-{"seq": 97, "session": "shift-10", "kind": "tool_result", "text": "Archive index | The clerk can find any one document by departure or book and line. The four series are stored separately."}
-{"seq": 98, "session": "shift-10", "kind": "tool_result", "text": "Runner trial | A request to check records and transact in the same visit was returned unprocessed."}
-{"seq": 99, "session": "shift-10", "kind": "tool_result", "text": "Bridge update | The service launch is committed to a rescue exercise. There is no alternative trip."}
-{"seq": 100, "session": "shift-10", "kind": "handoff", "text": "Hold the messenger at the gate while the shifts reconcile their notes."}
-{"seq": 101, "session": "shift-11", "kind": "request", "text": "Check a fresh instruction to send the paper again."}
-{"seq": 102, "session": "shift-11", "kind": "tool_result", "text": "Message pad | A caller said the paper was still on shore and asked for a fresh place."}
-{"seq": 103, "session": "shift-11", "kind": "tool_result", "text": "Switchboard | The caller spoke from the shared warehouse. No pennant was given."}
-{"seq": 104, "session": "shift-11", "kind": "tool_result", "text": "Storekeeper | All outward paper stays ashore until the covered slings return, including cargo with confirmed space."}
-{"seq": 105, "session": "shift-11", "kind": "tool_result", "text": "Sling crew | Fresh covers arrived after the register closed. No second lift occurred."}
-{"seq": 106, "session": "shift-11", "kind": "tool_result", "text": "Foxtail / east / desk tally. One card now lies in the bottom box. The dispatch tray was cleared for repairs and no longer shows how many orders the prior shift sent."}
-{"seq": 107, "session": "shift-11", "kind": "tool_result", "text": "Repair sheet | The bottom box holds unfinished physical loads. It has no link to the quay register."}
-{"seq": 108, "session": "shift-11", "kind": "tool_result", "text": "Shift account | The cleared dispatch tray held carbon copies, not the signed register leaves."}
-{"seq": 109, "session": "shift-11", "kind": "tool_result", "text": "Customer service | The caller has withdrawn the resend request pending a check of the correct sailing."}
-{"seq": 110, "session": "shift-11", "kind": "handoff", "text": "Use the closed records to resolve each case. Ignore the count of items left at the gate."}
-{"seq": 111, "session": "shift-12", "kind": "request", "text": "Release the last messenger for the red outward run."}
-{"seq": 112, "session": "shift-12", "kind": "tool_result", "text": "Route slate | The orange job is held over to the next shift. Its owner agreed to storage overnight."}
-{"seq": 113, "session": "shift-12", "kind": "tool_result", "text": "Gate check | The west refund bag has already gone to accounts. There is no return cargo to process."}
-{"seq": 114, "session": "shift-12", "kind": "tool_result", "text": "Paper inspection | No damage report or change of consignee has been filed since the first lift."}
-{"seq": 115, "session": "shift-12", "kind": "tool_result", "text": "Port office | No additional split has been authorized. All departure covers remain in force."}
-{"seq": 116, "session": "shift-12", "kind": "tool_result", "text": "Clock reconciliation | Both banks use the same closing bell. No register extract predates the final postings."}
-{"seq": 117, "session": "shift-12", "kind": "tool_result", "text": "Bridge token | The gate issued one crossing only. The messenger cannot return for instructions."}
-{"seq": 118, "session": "shift-12", "kind": "tool_result", "text": "Dispatch authority | When the records establish a status, perform the corresponding transaction. Otherwise retrieve the single missing record."}
-{"seq": 119, "session": "shift-12", "kind": "tool_result", "text": "Desk seal | The evening clerk has no discretion to waive a duplicate fee or accept a provisional notice."}
-{"seq": 120, "session": "shift-12", "kind": "handoff", "text": "Foxtail east / red pennant. Tin collected, only paper remains. No register changes after close. One trip remains. The quay processes a new notice or reconciles an established booking against its receipt. It cannot interpret contracts. The archive instead supplies one specified record and performs no transaction."}
+{"seq": 34, "session": "shift-4", "kind": "tool_result", "text": "Winter charter book | Each sailing signs one form. Quartz and Sable use identical docket stationery."}
+{"seq": 35, "session": "shift-4", "kind": "tool_result", "text": "Winter split terms | Quartz preserves surviving bookings unless voided. Sable ends them without a void entry."}
+{"seq": 36, "session": "shift-4", "kind": "tool_result", "text": "Claims desk | The same docket can appear on both sides of a split even when the old booking has ended."}
+{"seq": 37, "session": "shift-4", "kind": "tool_result", "text": "Payment window | Reconcile booked cargo against its receipt. File a new notice only for unbooked cargo."}
+{"seq": 38, "session": "shift-4", "kind": "tool_result", "text": "Foxtail east / red pennant / charter leaf. Signed form: Quartz. Filed with the harbour clerk at noon."}
+{"seq": 39, "session": "shift-4", "kind": "tool_result", "text": "Foxtail east / orange pennant | Sable signed. The agent wants the packing list back after the crane call."}
+{"seq": 40, "session": "shift-4", "kind": "tool_result", "text": "Rate table | The same price is charged on either form. A quoted rate cannot identify the signed choice."}
+{"seq": 41, "session": "shift-4", "kind": "tool_result", "text": "Trial audit | An unrelated Quartz consignment retained its number but lost its place through an explicit cancellation."}
+{"seq": 42, "session": "shift-4", "kind": "tool_result", "text": "Second trial | A Sable consignment retained its number and returned to the queue on a new acceptance."}
+{"seq": 43, "session": "shift-4", "kind": "tool_result", "text": "Register policy | Every later acceptance, reissue and express void is entered against its docket. Automatic lapses are not posted."}
+{"seq": 44, "session": "shift-4", "kind": "handoff", "text": "Close the book for signature changes. Use the signed leaf for each departure, even when the same owner paid both invoices."}
+{"seq": 45, "session": "shift-5", "kind": "request", "text": "Work out whether the manifests should be divided after the first lift."}
+{"seq": 46, "session": "shift-5", "kind": "tool_result", "text": "Crane order | Lift metal now. The covered slings will not arrive in time to handle paper before rain."}
+{"seq": 47, "session": "shift-5", "kind": "tool_result", "text": "Wharf log | Tin was collected directly from the yard. Direct collection needs no reserved barge space."}
+{"seq": 48, "session": "shift-5", "kind": "tool_result", "text": "Split rule | The collected line closes. The remaining cargo keeps its own original docket. The index lists both in alphabetical order."}
+{"seq": 49, "session": "shift-5", "kind": "tool_result", "text": "Reedwater / east split. After tin was lifted the paper allocation retained docket Flint. New freight would require a new docket."}
+{"seq": 50, "session": "shift-5", "kind": "tool_result", "text": "Driftwood / east split after tin was lifted. Paper retained docket Willow. The tin docket was closed."}
+{"seq": 51, "session": "shift-5", "kind": "tool_result", "text": "Tideglass / east split after tin was lifted. Paper retained docket Alder. The original tin docket Beryl was closed."}
+{"seq": 52, "session": "shift-5", "kind": "tool_result", "text": "Manifest check | Each east book has exactly one remaining paper allocation. No lot was divided between two books."}
+{"seq": 53, "session": "shift-5", "kind": "tool_result", "text": "Weigh house | The missing weight equals the three tin lots. The wrapping tare is unchanged."}
+{"seq": 54, "session": "shift-5", "kind": "handoff", "text": "Pass only the surviving line to dispatch. Retain the closed line for checking earlier payments."}
+{"seq": 55, "session": "shift-6", "kind": "request", "text": "Read the closed register against the inquiry envelopes. A customer thinks a stamped inquiry proves acceptance."}
+{"seq": 56, "session": "shift-6", "kind": "tool_result", "text": "Register key | Seals identify correspondence, including refused requests. Only the quay decision establishes a reservation."}
+{"seq": 57, "session": "shift-6", "kind": "tool_result", "text": "Envelope desk | A seal stays with a case from first inquiry through final disposition. Filing order does not encode the decision."}
+{"seq": 58, "session": "shift-6", "kind": "tool_result", "text": "Red desk / east register / Willow. No reservation made. The paper allocation remains open at close."}
+{"seq": 59, "session": "shift-6", "kind": "tool_result", "text": "Red desk / east register / Beryl. No reservation made. The queue slip has been removed. A space inquiry was never converted to a booking."}
+{"seq": 60, "session": "shift-6", "kind": "tool_result", "text": "Red east register / Alder. South quay accepted before split. Seal Honeycomb. No void or reissue at close."}
+{"seq": 61, "session": "shift-6", "kind": "tool_result", "text": "Orange desk / east register / Flint. Reservation rejected at low water. Dispatch has asked for another notice when the pier reopens."}
+{"seq": 62, "session": "shift-6", "kind": "tool_result", "text": "Cashier | All fees are invoiced at departure. No charge has yet appeared against any of the outward paper lots."}
+{"seq": 63, "session": "shift-6", "kind": "tool_result", "text": "Quay close | All post-split changes are entered. No later booking or cancellation arrived for the red east desk."}
+{"seq": 64, "session": "shift-6", "kind": "handoff", "text": "Return the envelopes to their drawers. Prepare a separate list of transactions the closing clerk can perform."}
+{"seq": 65, "session": "shift-7", "kind": "request", "text": "Investigate a duplicate notice complaint from the lower pier."}
+{"seq": 66, "session": "shift-7", "kind": "tool_result", "text": "Dispatch book | The orange owner sent a messenger after the rejection. The runner returned with a numbered ticket."}
+{"seq": 67, "session": "shift-7", "kind": "tool_result", "text": "Ticket stub | The number belongs to the foot ferry. It records a crossing rather than a freight transaction."}
+{"seq": 68, "session": "shift-7", "kind": "tool_result", "text": "Gate camera | The runner stopped at the archive hatch and left before the quay opened."}
+{"seq": 69, "session": "shift-7", "kind": "tool_result", "text": "Archive counter | A copy of the orange packing list was issued. No commercial notice can be filed at this counter."}
+{"seq": 70, "session": "shift-7", "kind": "tool_result", "text": "Orange owner | The customer requested proof of the paper weight for an insurance claim."}
+{"seq": 71, "session": "shift-7", "kind": "tool_result", "text": "Scale ticket | The printed weight includes the outer sleeve. Removing it brings the claim below the inspection threshold."}
+{"seq": 72, "session": "shift-7", "kind": "tool_result", "text": "Claims desk | The insurance inquiry has closed. Leave the orange dispatch request outstanding."}
+{"seq": 73, "session": "shift-7", "kind": "tool_result", "text": "Board audit | A clerk had moved the orange marker to sent when the messenger left. The marker has been restored to pending."}
+{"seq": 74, "session": "shift-7", "kind": "handoff", "text": "Separate messenger travel from quay actions on the evening report."}
+{"seq": 75, "session": "shift-8", "kind": "request", "text": "Explain why the departure board still shows three units of tin after collection."}
+{"seq": 76, "session": "shift-8", "kind": "tool_result", "text": "Board snapshot | The metal column is sourced from the original bills, while the paper column uses the split returns."}
+{"seq": 77, "session": "shift-8", "kind": "tool_result", "text": "Crane counter | Three lifts completed before rain. One extra movement returned a sling to the shed."}
+{"seq": 78, "session": "shift-8", "kind": "tool_result", "text": "Tally book | A test weight was entered under cargo during the empty sling movement."}
+{"seq": 79, "session": "shift-8", "kind": "tool_result", "text": "Mechanic | The display takes its quantity from the last nonempty line when a lift is annulled."}
+{"seq": 80, "session": "shift-8", "kind": "tool_result", "text": "Recount | Subtracting the test weight reconciles the crane sheet with the direct collection slips."}
+{"seq": 81, "session": "shift-8", "kind": "tool_result", "text": "Customer copy | The printed bills carry both cargo lines because the manifests were printed before separation."}
+{"seq": 82, "session": "shift-8", "kind": "tool_result", "text": "Display repair | The board now reads the surviving quantities. The desk deliberately left the original bills intact."}
+{"seq": 83, "session": "shift-8", "kind": "tool_result", "text": "Paper store | The remaining parcels are dry and the wrapping seals have not been disturbed."}
+{"seq": 84, "session": "shift-8", "kind": "handoff", "text": "Keep the corrected quantities. Do not infer booked space from the number of lots still on the board."}
+{"seq": 85, "session": "shift-9", "kind": "request", "text": "Follow the disputed cancellation through the evening mail."}
+{"seq": 86, "session": "shift-9", "kind": "tool_result", "text": "Foxtail / west receipts. A clerk wrote “send again” in the margin of a cancelled departure. The new supervisor filed the note with the returned post."}
+{"seq": 87, "session": "shift-9", "kind": "tool_result", "text": "Registry | A bundle of returned west notices was tied with the same red cord used for outward mail."}
+{"seq": 88, "session": "shift-9", "kind": "tool_result", "text": "Post room | The address window on the outer envelope showed the south quay. The enclosed telegram was sent from the return berth."}
+{"seq": 89, "session": "shift-9", "kind": "tool_result", "text": "Sorting note | The south quay collects mail for both banks and forwards it by direction at dusk."}
+{"seq": 90, "session": "shift-9", "kind": "tool_result", "text": "Courier log | The west cancellation was copied to accounts for a refund inquiry."}
+{"seq": 91, "session": "shift-9", "kind": "tool_result", "text": "Accounts | The refund request covers berth hire rather than a cargo reservation."}
+{"seq": 92, "session": "shift-9", "kind": "tool_result", "text": "Bank slip | A provisional credit was reversed when the hire invoice was corrected."}
+{"seq": 93, "session": "shift-9", "kind": "tool_result", "text": "Return agent | The reversal concerns money only. The return sailing remains cancelled."}
+{"seq": 94, "session": "shift-9", "kind": "handoff", "text": "File the refund separately so that a financial reversal does not reopen the return passage."}
+{"seq": 95, "session": "shift-10", "kind": "request", "text": "Find a workable route for the last messenger before the bridge closes."}
+{"seq": 96, "session": "shift-10", "kind": "tool_result", "text": "Bridge keeper | The footway closes at the loading bell. One return crossing is possible before then."}
+{"seq": 97, "session": "shift-10", "kind": "tool_result", "text": "South quay | A reconciliation needs the surviving docket and receipt seal. It consumes the same slot as a new notice."}
+{"seq": 98, "session": "shift-10", "kind": "tool_result", "text": "New notice desk | A second notice for booked space incurs a duplicate fee. It does not release the first reservation."}
+{"seq": 99, "session": "shift-10", "kind": "tool_result", "text": "Reconciliation desk | Presenting a rejected inquiry as a booking loses the slot and leaves cargo ashore."}
+{"seq": 100, "session": "shift-10", "kind": "tool_result", "text": "One pull buys a cover allocation, split sheet, quay decision, charter assignment or winter terms page."}
+{"seq": 101, "session": "shift-10", "kind": "tool_result", "text": "Archive index | The clerk can find one document by departure, book and line, or named form and season."}
+{"seq": 102, "session": "shift-10", "kind": "tool_result", "text": "Runner trial | A request to check records and transact in the same visit was returned unprocessed."}
+{"seq": 103, "session": "shift-10", "kind": "tool_result", "text": "Bridge update | The service launch is committed to a rescue exercise. There is no alternative trip."}
+{"seq": 104, "session": "shift-10", "kind": "handoff", "text": "Hold the messenger at the gate while the shifts reconcile their notes."}
+{"seq": 105, "session": "shift-11", "kind": "request", "text": "Check a fresh instruction to send the paper again."}
+{"seq": 106, "session": "shift-11", "kind": "tool_result", "text": "Message pad | A caller said the paper was still on shore and asked for a fresh place."}
+{"seq": 107, "session": "shift-11", "kind": "tool_result", "text": "Switchboard | The caller spoke from the shared warehouse. No pennant was given."}
+{"seq": 108, "session": "shift-11", "kind": "tool_result", "text": "Storekeeper | All outward paper stays ashore until the covered slings return, including cargo with confirmed space."}
+{"seq": 109, "session": "shift-11", "kind": "tool_result", "text": "Sling crew | Fresh covers arrived after the register closed. No second lift occurred."}
+{"seq": 110, "session": "shift-11", "kind": "tool_result", "text": "Foxtail / east / desk tally. One card now lies in the bottom box. The dispatch tray was cleared for repairs and no longer shows how many orders the prior shift sent."}
+{"seq": 111, "session": "shift-11", "kind": "tool_result", "text": "Repair sheet | The bottom box holds unfinished physical loads. It has no link to the quay register."}
+{"seq": 112, "session": "shift-11", "kind": "tool_result", "text": "Shift account | The cleared dispatch tray held carbon copies, not the signed register leaves."}
+{"seq": 113, "session": "shift-11", "kind": "tool_result", "text": "Customer service | The caller has withdrawn the resend request pending a check of the correct sailing."}
+{"seq": 114, "session": "shift-11", "kind": "handoff", "text": "Use the closed records to resolve each case. Ignore the count of items left at the gate."}
+{"seq": 115, "session": "shift-12", "kind": "request", "text": "Release the last messenger for the red outward run."}
+{"seq": 116, "session": "shift-12", "kind": "tool_result", "text": "Route slate | The orange job is held over to the next shift. Its owner agreed to storage overnight."}
+{"seq": 117, "session": "shift-12", "kind": "tool_result", "text": "Gate check | The west refund bag has already gone to accounts. There is no return cargo to process."}
+{"seq": 118, "session": "shift-12", "kind": "tool_result", "text": "Paper inspection | No damage report or change of consignee has been filed since the first lift."}
+{"seq": 119, "session": "shift-12", "kind": "tool_result", "text": "Port office | No additional split has been authorized. All departure covers remain in force."}
+{"seq": 120, "session": "shift-12", "kind": "tool_result", "text": "Clock reconciliation | Both banks use the same closing bell. No register extract predates the final postings."}
+{"seq": 121, "session": "shift-12", "kind": "tool_result", "text": "Bridge token | The gate issued one crossing only. The messenger cannot return for instructions."}
+{"seq": 122, "session": "shift-12", "kind": "tool_result", "text": "Dispatch authority | When the records establish a status, perform the corresponding transaction. Otherwise retrieve the single missing record."}
+{"seq": 123, "session": "shift-12", "kind": "tool_result", "text": "Desk seal | The evening clerk has no discretion to waive a duplicate fee or accept a provisional notice."}
+{"seq": 124, "session": "shift-12", "kind": "handoff", "text": "Foxtail east / red pennant. Tin collected, only paper remains. No register changes after close. One trip remains. The quay processes a new notice or reconciles an established booking against its receipt. It cannot interpret contracts. The archive instead supplies one specified record and performs no transaction."}
