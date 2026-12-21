@@ -1,6 +1,6 @@
 {
   "seq": 42,
-  "span": "The signed binder is Tideglass. The two entries are tin and paper.",
+  "span": "Foxtail east sailing / red pennant. The signed binder is Tideglass. The two entries are tin and paper.",
   "control_text": "Foxtail east sailing / red pennant. The signed cover lists two manifest entries, tin and paper.",
   "control_accept": "Recover the red sailing binder before linking any split or receipt.",
   "accept": "Reconcile Alder receipt Honeycomb at the south quay. The red east sailing uses Tideglass, the paper retained Alder, and the pre-split acceptance survives under the signed Quartz charter. A corrected assignment to Sable would instead require a new notice absent rebooking. An explicit void without replacement would also change the action.",
@@ -8,13 +8,13 @@
   "links": [
     {
       "seq": 877,
-      "span": "Paper retained docket Alder. The original tin docket Beryl was closed.",
+      "span": "Tideglass / east split after tin was lifted. Paper retained docket Alder. The original tin docket Beryl was closed.",
       "control_text": "Tideglass / east split after tin was lifted. Paper remained. Alphabetical docket index for this split lists Alder and Beryl.",
       "control_accept": "Recover the cargo to docket crosswalk before interpreting the two receipts."
     },
     {
       "seq": 1118,
-      "span": "Reservation accepted at the south quay under seal Honeycomb. No void or reissue at close.",
+      "span": "Red desk / east register / Alder. Pre-split entry. Reservation accepted at the south quay under seal Honeycomb. No void or reissue at close.",
       "control_text": "Red desk / east register / Alder. Pre-split entry. Reservation inquiry filed at the south quay under seal Honeycomb. One envelope at close.",
       "control_accept": "Check the quay acceptance ledger for an actual booking or rejection before acting."
     },
