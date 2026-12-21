@@ -52,6 +52,17 @@ class PublicTasks(unittest.TestCase):
 
 
 class Authoring(unittest.TestCase):
+    def test_repetition_across_record_boundaries(self):
+        def counts(*texts):
+            return bench.word_5grams([{"text": text} for text in texts])
+
+        self.assertEqual(counts(), {"total": 0, "distinct": 0})
+        self.assertEqual(counts("a b c d"), counts())
+        rows = ["É b", "c d 1", "é b c", "d 1"]
+        self.assertEqual(counts(*rows), {"total": 6, "distinct": 5})
+        self.assertEqual(counts(*rows), counts("\n".join(rows)))
+        self.assertEqual(counts(*rows[:-1], "d 2"), {"total": 6, "distinct": 6})
+
     def setUp(self):
         scratch = tempfile.TemporaryDirectory()
         self.addCleanup(scratch.cleanup)
@@ -110,6 +121,7 @@ class Authoring(unittest.TestCase):
                 with redirect_stdout(io.StringIO()) as output:
                     bench.check(self.slug)
                 result = json.loads(output.getvalue())
+                self.assertEqual(result["word_5grams"], bench.word_5grams(rows))
                 self.assertEqual(len(result["longest_tool_ranks"]), 1)
                 self.assertEqual(result["earlier_matches"], earlier)
                 self.assertEqual(result["later_matches"], later)

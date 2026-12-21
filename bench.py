@@ -239,6 +239,14 @@ def longest_tool_ranks(history, marks):
     return result
 
 
+def word_5grams(history):
+    """Count overlapping windows across records, keeping numbers and ignoring case."""
+    words = re.findall(r"\w+", " ".join(row["text"] for row in history).casefold())
+    total = max(0, len(words) - 4)
+    distinct = len({tuple(words[i : i + 5]) for i in range(total)})
+    return {"total": total, "distinct": distinct}
+
+
 def check(name):
     _, task, h, j = load(name)
     other = removed(h, j)
@@ -263,6 +271,7 @@ def check(name):
         chars_after=sum(len(r["text"]) for r in h[j["seq"] :]),
         tools_after=sum(r["kind"] == "tool_result" for r in h[j["seq"] :]),
         tool_length_ranks=tool_length_ranks(h, target),
+        word_5grams=word_5grams(h),
         longest_tool_ranks=longest_tool_ranks(h, [j, *j.get("links", [])]),
         earlier_matches=len(ranked) - later_matches - 1,
         later_matches=later_matches,
