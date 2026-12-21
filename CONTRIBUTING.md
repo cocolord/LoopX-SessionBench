@@ -47,7 +47,7 @@ python3 -m unittest -v
 python3 bench.py challenge example-handoff .local/attempt-01
 ```
 
-The checker rejects broken joins, literal evidence leaks and some sensitive patterns. It checks a reference retrieval, an empty answer, evidence removal and matched distractors. `gap` measures events after the marked span. `pilot_size` checks the suggested counts. `tail_20` tests position only. Read the last 20 entries yourself for equivalent information. Inspect every changed line for private facts and copying rights. No semantic quality or disclosure decision is automatic.
+The checker rejects broken joins, literal evidence leaks and some sensitive patterns. It checks a reference retrieval, an empty answer, evidence removal and matched distractors. `gap` measures events after the marked span. `pilot_size` uses the event gap after the primary mark. For the suggested tool observation counts, check `chain_pilot_size` and inspect the history. `tail_20` tests position only. Read the last 20 entries yourself for equivalent information. Inspect every changed line for private facts and copying rights. No semantic quality or disclosure decision is automatic.
 
 To score another retriever, index only the allowed history and return up to five ranked sequence IDs. For instance, `python3 bench.py score harbour-reading '[1,2]'` should miss. Keep the query fixed for baseline comparisons. Separate free-query trials. Do not pass the task metadata, judgments or checkout to a solver.
 

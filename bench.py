@@ -252,6 +252,7 @@ def check(name):
         require(ranked == baseline(other, task), "removal changed literal matches")
     n = sum(r["kind"] == "tool_result" for r in h)
     gap = len(h) - j["seq"]
+    chain_tools_after = sum(r["kind"] == "tool_result" for r in h[max(target) :])
     result = dict(
         task=name,
         required=len(target),
@@ -270,6 +271,8 @@ def check(name):
         hit_at_5=score(h, ranked[:5], j),
         tail_20=j["seq"] > len(h) - 20,
         pilot_size=n >= 100 and gap >= 50,
+        chain_tools_after=chain_tools_after,
+        chain_pilot_size=n >= 100 and chain_tools_after >= 50,
     )
     print(json.dumps(result))
 
