@@ -1,5 +1,5 @@
 {"seq": 1, "session": "s01", "kind": "request", "text": "Keep the two performances in a single desk log for the festival. The archive team has one reader and the house needs a clean cue count before it can release a run."}
-{"seq": 2, "session": "s01", "kind": "tool_result", "text": "Cedar opening run register pairs amber and violet with matinee and rehearsal in that order."}
+{"seq": 2, "session": "s01", "kind": "tool_result", "text": "Cedar opening run register | Runs: matinee then rehearsal. Consoles: amber then violet. Are both in the same order? Yes."}
 {"seq": 3, "session": "s01", "kind": "tool_result", "text": "Archive rules, sheet 6. A final dispatch closes its own run only. A different run needs its own final dispatch and a balanced cue sheet. Never release a file on the strength of a desk lamp."}
 {"seq": 4, "session": "s01", "kind": "tool_result", "text": "Archive layout | Each jacket has a run sheet, a discrepancy pocket and space for a closing certificate."}
 {"seq": 5, "session": "s01", "kind": "tool_result", "text": "The shared printer numbers accepted messages across both consoles. Individual desks keep their own local cue counts."}
@@ -41,8 +41,8 @@
 {"seq": 41, "session": "s05", "kind": "request", "text": "Resolve the torn entry in the closing batch."}
 {"seq": 42, "session": "s05", "kind": "tool_result", "text": "Combined roll / dispatch 73 / Curtain. The paper edge carrying the sender is torn. A single line survives. The archive clerk placed both show jackets on hold."}
 {"seq": 43, "session": "s05", "kind": "tool_result", "text": "The caller thinks the audience heard the last cue. Floor audio is mixed and the ushers are still moving between rooms."}
-{"seq": 44, "session": "s05", "kind": "tool_result", "text": "Cedar Curtain dispatch seventy-three. Signed strip seal key is amber then violet. Second box marked."}
-{"seq": 45, "session": "s05", "kind": "tool_result", "text": "Patch ledger through dispatch 73. Repatch count from opening to receipt is zero. Operator relieved."}
+{"seq": 44, "session": "s05", "kind": "tool_result", "text": "Cedar Curtain dispatch 73 | On the signed sender strip the seal boxes read amber then violet. The second box is marked."}
+{"seq": 45, "session": "s05", "kind": "tool_result", "text": "Patch ledger through dispatch 73 | The operator was relieved. The repatch count from opening to receipt is zero."}
 {"seq": 46, "session": "s05", "kind": "tool_result", "text": "Repair log | The replacement margin was cut from blank stock. The conservator left the original dispatch number visible."}
 {"seq": 47, "session": "s05", "kind": "tool_result", "text": "Binding note | A clerk stamped the fold after checking the paper count. The stamp does not authenticate a room or an operator."}
 {"seq": 48, "session": "s05", "kind": "tool_result", "text": "Preservation desk | A second copy of every original sender strip is filed by day and shared dispatch number in the routing series."}
