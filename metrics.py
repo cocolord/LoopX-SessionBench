@@ -3,6 +3,7 @@
 import argparse
 import json
 from collections import Counter, defaultdict
+from heapq import nsmallest
 from pathlib import Path
 from statistics import mean
 
@@ -143,7 +144,32 @@ def summarize(units, values):
     )
 
 
-def report(plan, observations):
+def shortcut_checks(unit, returned, tail_events):
+    """Compare search with readers that ignore the question and share its recent context."""
+    _, history, gold, _ = unit
+    end = max(0, len(history) - tail_events)
+    needed = {m["seq"] for m in bench.evidence(gold) if m["seq"] <= end}
+    extra = {seq for seq, _ in returned if seq <= end}
+    budget = len(extra)
+    checks = dict(
+        extra_events=budget,
+        tail_only=not needed,
+        search=needed <= extra,
+        prefix=all(i <= budget for i in needed),
+        recent=all(i > end - budget for i in needed),
+    )
+    tools = [r for r in history[:end] if r["kind"] == "tool_result"]
+    for unit_name, size in (("chars", len), ("words", lambda text: len(text.split()))):
+        lengths = [(size(r["text"]), r["seq"]) for r in tools]
+        for order, sign in (("shortest", 1), ("longest", -1)):
+            ranked = nsmallest(budget, ((sign * length, seq) for length, seq in lengths))
+            checks[f"{order}_{unit_name}"] = needed <= {seq for _, seq in ranked}
+    return checks
+
+
+def report(plan, observations, *, tail_events=None):
+    if tail_events is not None:
+        bench.require(type(tail_events) is int and tail_events >= 0, "invalid tail size")
     cap, units = prepare(plan)
     records = {v: {} for v in VIEWS}
     for row in observations:
@@ -200,7 +226,7 @@ def report(plan, observations):
         if a.get("action") is not None and base.get("action") is not None:
             deltas[k] = int(a["action"]) - int(base["action"])
 
-    return dict(
+    result = dict(
         query_cap=cap,
         families=len({unit[0] for unit in units.values()}),
         statuses={
@@ -233,12 +259,33 @@ def report(plan, observations):
         original_events_shown=column(orig, "events"),
         original_text_chars=column(orig, "characters"),
     )
+    if tail_events is not None:
+        checks = {
+            k: shortcut_checks(units[k], row["returned"], tail_events)
+            for k, row in orig.items()
+        }
+        result["shortcuts"] = dict(
+            tail_events=tail_events,
+            **{
+                field: column(checks, field)
+                for field in (
+                    "extra_events", "tail_only", "search", "prefix", "recent",
+                    "shortest_chars", "longest_chars", "shortest_words", "longest_words",
+                )
+            },
+        )
+    return result
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("plan", type=Path)
     parser.add_argument("observations", type=Path)
+    parser.add_argument(
+        "--tail-events", type=int,
+        help="compare position and length shortcuts with N recent events already visible",
+        metavar="N",
+    )
     args = parser.parse_args()
     try:
         plan = json.loads(
@@ -253,6 +300,7 @@ if __name__ == "__main__":
                             json.loads(line, object_pairs_hook=bench.unique)
                             for line in f
                         ),
+                        tail_events=args.tail_events,
                     ),
                     indent=2,
                 )

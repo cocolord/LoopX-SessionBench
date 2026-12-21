@@ -88,6 +88,64 @@ class MetricsTests(unittest.TestCase):
         self.assertEqual(report["original_chain_by_query"][5]["total"], 0)
         self.assertIsNone(report["original_action"]["total"])
 
+    def test_shortcuts_share_tail_and_count_only_new_events_within_cap(self):
+        # Tail 4..6 covers link 4. Only ID 3 adds context before the cap.
+        for r in self.rows:
+            r["kind"] = "tool_result"
+        row = dict(self.original, pages=[[3, 5], [3], [2]], cites=[])
+        plan = dict(self.plan, query_cap=2)
+        plain = metrics.report(plan, [row])
+        self.assertNotIn("shortcuts", plain)
+        report = metrics.report(plan, [row], tail_events=3)
+        c = report.pop("shortcuts")
+        self.assertEqual(plain, report)
+        self.assertEqual(c["tail_events"], 3)
+        self.assertEqual(c["extra_events"]["total"], 1)
+        for field in ("prefix", "recent", "search", "tail_only"):
+            self.assertEqual(c[field]["total"], 0)
+        row["pages"] = [[2, 5], [3]]
+        c = metrics.report(plan, [row], tail_events=3)["shortcuts"]
+        for field in ("search", "prefix", "recent"):
+            self.assertEqual(c[field]["total"], 1)
+
+    def test_length_shortcuts_use_tools_and_break_ties_by_earlier_id(self):
+        # IDs 2 and 4 are longest by characters and shortest by words.
+        texts = ["long handoff", "ééééé", "a b", "abcde", "12345", "x y"]
+        for row, text in zip(self.rows, texts):
+            row.update(kind="tool_result", text=text)
+        self.rows[0]["kind"] = "handoff"
+        self.gold["span"] = texts[1]
+        self.gold["links"][0]["span"] = texts[3]
+        row = dict(
+            self.original, status="replay", pages=[[1, 6]], cites=[],
+            action=None, grounded=None,
+        )
+        report = metrics.report(self.plan, [row], tail_events=0)
+        c = report["shortcuts"]
+        self.assertEqual(c["longest_chars"]["total"], 1)
+        self.assertEqual(c["shortest_words"]["total"], 1)
+        self.assertEqual(c["shortest_chars"]["total"], 0)
+        self.assertEqual(c["longest_words"]["total"], 0)
+        self.assertEqual(c["search"], report["original_chain_by_query"][5])
+        self.assertEqual(c["prefix"], report["original_prefix_chain"])
+        self.assertEqual(c["recent"], report["original_suffix_chain"])
+        self.assertIsNone(report["original_supported"]["total"])
+
+    def test_shortcuts_distinguish_visible_chain_from_missing_runs(self):
+        empty = dict(self.original, pages=[], cites=[], status="error")
+        report = metrics.report(self.plan, [empty], tail_events=20)
+        c = report["shortcuts"]
+        self.assertEqual(c["extra_events"]["total"], 0)
+        for field in ("tail_only", "search", "recent", "longest_chars"):
+            self.assertEqual(c[field]["total"], 1)
+        self.assertEqual(report["original_supported"]["total"], 0)
+        missing = metrics.report(self.plan, [self.control], tail_events=0)
+        self.assertEqual(missing["shortcuts"]["search"]["known"], 0)
+        self.assertIsNone(missing["shortcuts"]["longest_chars"]["family_mean"])
+        for size in (-1, True, 1.5):
+            with self.assertRaisesRegex(ValueError, "invalid tail size"):
+                metrics.report(self.plan, [], tail_events=size)
+
     def test_same_returns_compare_content_and_ignore_page_order(self):
         def metric(*rows):
             return metrics.report(self.plan, rows)["paired_same_returns"]

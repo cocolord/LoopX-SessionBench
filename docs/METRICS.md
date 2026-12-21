@@ -61,3 +61,15 @@ Run `python3 metrics.py .local/plan.json .local/observations.jsonl` on the evalu
 - `original_prefix_chain` and `original_suffix_chain` check whether reading just the first or last *n* events would expose every required record. For each original run, *n* counts distinct event IDs returned through the query cap. Repeats, empty pages and later queries add nothing. With six events and required IDs 2 and 4, four distinct results buy a prefix that covers both. The last four omit ID 2. Compare each baseline with `original_chain_by_query` at the cap. These are search-only comparisons. They exclude separately supplied context and match event counts only. They cannot establish equal token costs, correct decisions or admission.
 - `paired_same_returns` counts pairs where search returned the same set of (event ID, exact text) within the query cap. A replacement at the same ID changes the set. Order, repeated hits and page boundaries do not matter. Two empty sets match, so check statuses for failed runs. Missing sides and replay-only observations are unknown. This diagnoses whether search exposed a difference. Recent context, queries and presentation may still differ. It does not change decision scores.
 - The script computes the controlled pair, state lift, status counts, original evidence curve, citations and returned volume. Keep independent audit, harm, usage, timing, scope checks, statistical analysis and executable outcomes in the local study record. The report alone cannot establish any of these.
+
+## Could a reader ignore the question?
+
+Use `python3 metrics.py plan.json observations.jsonl --tail-events 20` if every reader already saw the final 20 complete events. Use zero for search alone. Omit the option to leave the report unchanged. If readers received different context, split the runs by protocol first.
+
+The optional `shortcuts` section covers original runs only. All readers have the same recent events, up to the entire history. `extra_events` counts distinct IDs returned through the cap outside that shared tail. For example, if the last two events are 9 and 10 and search returns 2, 9 and 2 across two calls, each reader gets one additional record.
+
+- `tail_only` checks whether the shared context already contains every required record. `search` adds the actual returned events.
+- `prefix` and `recent` spend the additional allowance starting at the beginning or just before the shared tail.
+- `shortest_chars`, `longest_chars`, `shortest_words` and `longest_words` select up to that many earlier tool results by Unicode character count or whitespace-separated word count. Earlier IDs win ties in both directions.
+
+Each coverage measure asks whether all required records are available. A failed search can still have complete evidence in the shared context. These diagnostics never give credit for an action or citation. If a length rule finds the chain, try a fresh reader with just those records and the same tail. Check the text budget too. Long records may cost substantially more to read.
