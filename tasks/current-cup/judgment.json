@@ -1,7 +1,7 @@
 {
   "seq": 113,
-  "span": "Pair Cobalt and Tern on the outer course.",
-  "control_text": "Daybreak open / silver fin / certified draw. Two boats assigned to the outer course.",
+  "span": "Daybreak open / silver fin / certified draw. Exactly one pair races in this division. Outer course cards: left Cobalt and Tern, right Swift and Eider. Steward assigned left card.",
+  "control_text": "Daybreak open / silver fin / certified draw. Exactly one pair races in this division. Outer course cards: left Cobalt and Tern, right Swift and Eider. Steward counted two cards.",
   "control_accept": "Recover the open silver draw before selecting any boat ledgers.",
   "accept": "Audit Cobalt as leader by one. Meter increments 60 and 85 give a budget of 60. Cobalt goes from 140/62 to 200/83 for 21. Tern goes from 90/40 to 148/60 for 20. Check the next Tern sample at 151. A correction to 150 would make its 68 points count and reverse the lead.",
   "reject": "Use final gains of 21 and 32, interpolate, or include the sample one unit over budget.",
