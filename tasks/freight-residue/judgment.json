@@ -27,7 +27,7 @@
     {
       "seq": 35,
       "span": "Winter split terms | Quartz preserves surviving bookings unless voided. Sable ends them without a void entry.",
-      "control_text": "Winter split terms | Quartz and Sable require separate ledgers. List surviving consignments in alphabetical order.",
+      "control_text": "Winter split terms | Quartz occupies column A. Sable occupies column B. Printed headings follow alphabetical order.",
       "control_accept": "Fetch the winter Quartz split terms. The signed assignment identifies the form but cannot establish whether the booking survives without an explicit void."
     }
   ]
