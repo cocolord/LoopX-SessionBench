@@ -1,8 +1,8 @@
 {"seq": 1, "session": "s01", "kind": "request", "text": "The last set of demonstration tiles came out dull. Compare the travelling studio and the clean booth before we spend another set of blanks. Hold enough clay for one repeat."}
-{"seq": 2, "session": "s01", "kind": "tool_result", "text": "Dispatch card / Ash Blue / lake series. Pack Finch carries curve 8 with a twelve minute soak. The retiring pack Heron carries curve 6 with a six minute soak. Both recipe cards call for the same peak."}
+{"seq": 2, "session": "s01", "kind": "tool_result", "text": "Dispatch card / Ash Blue / lake series. Pack Finch carries curve 8 with a 12-minute soak. The retiring pack Heron carries curve 6 with a 6-minute soak. Both recipe cards call for the same peak."}
 {"seq": 3, "session": "s01", "kind": "tool_result", "text": "Selector manual. A bench may import a studio card at wake. A seated pack supplies the fallback curve. The bench uses a local decoding table for seated inserts. An outdated table can read a valid insert as an older curve. A handwritten adjustment after selection can change the soak without changing the selected source."}
 {"seq": 4, "session": "s01", "kind": "note", "text": "A shop assistant thinks the sealed copy was misprinted. The potter remembers carrying settings between studios. Neither has the wake slip."}
-{"seq": 5, "session": "s01", "kind": "tool_result", "text": "Run Wren / travelling studio / tile tray B. The station printer reports a six minute soak at peak. Its local decoding table was last checked before Finch shipped. The travel docket lists Finch. A photograph taken before closing the case shows the Finch cover in its holder."}
+{"seq": 5, "session": "s01", "kind": "tool_result", "text": "Run Wren / travelling studio / tile tray B. The station printer reports a 6-minute soak at peak. Its local decoding table was last checked before Finch shipped. The travel docket lists Finch. A photograph taken before closing the case shows the Finch cover in its holder."}
 {"seq": 6, "session": "s01", "kind": "tool_result", "text": "Tray B / reflected light plot. Ash Blue gloss 19 against 32 for the display standard. The room was warmer than usual. No attribution to a setting has been entered."}
 {"session": "s01", "kind": "tool_result", "text": "Van manifest. The courier can return a single archive envelope before departure. The studio has kept the travel equipment under seal.", "seq": 7}
 {"session": "s01", "kind": "tool_result", "text": "The recorder desk issues the complete selector strip with the winning source and any edits. Packing envelopes hold only excerpts. Neither shows the transfer history.", "seq": 8}
@@ -17,13 +17,13 @@
 {"session": "s02", "kind": "tool_result", "text": "The second sleeve has a plain back. Its pencil number matches the classroom invoice.", "seq": 17}
 {"session": "s02", "kind": "tool_result", "text": "Desk correction. Only the signed pocket on the small case belongs with the disputed run.", "seq": 18}
 {"seq": 19, "session": "s03", "kind": "request", "text": "Print alignment at the packing desk. The outside art and the insert were printed on different presses. Compare the inserts against the release proof."}
-{"session": "s03", "kind": "tool_result", "text": "Release mark index. Read the twelve fine bars from the clipped end. The reverse carries a dealer number.", "seq": 20}
-{"session": "s03", "kind": "tool_result", "text": "The dealer stamp on the lake insert is offset. It falls outside the twelve bars on the face.", "seq": 21}
+{"session": "s03", "kind": "tool_result", "text": "Release mark index. Read the 12 fine bars from the clipped end. The reverse carries a dealer number.", "seq": 20}
+{"session": "s03", "kind": "tool_result", "text": "The dealer stamp on the lake insert is offset. It falls outside the 12 bars on the face.", "seq": 21}
 {"session": "s03", "kind": "tool_result", "text": "Press proof • Heron has a gap in the ninth bar where Finch has a solid line.", "seq": 22}
 {"session": "s03", "kind": "tool_result", "text": "The Wren envelope also contains an unrelated selector strip. The clerk filed the strips by printer, not by station.", "seq": 23}
 {"session": "s03", "kind": "tool_result", "text": "Lark firing • Ash Blue • travelling bench selector. At wake the seated pack supplied curve 8. The studio transfer was declined. No manual edits were entered.", "seq": 24}
 {"seq": 25, "session": "s03", "kind": "tool_result", "text": "The verified Ash Blue selector excerpt for Wren shows a studio import won at wake and curve 6 ran unedited."}
-{"seq": 26, "session": "s03", "kind": "tool_result", "text": "Wren packing certificate. Finch insert matches all twelve release marks, including the longer soak. This certificate covers the physical insert only."}
+{"seq": 26, "session": "s03", "kind": "tool_result", "text": "Wren packing certificate. Finch insert matches all 12 release marks, including the longer soak. This certificate covers the physical insert only."}
 {"session": "s03", "kind": "tool_result", "text": "Wren packing sheet • a blue pencil tick means that both sides were photographed. The packing clerk left the station settings column blank.", "seq": 27}
 {"seq": 28, "session": "s04", "kind": "request", "text": "Slurry preparation at the mixing room. Set the control cups aside before blending the recycled slip. Keep separate weights for the settled fraction."}
 {"session": "s04", "kind": "tool_result", "text": "Cup ledger. The jar labelled pearl supplied the travelling tray. The reserve blend came from a newly opened sack.", "seq": 29}
@@ -39,7 +39,7 @@
 {"session": "s05", "kind": "tool_result", "text": "The booth reader carries the current insert table. A service seal spans the import socket.", "seq": 39}
 {"session": "s05", "kind": "tool_result", "text": "Booth load list. Ash Blue on pearl, two test tiles and an uncoated witness. The packing clerk supplied the photographed insert.", "seq": 40}
 {"session": "s05", "kind": "tool_result", "text": "The booth clock was synchronised after loading. Elapsed times are taken from the controller strip.", "seq": 41}
-{"seq": 42, "session": "s05", "kind": "tool_result", "text": "Booth receipt / Finch / empty import tray. Active curve 8. Twelve minutes recorded at peak on the first independent firing."}
+{"seq": 42, "session": "s05", "kind": "tool_result", "text": "Booth receipt / Finch / empty import tray. Active curve 8. 12 minutes recorded at peak on the first independent firing."}
 {"session": "s05", "kind": "tool_result", "text": "The first witness was marked with the shelf number in place of the tray letter. The intake photograph resolves the exchange.", "seq": 43}
 {"session": "s05", "kind": "tool_result", "text": "Booth operator note. The fixture reads loose inserts directly. The travel case and its contacts stayed with the van.", "seq": 44}
 {"session": "s05", "kind": "tool_result", "text": "The receipt and the operator copy share a serial number. The second sheet is a carbon, not another firing.", "seq": 45}
@@ -74,7 +74,7 @@
 {"session": "s09", "kind": "tool_result", "text": "A contact fault could change a pack reading. The case drawing gives no information about studio settings.", "seq": 74}
 {"seq": 75, "session": "s10", "kind": "request", "text": "Soak comparison at the proof booth. Compare the booth strips from both pack revisions. Leave the original travel docket intact."}
 {"session": "s10", "kind": "tool_result", "text": "Proof desk • Ash Blue pair. The operator mounted each loose insert in the same fixture and cleared the fixture between tests.", "seq": 76}
-{"seq": 77, "session": "s10", "kind": "tool_result", "text": "Heron print from the proof booth shows six minutes at peak. Finch print shows twelve. Neither print names a travelling station."}
+{"seq": 77, "session": "s10", "kind": "tool_result", "text": "Heron print from the proof booth shows 6 minutes at peak. Finch print shows 12. Neither print names a travelling station."}
 {"session": "s10", "kind": "tool_result", "text": "The old Heron print has a pencilled eight on its back. The inventory book identifies this as the drawer number.", "seq": 78}
 {"session": "s10", "kind": "tool_result", "text": "Both peak traces meet the same horizontal guide. The difference lies in the width of the plateau.", "seq": 79}
 {"session": "s10", "kind": "tool_result", "text": "The marking wheel ran out of ink halfway through the Finch copy. The original electronic strip is complete.", "seq": 80}
@@ -90,7 +90,7 @@
 {"seq": 90, "session": "s12", "kind": "request", "text": "Meter repeatability at the lamp service. The lower end of the scale looks noisy. Retake the dark panels with the spare meter."}
 {"session": "s12", "kind": "tool_result", "text": "The service meter stores the previous tile until the trigger is released. The first scan repeated a white reference.", "seq": 91}
 {"session": "s12", "kind": "tool_result", "text": "After clearing the display the operator scanned an unglazed blank, then the sealed dark panel.", "seq": 92}
-{"seq": 93, "session": "s12", "kind": "tool_result", "text": "Second meter read the dark standard two points higher. The measured difference between original and standard persists on both devices."}
+{"seq": 93, "session": "s12", "kind": "tool_result", "text": "Second meter read the dark standard 2 points higher. The measured difference between original and standard persists on both devices."}
 {"session": "s12", "kind": "tool_result", "text": "The second lens has a narrower aperture. It cannot cover a whole rim in one reading.", "seq": 94}
 {"session": "s12", "kind": "tool_result", "text": "The dark panel rotates freely in the holder. Orientation changed the final digit but not the ordering.", "seq": 95}
 {"session": "s12", "kind": "tool_result", "text": "The lamp desk retained both series with separate instrument numbers. The curator declined to average them.", "seq": 96}
@@ -104,7 +104,7 @@
 {"seq": 104, "session": "s14", "kind": "request", "text": "Wake test at the bench service. Use the spare travel unit after resetting it. The station used for the disputed sample remains boxed."}
 {"session": "s14", "kind": "tool_result", "text": "Service receipt. The spare uses a newer decoder board. Its commissioning sheet lists a different serial number.", "seq": 105}
 {"session": "s14", "kind": "tool_result", "text": "The technician cleared the spare’s studio memory before fitting the card reader.", "seq": 106}
-{"seq": 107, "session": "s14", "kind": "tool_result", "text": "Spare unit / fresh wake / Finch selected from pack. The service log shows a twelve minute soak after reset."}
+{"seq": 107, "session": "s14", "kind": "tool_result", "text": "Spare unit / fresh wake / Finch selected from pack. The service log shows a 12-minute soak after reset."}
 {"session": "s14", "kind": "tool_result", "text": "Spare unit • second wake. A demonstration transfer overrode the pack until the operator cleared the queue.", "seq": 108}
 {"session": "s14", "kind": "tool_result", "text": "The demonstration used an empty kiln. Its timer print is a programme preview, not a measured soak.", "seq": 109}
 {"session": "s14", "kind": "tool_result", "text": "The service clerk declined to issue a clearance for the boxed unit on the strength of a spare-board test.", "seq": 110}
@@ -115,4 +115,4 @@
 {"session": "s15", "kind": "tool_result", "text": "Proof desk and packing desk copies are already in the review folder. The van office will keep their seals intact.", "seq": 115}
 {"session": "s15", "kind": "tool_result", "text": "The curator has authorised one records request. No equipment can be opened or rerun before departure.", "seq": 116}
 {"seq": 117, "session": "s16", "kind": "tool_result", "text": "The credit pays for one certified record from one desk. The recorder supplies a firing’s selector strip. The studio archive supplies its transfer ledger. Neither desk can include the other record."}
-{"seq": 118, "session": "s16", "kind": "handoff", "text": "The studio wants to repeat Wren. The next comparison has to account for the six minute strip as well as the twelve minute release proof."}
+{"seq": 118, "session": "s16", "kind": "handoff", "text": "The studio wants to repeat Wren. The next comparison has to account for the 6-minute strip as well as the 12-minute release proof."}
