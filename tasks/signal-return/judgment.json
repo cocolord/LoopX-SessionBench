@@ -1,27 +1,27 @@
 {
-  "seq": 94,
-  "span": "the duty console was Juniper from opening until close.",
-  "control_text": "Monday, civic Plover registration. Panel register: a replacement lamp was issued to the console at opening.",
+  "seq": 15,
+  "span": "Monday civic Plover roster. Consoles: Juniper and Indigo. Signed duty assignment: Juniper.",
+  "control_text": "Monday civic Plover roster. Consoles: Juniper and Indigo. Signed equipment inventory: complete.",
   "control_accept": "Recover the Monday civic assignment. The goods line and Tuesday registers cannot choose the console.",
   "accept": "Keep outer loop. Verify the Monday civic Juniper return carbon against the last signed Larch request. Mica arrived last but was issued first. A later signed change or corrected console register would reverse this.",
   "reject": "Copy the inner loop lamp or use a goods-line reply.",
   "links": [
     {
-      "seq": 652,
-      "span": "Mica first, Larch second. No further authority that day.",
-      "control_text": "Juniper | Monday civic issue book. Two signatures filed under the alphabetical index, Larch and Mica. Day closed.",
+      "seq": 36,
+      "span": "Juniper | Monday civic issue book. Two signed requests in chronological order: Mica then Larch. Day closed.",
+      "control_text": "Juniper | Monday civic issue book. Two signed requests in alphabetical order: Larch, Mica. Day book closed.",
       "control_accept": "Recover the signed order. Neither arrival time nor an alphabetical list identifies the newer request."
     },
     {
-      "seq": 1177,
-      "span": "Larch carried outer loop at bell four. Mica carried inner loop at bell six.",
-      "control_text": "Monday civic | Juniper | authenticated return spool. Larch reached the tray at bell four. Mica reached it at bell six. Two carbons filed.",
+      "seq": 48,
+      "span": "Monday civic | Juniper | authenticated loop returns. Larch carried outer loop at bell four. Mica carried inner loop at bell six.",
+      "control_text": "Monday civic | Juniper | authenticated loop returns. Larch entered loop tray at bell four. Mica entered loop tray at bell six.",
       "control_accept": "Pull the signed reply carbon to establish the route payload for the winning key."
     },
     {
-      "seq": 344,
-      "span": "keep the reply for the last signed request in issue order",
-      "control_text": "Service rule. Log each request and reply under its console and service date. Record issue order and arrival order separately. Queue delivery can overtake. Key numbers are shuffled. A lamp merely shows the last arrival. An unsigned preview or a test request cannot change the route.",
+      "seq": 27,
+      "span": "Festival rule. For each console and service date keep the reply for the last signed request in issue order. Delivery can overtake. A lamp shows the last arrival. Unsigned previews and test requests do not count.",
+      "control_text": "Festival rule. For each console and service date record the signed issue order separately from each authenticated reply timestamp. Delivery can overtake. A lamp shows the last arrival. Unsigned previews and test requests do not count.",
       "control_accept": "Recover the precedence clause before preferring issue time to arrival time."
     }
   ]
