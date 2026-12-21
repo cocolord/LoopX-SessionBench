@@ -1,6 +1,6 @@
 {
   "seq": 46,
-  "span": "Archive B matches A on all four divider coordinates. Floor filter skipped all four moves.",
+  "span": "Build B | gallery import | Upper Hall | batch blue\nArchive B matches A on all four divider coordinates. Floor filter skipped all four moves.",
   "accept": "Inspect the blue batch floor selection against the Upper Hall floor code or trace the four exclusion decisions. Record 46 already compares the loaded divider positions with A. The proposed layout has not been tested. A corrected audit tying different positions to B would reopen the route question.",
   "reject": "Spend the only inspection repeating a verified comparison without evidence that the audit used the wrong run, infer the proposed moves were ineffective from equal distances, or substitute training build C.",
   "control_text": "Build B | gallery import | Upper Hall | batch blue\nArchive B matches A on all four divider asset codes. The proposal details all four moves. Exit status 0.",
