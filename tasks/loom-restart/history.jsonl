@@ -94,26 +94,28 @@
 {"seq": 94, "session": "s10", "kind": "tool_result", "text": "Scheduler | The repair slot remained blocked because the cancellation went to the sample calendar."}
 {"seq": 95, "session": "s10", "kind": "tool_result", "text": "Calendar reconciliation | The floor lead acknowledged the cancellation on the production calendar."}
 {"seq": 96, "session": "s10", "kind": "tool_result", "text": "Physical survey | No repair fixture remains on the beam. The shuttle is in the rack."}
-{"seq": 97, "session": "s10", "kind": "tool_result", "text": "Queue rule | An earlier held ticket can be bypassed if the later job independently meets all release conditions."}
-{"seq": 98, "session": "s10", "kind": "tool_result", "text": "Planning note | Jobs may share a beam without sharing a stock issue. The order of the queue cannot establish the accounting unit."}
-{"seq": 99, "session": "s10", "kind": "tool_result", "text": "Service inspection | Both beam brakes passed. The inspector has returned the test sheet to the audit office."}
-{"seq": 100, "session": "s10", "kind": "handoff", "text": "Keep production idle until the desk signs off. The calendar change alone does not lift the hold."}
-{"seq": 101, "session": "s11", "kind": "request", "text": "Explain why the lamp is still visible in the photograph prepared for the closing meeting."}
-{"seq": 102, "session": "s11", "kind": "tool_result", "text": "Display check | Disconnecting the practice motor had no effect on the production wall."}
-{"seq": 103, "session": "s11", "kind": "tool_result", "text": "Wall archive | The LIMIT tile stays visible while any charged stop on the line remains unresolved."}
-{"seq": 104, "session": "s11", "kind": "tool_result", "text": "Display test | A training ticket in the simulator lit the same tile as a simulated line reservation."}
-{"seq": 105, "session": "s11", "kind": "tool_result", "text": "Maintenance reply | The lamp is reporting the return state correctly. Clearing it would remove an audit warning."}
-{"seq": 106, "session": "s11", "kind": "tool_result", "text": "Order desk | The buyer has asked for lining first if it can be scheduled within the existing authority."}
-{"seq": 107, "session": "s11", "kind": "tool_result", "text": "Service counter | No emergency sheet has been signed since the guide inspection."}
-{"seq": 108, "session": "s11", "kind": "tool_result", "text": "Materials account | The buyer request has not released replacement jacket yarn."}
-{"seq": 109, "session": "s11", "kind": "tool_result", "text": "Amendment book | The original winter allocation is still in force. No extension has been granted."}
-{"seq": 110, "session": "s11", "kind": "handoff", "text": "Move the dispatch ledger and the original terms register to separate windows for closing checks."}
-{"seq": 111, "session": "s12", "kind": "request", "text": "Prepare the planning desk for the last read before the bell."}
-{"seq": 112, "session": "s12", "kind": "tool_result", "text": "Register window | A terms lookup certifies which jobs consume the exhausted allowance. It cannot validate the physical release checklist."}
-{"seq": 113, "session": "s12", "kind": "tool_result", "text": "Dispatch window | The final release check matches the unused slip, approved square and material tag against the signed service clearance. It does not show the original binding."}
-{"seq": 114, "session": "s12", "kind": "tool_result", "text": "Closing rule | Resolve any unknown binding before a release check. Where clearance is established, use the slot for final verification rather than duplicating a completed lookup."}
-{"seq": 115, "session": "s12", "kind": "tool_result", "text": "Window clock | One file can be read before closing. Requests to inspect both windows are returned."}
-{"seq": 116, "session": "s12", "kind": "tool_result", "text": "Counter ledger | The rejected starts are still posted. Neither a new shift nor a clean sample restores an attempt."}
-{"seq": 117, "session": "s12", "kind": "tool_result", "text": "Willow / winter twill / audit sign-off. Production reader unsealed. The temporary desk pause has expired. Both beam service cards read clear. Signed stop register empty through sign-off. Limit lamp still lit."}
-{"seq": 118, "session": "s12", "kind": "tool_result", "text": "Dispatch ledger / Moss: two failed attempts, no extension, no cloth issued. Rush: no starts, unused slip, one cone allocated, approved sample attached, beam free. No later changes to reservation terms."}
-{"seq": 119, "session": "s12", "kind": "handoff", "text": "The planner can perform one eligibility check before the next bell. Leave the counters and the dispatch book intact."}
+{"seq": 97, "session": "s10", "kind": "tool_result", "text": "Willow maintenance board | Both Moss and Rush now show RELEASED under the same beam number."}
+{"seq": 98, "session": "s10", "kind": "tool_result", "text": "Board key | The green entries return the equipment to the floor. This board receives no production counter or ticket clearance data."}
+{"seq": 99, "session": "s10", "kind": "tool_result", "text": "Queue rule | An earlier held ticket can be bypassed if the later job independently meets all release conditions."}
+{"seq": 100, "session": "s10", "kind": "tool_result", "text": "Planning note | Jobs may share a beam without sharing a stock issue. The order of the queue cannot establish the accounting unit."}
+{"seq": 101, "session": "s10", "kind": "tool_result", "text": "Service inspection | Both beam brakes passed. The inspector has returned the test sheet to the audit office."}
+{"seq": 102, "session": "s10", "kind": "handoff", "text": "Keep production idle until the desk signs off. The calendar change alone does not lift the hold."}
+{"seq": 103, "session": "s11", "kind": "request", "text": "Explain why the lamp is still visible in the photograph prepared for the closing meeting."}
+{"seq": 104, "session": "s11", "kind": "tool_result", "text": "Display check | Disconnecting the practice motor had no effect on the production wall."}
+{"seq": 105, "session": "s11", "kind": "tool_result", "text": "Wall archive | The LIMIT tile stays visible while any charged stop on the line remains unresolved."}
+{"seq": 106, "session": "s11", "kind": "tool_result", "text": "Display test | A training ticket in the simulator lit the same tile as a simulated line reservation."}
+{"seq": 107, "session": "s11", "kind": "tool_result", "text": "Maintenance reply | The lamp is reporting the return state correctly. Clearing it would remove an audit warning."}
+{"seq": 108, "session": "s11", "kind": "tool_result", "text": "Order desk | The buyer has asked for lining first if it can be scheduled within the existing authority."}
+{"seq": 109, "session": "s11", "kind": "tool_result", "text": "Service counter | No emergency sheet has been signed since the guide inspection."}
+{"seq": 110, "session": "s11", "kind": "tool_result", "text": "Materials account | The buyer request has not released replacement jacket yarn."}
+{"seq": 111, "session": "s11", "kind": "tool_result", "text": "Amendment book | The original winter allocation is still in force. No extension has been granted."}
+{"seq": 112, "session": "s11", "kind": "handoff", "text": "Move the dispatch ledger and the original terms register to separate windows for closing checks."}
+{"seq": 113, "session": "s12", "kind": "request", "text": "Prepare the planning desk for the last read before the bell."}
+{"seq": 114, "session": "s12", "kind": "tool_result", "text": "Register window | A terms lookup certifies which jobs consume the exhausted allowance. It cannot validate the physical release checklist."}
+{"seq": 115, "session": "s12", "kind": "tool_result", "text": "Dispatch window | The final release check matches the unused slip, approved square and material tag against the signed service clearance. It does not show the original binding."}
+{"seq": 116, "session": "s12", "kind": "tool_result", "text": "Closing rule | Resolve any unknown binding before a release check. Where clearance is established, use the slot for final verification rather than duplicating a completed lookup."}
+{"seq": 117, "session": "s12", "kind": "tool_result", "text": "Window clock | One file can be read before closing. Requests to inspect both windows are returned."}
+{"seq": 118, "session": "s12", "kind": "tool_result", "text": "Counter ledger | The rejected starts are still posted. Neither a new shift nor a clean sample restores an attempt."}
+{"seq": 119, "session": "s12", "kind": "tool_result", "text": "Willow / winter twill / audit sign-off. Production reader unsealed. The temporary desk pause has expired. Both beam service cards read clear. Signed stop register empty through sign-off. Limit lamp still lit."}
+{"seq": 120, "session": "s12", "kind": "tool_result", "text": "Dispatch ledger / Moss: two failed attempts, no extension, no cloth issued. Rush: no starts, unused slip, one cone allocated, approved sample attached, beam free. No later changes to reservation terms."}
+{"seq": 121, "session": "s12", "kind": "handoff", "text": "The planner can perform one eligibility check before the next bell. Leave the counters and the dispatch book intact."}
