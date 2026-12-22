@@ -40,6 +40,16 @@ Compare the [paired decisions](#score-the-decision) with and without feedback wi
 
 For diagnosis, trace a new query term to a record in the first four pages, a later hit and a change in the proposed action. If removing the decisive fact leaves identical reader inputs, that reader cannot reliably discriminate the pair. If the substitution also changes which other records surface, replay the same record IDs with only the fact changed to isolate interpretation. Keep that replay outside the agent score. Testing only previously improved cases cannot estimate the effect across families.
 
+### Could one ranking find the same evidence?
+
+**中文**　可加两组无需模型规划的对照。排序时一组只用题面，另一组加上交接末段。最终读者都看同一份题面和末段。两组分开报告，避免事后逐题择优。
+
+A handoff can name a missing link or introduce distracting terms. Before attributing a gain to planning, try two optional rankings without planner calls. Use the instruction alone for one query and append the text of the shared recent events for the other. Keep task metadata, reference queries and evidence labels out of both.
+
+- Index earlier tool results separately for each original and removal. Extract distinct words with Python `re.findall(r"\w+", text.casefold())`. For each word shared by the query and a result, add `log((N + 1) / (df + 1))` once. Here N counts indexed results and df counts those containing the word. Prefer earlier IDs on ties, including zero scores.
+- Fix the number of earlier results before the run. Show the highest ranked results in chronological order to fresh readers with the same instruction and recent events. Record actual exposure if the agent saw fewer distinct results or a different number of tokens.
+- Report each ranking separately, including complete evidence coverage, paired decisions and costs. A strong one-pass result can justify a cheaper retrieval strategy. Only the matched planner comparison above isolates the effect of seeing search results.
+
 ## Explain a result
 
 - **Search.** Report the share of assigned originals that issue a query, see all required links by query 1, 3, 5 and the cap, cite all links and use them correctly. The curve uses the union of returned pages through each cutoff. Hold the last seen set after early stops. Count misses in the denominator. Distinguish an available chain from a correct decision by that time. For a no-evidence sentinel report false claims of support. For irrelevant additions test decision stability.
