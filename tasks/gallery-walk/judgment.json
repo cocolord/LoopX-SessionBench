@@ -1,8 +1,16 @@
 {
   "seq": 46,
-  "span": "All four divider edits were skipped by the active floor filter.",
-  "accept": "Inspect the import floor selection for the blue batch against the Upper Hall, or audit which proposed edits that selection admitted. Require evidence of changed geometry before interpreting the distance.",
-  "reject": "Concluding that moving the dividers had no effect because both distances match, or treating build C as the map used for Walk B.",
-  "control_text": "Build B | gallery import | Upper Hall | batch blue\nAll four divider edits were listed in the distributed proposal. Import command completed with status 0.",
-  "control_accept": "Compare effective divider positions in the two archived maps. If the moves landed, check whether the shortest route intersects them. Successful completion alone leaves both explanations open."
+  "span": "Build B | gallery import | Upper Hall | batch blue\nArchive B matches A on all four divider coordinates. Floor filter skipped all four moves.",
+  "accept": "Tie the solver input to the audited archive using 54. Record 46 then establishes that the four proposed moves did not reach the tested layout. Open the blue import decision log to trace the floor exclusions. A mismatch in the loaded revision would reopen input provenance. Verified changes in the loaded positions would reopen the route question.",
+  "reject": "Spend the only inspection repeating a verified comparison without evidence that the audit used the wrong run, infer the proposed moves were ineffective from equal distances, or substitute training build C.",
+  "control_text": "Build B | gallery import | Upper Hall | batch blue\nArchive B matches A on all four divider codes. Floor filter listed coordinates for moves. Exit status 0.",
+  "control_accept": "Compare the four divider positions in the actual solver inputs for A and B. Stable identifiers can survive a move. If the moves landed, inspect whether the old route remains clear or an equal alternative exists. No exclusion has been established.",
+  "links": [
+    {
+      "seq": 54,
+      "span": "The simulator loaded the exact blue archive B checked by the importer. The mesh checksum matched the saved copy. A fresh process was used for the walk.",
+      "control_text": "The simulator loaded the filename from the importer. The blue archive B mesh checksum versus the saved copy: unreported. A fresh process was used for the walk.",
+      "control_accept": "Open the solver input manifest to match the revision actually loaded for Walk B to the archive audited in 46. A filename or planned input cannot establish that match. Positions alone cannot identify a revision. A verified match would make the exclusion decisions the next question."
+    }
+  ]
 }
