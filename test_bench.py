@@ -55,6 +55,26 @@ class PublicTasks(unittest.TestCase):
                 self.assertEqual(result["chain_pilot_size"], expected)
                 self.assertEqual(result["pilot_size"], total >= 100)
 
+    def test_evidence_session_positions_follow_marks_and_reuse_session_ids(self):
+        history = [
+            dict(seq=i, session=session, kind=kind, text=f"reading {i}")
+            for i, (session, kind) in enumerate(
+                [("z", "request"), ("b", "tool_result"), ("a", "tool_result"),
+                 ("b", "tool_result"), ("z", "handoff")], 1
+            )
+        ]
+
+        def mark(i):
+            return dict(seq=i, span=f"reading {i}", control_text="reading unknown")
+
+        gold = dict(mark(4), links=[mark(2), mark(3)])
+        sample = ("ask", dict(query="reading"), history, gold)
+        with patch.object(bench, "load", return_value=sample), patch("builtins.print") as log:
+            bench.check("example")
+        result = json.loads(log.call_args.args[0])
+        self.assertEqual(result["sessions"], 3)
+        self.assertEqual(result["evidence_session_positions"], [2, 2, 3])
+
     def test_seed_rank_and_budget(self):
         for slug, index, rank in [("harbour-reading", 38, 7), ("gallery-walk", 46, 8)]:
             _, task, history, gold = bench.load(slug)
