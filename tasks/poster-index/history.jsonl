@@ -103,7 +103,7 @@
 {"seq": 103, "session": "desk-7", "kind": "handoff", "text": "Ask the editor for the final desk allocation."}
 {"seq": 104, "session": "desk-8", "kind": "request", "text": "Choose the last archive request for the winter retrospective."}
 {"seq": 105, "session": "desk-8", "kind": "tool_result", "text": "Print account | one winter archive ticket remains. No further purchase before the deadline."}
-{"seq": 106, "session": "desk-8", "kind": "tool_result", "text": "Archive counter | the ticket can fetch a receipt, a shelf release sheet or an accession crosswalk."}
+{"seq": 106, "session": "desk-8", "kind": "tool_result", "text": "Archive counter | One ticket buys a batch receipt showing which blocks were open for that search, a shelf release sheet (current edition only), or an accession crosswalk matching titles to numbers."}
 {"seq": 107, "session": "desk-8", "kind": "tool_result", "text": "A numbered poster lookup costs the same ticket. The counter cannot combine requests."}
 {"seq": 108, "session": "desk-8", "kind": "tool_result", "text": "Designer policy | a search is worth repeating only if its number has become searchable since the empty run."}
 {"seq": 109, "session": "desk-8", "kind": "tool_result", "text": "When the records do not identify a repeat, use the ticket to resolve the missing fact."}
