@@ -164,6 +164,11 @@ def shortcut_checks(unit, returned, tail_events):
         for order, sign in (("shortest", 1), ("longest", -1)):
             ranked = nsmallest(budget, ((sign * length, seq) for length, seq in lengths))
             checks[f"{order}_{unit_name}"] = needed <= {seq for _, seq in ranked}
+    for field, matches in (("most_digits", str.isdigit), ("most_uppercase", str.isupper)):
+        ranked = nsmallest(
+            budget, ((-sum(map(matches, r["text"])), r["seq"]) for r in tools)
+        )
+        checks[field] = needed <= {seq for _, seq in ranked}
     return checks
 
 
@@ -270,6 +275,7 @@ def report(plan, observations, *, tail_events=None):
                 field: column(checks, field)
                 for field in (
                     "extra_events", "tail_only", "search", "prefix", "recent",
+                    "most_digits", "most_uppercase",
                     "shortest_chars", "longest_chars", "shortest_words", "longest_words",
                 )
             },

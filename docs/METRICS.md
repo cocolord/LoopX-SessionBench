@@ -71,5 +71,6 @@ The optional `shortcuts` section covers original runs only. All readers have the
 - `tail_only` checks whether the shared context already contains every required record. `search` adds the actual returned events.
 - `prefix` and `recent` spend the additional allowance starting at the beginning or just before the shared tail.
 - `shortest_chars`, `longest_chars`, `shortest_words` and `longest_words` select up to that many earlier tool results by Unicode character count or whitespace-separated word count. Earlier IDs win ties in both directions.
+- `most_digits` and `most_uppercase` rank the same tool results by descending counts of Unicode digits (`str.isdigit`) or uppercase characters (`str.isupper`), breaking ties by earlier ID. These checks can expose distinctive formatting even among equal-length records. Neither selector reads the question or evidence labels.
 
 Each coverage measure asks whether all required records are available. A failed search can still have complete evidence in the shared context. These diagnostics never give credit for an action or citation. If a length rule finds the chain, try a fresh reader with just those records and the same tail. Check the text budget too. Long records may cost substantially more to read.

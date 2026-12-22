@@ -131,6 +131,20 @@ class MetricsTests(unittest.TestCase):
         self.assertEqual(c["recent"], report["original_suffix_chain"])
         self.assertIsNone(report["original_supported"]["total"])
 
+    def test_format_shortcuts_can_cover_equal_length_records(self):
+        for row, text in zip(self.rows, ["A123", "B234", "AAAA", "C345", "DDDD", "E456"]):
+            row.update(kind="tool_result", text=text)
+        self.rows[0]["kind"] = "handoff"
+        unit = (None, self.rows, self.gold, None)
+        checks = metrics.shortcut_checks(unit, [(1, 1), (3, 1)], 0)
+        self.assertTrue(checks["most_digits"])
+        self.assertFalse(checks["most_uppercase"])
+        self.assertFalse(checks["longest_chars"])
+        self.rows[1]["text"] = self.rows[3]["text"] = "ABCD"
+        checks = metrics.shortcut_checks(unit, [(1, 1), (3, 1)], 0)
+        self.assertFalse(checks["most_digits"])
+        self.assertFalse(checks["most_uppercase"])  # Earlier ID 3 wins over 4.
+
     def test_shortcuts_distinguish_visible_chain_from_missing_runs(self):
         empty = dict(self.original, pages=[], cites=[], status="error")
         report = metrics.report(self.plan, [empty], tail_events=20)
