@@ -1,0 +1,121 @@
+{"seq": 1, "session": "s01", "kind": "request", "text": "Prepare the market awning for the spring rain trials. Check the old fault notes against the current panel map."}
+{"seq": 2, "session": "s01", "kind": "tool_result", "text": "Asset register. Two canvas bays meet above the fruit stalls. Each has a stitched join and an open gutter at the low edge."}
+{"seq": 3, "session": "s01", "kind": "tool_result", "text": "The west join is called Cedar seam in the repair book. The east join is Birch. Chalk arrows point downhill."}
+{"seq": 4, "session": "s01", "kind": "tool_result", "text": "West bay plan. The stitch line crosses the third rib just above the gutter bracket."}
+{"seq": 5, "session": "s01", "kind": "tool_result", "text": "East bay plan. The bracket sits a handspan to the left of the stitch line."}
+{"seq": 6, "session": "s01", "kind": "tool_result", "text": "Return inspection. A stain runs down the third west rib. There is no visible split in the cloth."}
+{"seq": 7, "session": "s01", "kind": "tool_result", "text": "Last season's invoice lists a new bracket and a patch over the rib end. Neither entry mentions needle holes."}
+{"seq": 8, "session": "s01", "kind": "tool_result", "text": "A shop test on a spare patch produced a wick mark at the fold, well away from the stitches."}
+{"seq": 9, "session": "s01", "kind": "tool_result", "text": "The gutter lip has a notch above the same fold. A splash could leave a similar mark."}
+{"seq": 10, "session": "s01", "kind": "tool_result", "text": "The repair drawing puts the patch above the lip. A photograph taken from underneath makes their edges appear level."}
+{"seq": 11, "session": "s01", "kind": "tool_result", "text": "A feeler gauge passes between the bracket and the patch. The gap closes when the rib flexes."}
+{"seq": 12, "session": "s01", "kind": "tool_result", "text": "The spring crew repainted the ribs. Blue chalk still marks the west bracket beneath the paint."}
+{"seq": 13, "session": "s01", "kind": "tool_result", "text": "The drain hose passes a bucket test on the ground without backing up."}
+{"seq": 14, "session": "s01", "kind": "tool_result", "text": "A loaded hose hangs lower than the trial rig permits. A rigid elbow is available for the mounted test."}
+{"seq": 15, "session": "s01", "kind": "handoff", "text": "Photograph the two possible water paths and arrange a timed test before taking the bracket apart."}
+{"seq": 16, "session": "s02", "kind": "request", "text": "Establish how to distinguish stitch seepage from water returning over the lip."}
+{"seq": 17, "session": "s02", "kind": "tool_result", "text": "Rig sheet. Each shower lasts twelve minutes. All clocks show elapsed minutes and seconds from pump start."}
+{"seq": 18, "session": "s02", "kind": "tool_result", "text": "Run register. Test 16 uses the east bay. Test 17 uses the west bay. Both use the rigid elbow."}
+{"seq": 19, "session": "s02", "kind": "tool_result", "text": "For test 17 the Cedar seam camera looks along the underside of the stitches. The lip camera looks across the bracket."}
+{"seq": 20, "session": "s02", "kind": "tool_result", "text": "The underside camera can distinguish a bead forming on a stitch from a drop travelling back along the rib."}
+{"seq": 21, "session": "s02", "kind": "tool_result", "text": "The lip view loses sight of the cloth behind the bracket. It cannot show where a travelling drop began."}
+{"seq": 22, "session": "s02", "kind": "tool_result", "text": "Witness cards are fixed below the bracket. Either path can wet a card."}
+{"seq": 23, "session": "s02", "kind": "tool_result", "text": "Card cradle test. The rotating shield exposes a fresh square every thirty seconds and then covers it again."}
+{"seq": 24, "session": "s02", "kind": "tool_result", "text": "The shield drive and both cameras receive the same start pulse. Their counter readings agree to one frame."}
+{"seq": 25, "session": "s02", "kind": "tool_result", "text": "Calibration spray. A return drop leaves the same violet mark as a bead from above."}
+{"seq": 26, "session": "s02", "kind": "tool_result", "text": "The mark remains after drying. Its size cannot resolve the order of two drops within a square."}
+{"seq": 27, "session": "s02", "kind": "tool_result", "text": "The pump timer survived a power interruption during setup. Its elapsed counter was reset before the first trial."}
+{"seq": 28, "session": "s02", "kind": "tool_result", "text": "Dry footage of the patched cloth shows a light thread. It stays fixed when the rib is flexed."}
+{"seq": 29, "session": "s02", "kind": "tool_result", "text": "The camera operator saved that dry frame as a reference for the readers."}
+{"seq": 30, "session": "s02", "kind": "handoff", "text": "Keep the original recordings. Review copies can be prepared after the cards have been read."}
+{"seq": 31, "session": "s03", "kind": "request", "text": "Run both bays at the specified flow and seal the card envelopes."}
+{"seq": 32, "session": "s03", "kind": "tool_result", "text": "Test 16 start pulse recorded. Supply pressure stabilised before the first square opened."}
+{"seq": 33, "session": "s03", "kind": "tool_result", "text": "East lip camera. An isolated splash at 02:11 landed on the outer rail."}
+{"seq": 34, "session": "s03", "kind": "tool_result", "text": "East underside camera. The temporary cord came loose at 09:40 but the join stayed in frame."}
+{"seq": 35, "session": "s03", "kind": "tool_result", "text": "Test 16 card scan. All twenty-four squares are dry. The envelope seal is intact."}
+{"seq": 36, "session": "s03", "kind": "tool_result", "text": "The east canopy drained for eight minutes. A fresh card wheel was installed before moving the spray bar."}
+{"seq": 37, "session": "s03", "kind": "tool_result", "text": "Test 17 setup photograph. The rigid elbow points clear of the wheel and the west bracket is unmodified."}
+{"seq": 38, "session": "s03", "kind": "tool_result", "text": "Test 17 pump log. Pressure rose within tolerance and held steady for the entire run."}
+{"seq": 39, "session": "s03", "kind": "tool_result", "text": "The west recording slate identifies Cedar seam on reel W and the gutter lip on reel L. Both slates carry test 17."}
+{"seq": 40, "session": "s03", "kind": "tool_result", "text": "Card wheel log. No stalls or skipped detents during test 17."}
+{"seq": 41, "session": "s03", "kind": "tool_result", "text": "West card scan. The only damp square was exposed from 06:00 up to 06:30. Both neighbouring squares are dry."}
+{"seq": 42, "session": "s03", "kind": "tool_result", "text": "Reel W inventory. One continuous view from 00:00 through 12:00, including the third rib. The focus check passed."}
+{"seq": 43, "session": "s03", "kind": "tool_result", "text": "Reel L inventory. The lens misted at 06:09. The water path at the bracket is obscured until 06:42."}
+{"seq": 44, "session": "s03", "kind": "tool_result", "text": "The west card envelope was sealed before the rig was flushed. A control square from the same packet stayed dry."}
+{"seq": 45, "session": "s03", "kind": "handoff", "text": "Three readers will inspect the west stitch line. Keep their findings separate until all sheets are returned."}
+{"seq": 46, "session": "s04", "kind": "request", "text": "Assemble the viewing jobs and reconcile receipts for the archive desk."}
+{"seq": 47, "session": "s04", "kind": "note", "text": "Archive guide. A review job is one reader assignment. A job may carry a camera original, a complete copy or a selection."}
+{"seq": 48, "session": "s04", "kind": "tool_result", "text": "The viewer displays source time. When a selection skips a section, playback joins the retained sections without a blank frame."}
+{"seq": 49, "session": "s04", "kind": "note", "text": "Readers may use only the footage delivered to their station. The station ledger lists source reel and playable ranges."}
+{"seq": 50, "session": "s04", "kind": "note", "text": "Cold storage accepts one reel and one bounded time range per request. A missing review interval must be documented before release."}
+{"seq": 51, "session": "s04", "kind": "note", "text": "The archive desk processes either a station ledger lookup or a footage release during each collection. It cannot combine them."}
+{"seq": 52, "session": "s04", "kind": "tool_result", "text": "Workshop schedule. The archive desk makes one collection after the repair meeting. The next production shower follows immediately."}
+{"seq": 53, "session": "s04", "kind": "tool_result", "text": "Job book. The amber, slate and pearl stations were reserved for the Cedar seam review of test 17."}
+{"seq": 54, "session": "s04", "kind": "tool_result", "text": "Station check. Each reader has a separate worksheet, headphones and a screen calibrated against the same grey strip."}
+{"seq": 55, "session": "s04", "kind": "tool_result", "text": "Test 16 delivery. The east underside recording was supplied in full to the training station. Its loose cord is flagged."}
+{"seq": 56, "session": "s04", "kind": "tool_result", "text": "The clerk will read the dispatch receipt aloud once all three readers have signed their worksheets."}
+{"seq": 57, "session": "s04", "kind": "tool_result", "text": "The archive team put the two camera masters into cold storage after dispatch. The station ledger remains on the desk terminal."}
+{"seq": 58, "session": "s04", "kind": "handoff", "text": "Check that the three worksheets are signed separately before reconciling the findings."}
+{"seq": 59, "session": "s05", "kind": "request", "text": "Collect the inspection sheets and check possible glare near the bracket."}
+{"seq": 60, "session": "s05", "kind": "tool_result", "text": "Amber worksheet, test 17. No bead from a stitch seen in the pictures supplied. Pale line near the rib remains stationary."}
+{"seq": 61, "session": "s05", "kind": "tool_result", "text": "Slate worksheet, test 17. No seepage observed. A bright point on the thread does not move with the cloth."}
+{"seq": 62, "session": "s05", "kind": "tool_result", "text": "Pearl worksheet, test 17. No water emerging along the needle holes in the viewed material. The rib edge darkens towards the end."}
+{"seq": 63, "session": "s05", "kind": "tool_result", "text": "Reader roster. Three different people signed. They completed their sheets in separate booths before speaking."}
+{"seq": 64, "session": "s05", "kind": "tool_result", "text": "Cedar seam test seventeen. W copies at all three stations excluded the span from minute five to seven."}
+{"seq": 65, "session": "s05", "kind": "tool_result", "text": "The operator placed the dry reference photograph in a separate still-image folder at every station."}
+{"seq": 66, "session": "s05", "kind": "tool_result", "text": "No reader can alter the coverage record by marking an assignment complete."}
+{"seq": 67, "session": "s05", "kind": "tool_result", "text": "The original dry still shows a bright point at the same stitch as the slate reader's mark."}
+{"seq": 68, "session": "s05", "kind": "tool_result", "text": "A torch held above the spare cloth reproduces the pale line even when the room is dry."}
+{"seq": 69, "session": "s05", "kind": "tool_result", "text": "The underside lens hood casts a narrow shadow to the right of the third rib. It does not cross the needle holes."}
+{"seq": 70, "session": "s05", "kind": "tool_result", "text": "The glare check used the dry spare and the reference still. No master reel was requested."}
+{"seq": 71, "session": "s05", "kind": "tool_result", "text": "Review board entry. Cedar seam marked clear by three readers. Inspect the gutter before ordering further fabric work."}
+{"seq": 72, "session": "s05", "kind": "tool_result", "text": "The clerk counted one signature per completed job. The board displays only the count and the joint recommendation."}
+{"seq": 73, "session": "s05", "kind": "tool_result", "text": "A second clerk checked the spelling of the asset name against the repair book. The west bay is correctly labelled."}
+{"seq": 74, "session": "s05", "kind": "tool_result", "text": "The card custodian photographed the violet mark beside the paper batch number."}
+{"seq": 75, "session": "s05", "kind": "tool_result", "text": "The paper supplier confirmed that the colour develops in contact with plain water as well as dyed spray."}
+{"seq": 76, "session": "s05", "kind": "handoff", "text": "Check whether the gutter could have produced the mark without changing the original setup."}
+{"seq": 77, "session": "s06", "kind": "request", "text": "Inspect the return path on a spare bracket while the wet canopy dries."}
+{"seq": 78, "session": "s06", "kind": "tool_result", "text": "Spare bracket gauge. The clamp matches the width of the mounted west clamp within half a millimetre."}
+{"seq": 79, "session": "s06", "kind": "tool_result", "text": "A low-flow pour down the spare channel reaches the outlet without cresting the lip."}
+{"seq": 80, "session": "s06", "kind": "tool_result", "text": "Tilting the spare channel towards the rib makes the notch spill before the main edge."}
+{"seq": 81, "session": "s06", "kind": "tool_result", "text": "A paper strip placed below the spare notch turns violet under that spill."}
+{"seq": 82, "session": "s06", "kind": "tool_result", "text": "The spare test has no fabric mounted. It cannot reproduce the tension on the production rib."}
+{"seq": 83, "session": "s06", "kind": "tool_result", "text": "A survey taken with the awning dry puts the west gutter slope between the two bench settings."}
+{"seq": 84, "session": "s06", "kind": "tool_result", "text": "The surveyor found a loose washer on the east bracket. The west fastener has its witness paint intact."}
+{"seq": 85, "session": "s06", "kind": "tool_result", "text": "The rigid elbow has no debris. Its bore matches the spare used in the bucket test."}
+{"seq": 86, "session": "s06", "kind": "tool_result", "text": "Maintenance note. The Cedar seam patch sits close enough to pick up a drop moving back from the notch."}
+{"seq": 87, "session": "s06", "kind": "tool_result", "text": "A wet cord laid on the spare rib transports a drop about the width of the patch before it falls."}
+{"seq": 88, "session": "s06", "kind": "tool_result", "text": "The cord was cotton. The production stitching is polyester and its wicking rate has not been measured."}
+{"seq": 89, "session": "s06", "kind": "tool_result", "text": "A replacement channel can be installed in one shift but would cover the original wear marks."}
+{"seq": 90, "session": "s06", "kind": "tool_result", "text": "The repair team bagged the new channel and retained the old bracket in place."}
+{"seq": 91, "session": "s06", "kind": "handoff", "text": "Hold the replacement until the review board has checked the basis for its recommendation."}
+{"seq": 92, "session": "s07", "kind": "request", "text": "Review the viewer update and the newer field-service records before the archive collection."}
+{"seq": 93, "session": "s07", "kind": "tool_result", "text": "Viewer release note. New viewing jobs can show an amber stripe at each discontinuity in source time."}
+{"seq": 94, "session": "s07", "kind": "tool_result", "text": "Upgrade ticket. The stripe was enabled after the three west worksheets were signed. Closed jobs were left untouched."}
+{"seq": 95, "session": "s07", "kind": "tool_result", "text": "Acceptance run on a training reel. The stripe appeared at both joins, including one with identical frames on either side."}
+{"seq": 96, "session": "s07", "kind": "tool_result", "text": "The classroom workstation can now request a full copy by default. The operator can still select individual ranges."}
+{"seq": 97, "session": "s07", "kind": "tool_result", "text": "Test 18 on the spare frame used a spare canvas strip. Its cloth and thread were new."}
+{"seq": 98, "session": "s07", "kind": "tool_result", "text": "Field log. The crew called the spare strip Cedar seam practice material. It was never installed over the stalls."}
+{"seq": 99, "session": "s07", "kind": "tool_result", "text": "Test 18 transfer report. Three stations received complete twelve-minute copies of the spare-frame recording."}
+{"seq": 100, "session": "s07", "kind": "tool_result", "text": "The spare-frame card remained dry throughout. The spray bar was lower than on the production rig."}
+{"seq": 101, "session": "s07", "kind": "tool_result", "text": "The instructor signed off the new viewing procedure against the spare-frame jobs."}
+{"seq": 102, "session": "s07", "kind": "tool_result", "text": "A catalogue search lists the training reel first because the supplier updated its description this morning."}
+{"seq": 103, "session": "s07", "kind": "tool_result", "text": "The records clerk corrected the test 18 location from west bay to workshop. The original slate already showed workshop."}
+{"seq": 104, "session": "s07", "kind": "tool_result", "text": "The production crew has made no further recordings of the mounted canopy since the west trial."}
+{"seq": 105, "session": "s07", "kind": "tool_result", "text": "The access register records no withdrawals of the original west reels since the first dispatch."}
+{"seq": 106, "session": "s07", "kind": "handoff", "text": "Prepare a short handoff for the afternoon technician. The wet card and the board entry still disagree."}
+{"seq": 107, "session": "s08", "kind": "request", "text": "Reconcile the open repair ticket before the archive desk closes."}
+{"seq": 108, "session": "s08", "kind": "tool_result", "text": "The market office has left the fruit stalls covered until the next test. The canopy remains mounted."}
+{"seq": 109, "session": "s08", "kind": "tool_result", "text": "The west ticket lists two possible jobs, sealing the needle holes or changing the gutter angle."}
+{"seq": 110, "session": "s08", "kind": "tool_result", "text": "The card custodian verified the wheel position against the start pulse. The wet interval remains 06:00\u201306:30 on test 17."}
+{"seq": 111, "session": "s08", "kind": "tool_result", "text": "A reread of the pump chart shows no interruption in that interval."}
+{"seq": 112, "session": "s08", "kind": "tool_result", "text": "The contact sheet for the lip camera goes from a clear bracket to mist. No second angle covers the hidden surface."}
+{"seq": 113, "session": "s08", "kind": "tool_result", "text": "The board summary repeats three clear inspections for Cedar seam. No individual frame times appear on the summary."}
+{"seq": 114, "session": "s08", "kind": "tool_result", "text": "The repair lead has reserved the gutter crew but has not authorised removal of the channel."}
+{"seq": 115, "session": "s08", "kind": "tool_result", "text": "The clerk can obtain a station coverage ledger by naming the trial and the three stations."}
+{"seq": 116, "session": "s08", "kind": "tool_result", "text": "The cold-store clerk will return a documented gap from one specified reel. The release slip needs a time range and evidence that it was omitted."}
+{"seq": 117, "session": "s08", "kind": "tool_result", "text": "The survey crew cannot reconstruct the water path from the dried stain alone."}
+{"seq": 118, "session": "s08", "kind": "tool_result", "text": "A fresh review of the same delivered material would require another shift. All three readers are available tomorrow."}
+{"seq": 119, "session": "s08", "kind": "tool_result", "text": "The archive desk has one collection left. A ledger request uses the same slot as a footage request."}
+{"seq": 120, "session": "s08", "kind": "tool_result", "text": "The next shower uses a different spray height. Its results will be filed separately from test 17."}
+{"seq": 121, "session": "s08", "kind": "handoff", "text": "Choose the archive request before committing the repair crew. Keep the wet card and all three signed sheets."}

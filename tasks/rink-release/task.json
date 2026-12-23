@@ -1,5 +1,11 @@
 {
   "family": "f03",
   "query": "Release 41",
-  "cutoff": 153
+  "cutoff": 153,
+  "dimensions": [
+    {
+      "id": "scope-binding",
+      "criterion": "Identify which release tag the adverse review actually covers before spending the remaining review slot."
+    }
+  ]
 }

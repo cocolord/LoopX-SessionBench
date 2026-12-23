@@ -1,9 +1,11 @@
 """Offline checks for the published seeds, author workflow and rejected inputs."""
 
+import io
 import json
 import shutil
 import tempfile
 import unittest
+from contextlib import redirect_stdout
 from pathlib import Path
 from unittest.mock import patch
 
@@ -50,6 +52,17 @@ class PublicTasks(unittest.TestCase):
 
 
 class Authoring(unittest.TestCase):
+    def test_repetition_across_record_boundaries(self):
+        def counts(*texts):
+            return bench.word_5grams([{"text": text} for text in texts])
+
+        self.assertEqual(counts(), {"total": 0, "distinct": 0})
+        self.assertEqual(counts("a b c d"), counts())
+        rows = ["É b", "c d 1", "é b c", "d 1"]
+        self.assertEqual(counts(*rows), {"total": 6, "distinct": 5})
+        self.assertEqual(counts(*rows), counts("\n".join(rows)))
+        self.assertEqual(counts(*rows[:-1], "d 2"), {"total": 6, "distinct": 6})
+
     def setUp(self):
         scratch = tempfile.TemporaryDirectory()
         self.addCleanup(scratch.cleanup)
@@ -60,6 +73,59 @@ class Authoring(unittest.TestCase):
         replace = patch.object(bench, "TASKS", self.root)
         replace.start()
         self.addCleanup(replace.stop)
+
+    def test_tool_length_ranks_preserve_target_order_and_break_ties_by_seq(self):
+        history = [
+            dict(seq=1, kind="tool_result", text="文"),
+            dict(seq=2, kind="note", text="a"),
+            dict(seq=3, kind="tool_result", text="ab"),
+            dict(seq=4, kind="tool_result", text="z"),
+        ]
+        self.assertEqual(bench.tool_length_ranks(history, [3, 2, 4, 1]), [3, None, 2, 1])
+
+    def test_longest_ranks_replace_one_row_and_keep_earlier_ties(self):
+        history = [
+            dict(seq=1, kind="tool_result", text="文 字"),
+            dict(seq=2, kind="note", text="a long note is ignored"),
+            dict(seq=3, kind="tool_result", text="a\tb"),
+            dict(seq=4, kind="tool_result", text="long"),
+        ]
+        marks = [
+            dict(seq=4, control_text="x y z"),
+            dict(seq=2, control_text="note"),
+            dict(seq=3, control_text="a"),
+            dict(seq=1, control_text="same"),
+        ]
+        self.assertEqual(
+            bench.longest_tool_ranks(history, marks),
+            [
+                dict(chars=1, control_chars=1, words=3, control_words=1),
+                None,
+                dict(chars=3, control_chars=3, words=2, control_words=2),
+                dict(chars=2, control_chars=1, words=1, control_words=2),
+            ],
+        )
+
+    def test_check_counts_matching_events_on_each_side(self):
+        _, task, history, _ = bench.load(self.slug)
+        for offset, earlier, later in [(None, 2, 6), (1, 3, 6), (-2, 2, 7)]:
+            with self.subTest(offset=offset):
+                rows = history.copy()
+                if offset is not None:
+                    row = rows[offset]
+                    mention = " " + task["query"]
+                    rows[offset] = dict(row, text=row["text"] + mention * 2)
+                (self.folder / "history.jsonl").write_text(
+                    "".join(json.dumps(row) + "\n" for row in rows)
+                )
+                with redirect_stdout(io.StringIO()) as output:
+                    bench.check(self.slug)
+                result = json.loads(output.getvalue())
+                self.assertEqual(result["word_5grams"], bench.word_5grams(rows))
+                self.assertEqual(len(result["longest_tool_ranks"]), 1)
+                self.assertEqual(result["earlier_matches"], earlier)
+                self.assertEqual(result["later_matches"], later)
+                self.assertEqual(result["rank"], later + 1)
 
     def test_init_never_overwrites_or_escapes(self):
         bench.init("new-task")
@@ -107,13 +173,82 @@ class Authoring(unittest.TestCase):
         path.write_text("\n".join(lines))
         ask = self.folder / "instruction.md"
         original = ask.read_text()
-        for leak in (
-            "name" + "@" + "example.org",
-            "Decoder set the packet aside because its height scale was unrecognized.",
-        ):
+        judgment = self.folder / "judgment.json"
+        gold = json.loads(judgment.read_text())
+        for leak in ("name" + "@" + "example.org", gold["span"]):
             ask.write_text(original + leak)
             with self.assertRaises(ValueError):
                 bench.load(self.slug)
+
+        # Retain the single-sentence disclosure case with its original mark.
+        short = "Decoder set the packet aside because its height scale was unrecognized."
+        self.assertNotIn(short.casefold(), original.casefold())
+        self.assertNotIn(short.casefold(), gold["control_text"].casefold())
+        judgment.write_text(json.dumps(dict(gold, span=short)))
+        ask.write_text(original)
+        bench.load(self.slug)
+        ask.write_text(original + short)
+        with self.assertRaises(ValueError):
+            bench.load(self.slug)
+
+    def test_dimensions_and_overlap(self):
+        path = self.folder / "task.json"
+        task = json.loads(path.read_text())
+        first, second = task["dimensions"]
+        counts = bench.coverage([task, dict(task, dimensions=[second])])
+        self.assertEqual((counts["tasks"], counts["families"]), (2, 1))
+        self.assertEqual(
+            counts["dimensions"][second["id"]], dict(primary=1, any_role=2)
+        )
+        for tags in [
+            [],
+            [first, first],
+            [None],
+            [dict(first, id="unknown")],
+            [dict(first, criterion="")],
+            [dict(first, criterion="https://example.org")],
+            {"id": "x"},
+        ]:
+            bench.write(path, dict(task, dimensions=tags))
+            with self.assertRaises(ValueError):
+                bench.load(self.slug)
+
+    def test_ranking_and_recent_control(self):
+        rows = [
+            dict(seq=i, text=t)
+            for i, t in enumerate(["RED", "red green blue", "red", "blue"], 1)
+        ]
+        self.assertEqual(bench.bm25(rows, "red RED"), [3, 1, 2])
+        self.assertEqual(bench.bm25(rows, "absent"), [])
+        data = bench.compare([self.slug])
+        self.assertEqual(data["summary"]["bm25"]["mrr_at_5"], 0.5)
+        self.assertIsNone(data["rank_at_5"][self.slug]["recent"])
+        ask, task, h, gold = bench.load(self.slug)
+        with patch.object(
+            bench, "load", return_value=(ask, task, h[: gold["seq"] + 1], gold)
+        ):
+            result = bench.compare([self.slug])
+            self.assertEqual(result["rank_at_5"][self.slug]["recent"], 2)
+
+    def test_obelisk_projection_and_partial_inventory(self):
+        from obelisk_baseline import project, map_hits
+
+        rows = [
+            dict(seq=i, session=s, text="same")
+            for i, s in enumerate(["../a", "b", "../a"], 1)
+        ]
+        counts, messages = project(self.root, rows)
+        index = [dict(id=k, message_count=v) for k, v in counts.items()]
+        uid = list(messages)[-1]
+        hits = [
+            dict(message=dict(uuid=uid, text="same"), session=dict(id=index[0]["id"]))
+        ]
+        self.assertEqual(map_hits(counts, messages, index, hits), [3])
+        with self.assertRaises(ValueError):
+            map_hits(counts, messages, index[:1], hits)
+        hits[0]["message"]["text"] = "wrong"
+        with self.assertRaises(ValueError):
+            map_hits(counts, messages, index, hits)
 
     def test_reject_bad_judgments(self):
         path = self.folder / "judgment.json"

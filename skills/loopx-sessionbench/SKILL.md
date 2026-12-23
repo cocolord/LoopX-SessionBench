@@ -21,11 +21,13 @@ Search open issues and tasks for overlapping families. Draft the task proposal u
 
 Run `python3 bench.py init SLUG` once on a clean branch. Never overwrite an existing task. Inspect a complete task for format. Fill all four files from scratch. Change domain, names, values and language while preserving causal order, costly wrong turns and genuine distractions. Validate continuity of identifiers, chronology and implied calculations. Keep earlier contradictory advice in scope. Avoid filler and clue-shaped IDs.
 
+Run `python3 bench.py coverage` to spot gaps. Follow docs/LONG_HISTORY.md to label one primary decision skill, then optional supporting skills. State what a reader must demonstrate for each. Keep history size, distance and difficulty separate. Record whether reconstruction changes source scale. Never lengthen a case with duplicates to satisfy a threshold.
+
 Select a natural query present in the request. Give the same observation a plausible replacement preserving the query and surface cues. Demonstrate what a solver can and cannot infer in each view. Identify a valid alternative action and a tempting invalid one. If a second event suffices, redesign or report that limitation. Never paste original records or later fixes into the task.
 
 ## 4. Break your own case
 
-Run `python3 bench.py check SLUG`, then `python3 bench.py check` and `python3 -m unittest -v`. Report event count, gap, rank and tail result. A missed top-five baseline can be useful. A structural pass cannot certify privacy or action quality. Check that removing the evidence, changing its scope and adding a later unrelated keyword match have the intended effects. Verify every file in the diff for disclosure and rights. Never weaken a check to accept a candidate.
+Run `python3 bench.py check SLUG`, then `python3 bench.py check` and `python3 -m unittest -v`. Run `python3 bench.py compare SLUG`. Report events, visible characters, distance, earlier and later matches, top-five ranks and a tail-only attempt. Check whether selecting unusually short or long tool results alone would find the evidence. Separate the instruction query from fixed-query retrieval. A missed top-five baseline can be useful. A structural pass cannot certify privacy or action quality. Check that removing the evidence, changing its scope and adding an unrelated keyword match on either side of the evidence have the intended effects. Verify every file in the diff for disclosure and rights. Never weaken a check to accept a candidate.
 
 ## 5. Arrange a challenge
 
