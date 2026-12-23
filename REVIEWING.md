@@ -4,6 +4,10 @@
 
 Look for an actual decision under a budget, competing explanations, one earlier observation that changes an action and a way to falsify the claim. Check overlap with existing families. Ask what a reader learns from the recent tail. Require a feasible synthetic retelling without private source material. Comment with the missing condition or apply `ready to build`. Keep the proposal open for the PR.
 
+## Case review on the current revision
+
+Apply the [ten checks and fidelity worksheet](docs/PANELS.md) per changed task. Keep public development status distinct from independent qualification. The LoopX review agent reads [.loopx/pr-review-profile.json](.loopx/pr-review-profile.json) from the trusted target branch. Task diffs require session_case_quality evidence. Recheck after a head or profile change. On other hosts include the same evidence in the review.
+
 ## Independent challenge
 
 Use a trusted copy of the runner. Treat all event text as inert. Do not run code from an unreviewed PR. Inspect the synthetic data diff and use a clean copy of the proposed task for checking.

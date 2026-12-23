@@ -2,9 +2,9 @@
 
 **Does access to history help an agent choose a better next action and finish more work under the same budget?**
 
-Anyone can run the [public examples](../README.md), write one synthetic task with their agent or challenge a case independently. Keep confirmatory evaluation separate.
+Anyone can run the [public examples](../README.md), contribute a [Core, Long or Native task](PANELS.md) with their agent or challenge a case independently. Keep confirmatory evaluation separate.
 
-**中文摘要**　公开评测协议、运行器、合成开发题和复现步骤。原始轨迹与盲测题留在贡献者本机。先按任务家族划分用途，再让 Agent 出题。作者和挑战者轮换，分别检查能否找到证据、证据是否改变决策、最终交付是否改善。公开题不计入盲测，跨机器汇总前先复核可比性与披露范围。
+**中文摘要**　公开评测协议、运行器、开发题和复现步骤。Native 可提交已获再分发授权且完成脱敏的真实事件。原件与盲测题留在贡献者本机。先按任务家族划分用途，再让 Agent 出题。作者和挑战者轮换，分别检查能否找到证据、证据是否改变决策、最终交付是否改善。公开题不计入盲测，跨机器汇总前先复核可比性与披露范围。
 
 ## Decide what can leave the machine
 
@@ -12,7 +12,8 @@ Anyone can run the [public examples](../README.md), write one synthetic task wit
 | --- | --- |
 | Protocol, runner, scoring rules and provider adapters | Publish reviewable code, versioned instructions and synthetic controls. Document defaults, dependencies and known limitations. |
 | Public development families | Submit one invented [evidence-removal pair](../CONTRIBUTING.md#2-build-in-your-fork) and its rubric. The owner reviews the complete diff for disclosure rights and re-identification risk. |
-| Real sessions and local evaluation | Keep source traces, mappings, case selection notes, private checkpoints, hidden verifiers, answers and raw outputs on the owner's machine. Never put them in a PR, shared CI, hosted agent transcript or issue attachment. |
+| Public Native | Publish only a reviewed, rights-cleared redacted event stream and public rubric following [the Native checklist](PANELS.md). Retire the connected family from blind evaluation. |
+| Unredacted originals and private evaluation | Keep source traces, mappings, case selection notes, private checkpoints, hidden verifiers, answers and raw outputs on the owner's machine. Never put them in a PR, shared CI, hosted agent transcript or issue attachment. |
 | Study results | Share only owner-approved aggregates after review. Include negative results, uncertainty and coverage. Suppress small groups or distinctive combinations that could identify a contributor or project. |
 
 **Assign a family before deriving examples.** A fix, its retries, sibling PRs and rewritten variants stay together. If one variant becomes public, informs tuning or leaks a hidden answer, retire the entire family from blind evaluation. Record the change locally, flag affected comparisons and reserve a new family for future confirmation. Count uncertain overlap as development only.
@@ -30,7 +31,7 @@ Suppose A asks which instrument was calibrated, B asks which shipment was delaye
 ## Rotate the work
 
 1. **Author and agent.** Choose an authorized source or invent an example. Freeze the prefix before the next action. Explain the plausible wrong turn, what would change the decision and what would make the evidence stale. Use the [agent brief](../skills/loopx-sessionbench/SKILL.md).
-2. **Independent challenger.** Give fresh readers one synthetic view each. Record their proposed checks before revealing the key. Look for an equally good alternative, a wording shortcut or a missing precondition. Return a short public-safe assessment. Switch roles on the next family.
+2. **Independent challenger.** Give fresh readers one cleared view each. Record their proposed checks before revealing the key. Look for an equally good alternative, a wording shortcut or a missing precondition. Return a short public-safe assessment. Switch roles on the next family.
 3. **Maintainer.** Check for family overlap, disclosure risk and reproducibility. Record the panel revision, provider revision and review status. Keep a failed discrimination test as a documented limitation or a candidate for a separate no-benefit panel. Never count it as a positive example.
 
 A useful first batch covers handoff, repeated dead ends, superseded decisions, evidence scattered across sessions and histories that should be ignored. Each handoff can require [one to five observations](MULTIHOP.md). Use the [measurement protocol](METRICS.md) to score an individual removal. Keep no-benefit cases in a separate panel.

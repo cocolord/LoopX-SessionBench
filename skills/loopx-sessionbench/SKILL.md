@@ -1,6 +1,6 @@
 ---
 name: loopx-sessionbench
-description: Turn an authorized work episode into a synthetic long-history retrieval task for LoopX-SessionBench, test its evidence-removal control, or challenge a proposed case. Use for SessionBench proposals, task PRs and repairs.
+description: Turn an authorized work episode into a Core, Long or Native retrieval task for LoopX-SessionBench, test its evidence-removal control, or challenge a proposed case. Use for SessionBench proposals, task PRs and repairs.
 ---
 
 # Contribute a SessionBench task
@@ -19,7 +19,7 @@ Search open issues and tasks for overlapping families. Draft the task proposal u
 
 ## 3. Build
 
-Run `python3 bench.py init SLUG` once on a clean branch. Never overwrite an existing task. Inspect a complete task for format. Fill all four files from scratch. Change domain, names, values and language while preserving causal order, costly wrong turns and genuine distractions. Validate continuity of identifiers, chronology and implied calculations. Keep earlier contradictory advice in scope. Avoid filler and clue-shaped IDs.
+Run `python3 bench.py init SLUG` once on a clean branch. Never overwrite an existing task. Inspect a complete task for format. Fill all four files from scratch. Follow docs/PANELS.md. Prefer engineering handoffs. Preserve causal order, scope changes, failed attempts and plausible alternatives. Keep a stable family across panels. Native submissions require actual ordered events with reviewed redactions and redistribution rights. Validate continuity of identifiers, chronology and implied calculations. Keep earlier contradictory advice in scope. Avoid filler and clue-shaped IDs.
 
 Run `python3 bench.py coverage` to spot gaps. Follow docs/LONG_HISTORY.md to label one primary decision skill, then optional supporting skills. State what a reader must demonstrate for each. Keep history size, distance and difficulty separate. Record whether reconstruction changes source scale. Never lengthen a case with duplicates to satisfy a threshold.
 
@@ -30,6 +30,8 @@ Select a natural query present in the request. Give the same observation a plaus
 ## 4. Break your own case
 
 Run `python3 bench.py check SLUG`, then `python3 bench.py check` and `python3 -m unittest -v`. Run `python3 bench.py compare SLUG`. Report events, visible characters, distance, earlier and later matches, top-five ranks and a tail-only attempt. Check whether selecting unusually short or long tool results alone would find the evidence. Separate the instruction query from fixed-query retrieval. A missed top-five baseline can be useful. A structural pass cannot certify privacy or action quality. Check that removing the evidence, changing its scope and adding an unrelated keyword match on either side of the evidence have the intended effects. Verify every file in the diff for disclosure and rights. Never weaken a check to accept a candidate.
+
+Run the ten checks in docs/PANELS.md and record gaps. Qualify Long with `python3 bench.py check --tokens`. Never claim independent qualification from author checks.
 
 ## 5. Arrange a challenge
 

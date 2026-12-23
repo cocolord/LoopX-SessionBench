@@ -2,7 +2,7 @@
 
 ## 中文起步
 
-只需 Git 和 Python 3.10+。从 [提案表单](https://github.com/loopx-project/LoopX-SessionBench/issues/new?template=task.yml) 开始。提案用合成例子说明旧证据为什么能改变下一步行动。维护者确认后，按下方命令建目录、填四个文件、运行检查和对照实验。最后提交关联提案的 PR。缺少独立读者时在 PR 标为待复核。已有题目如果能靠捷径猜中，可以直接[报告反例](https://github.com/loopx-project/LoopX-SessionBench/issues/new?template=repair.yml)。
+基础检查只需 Git 和 Python 3.10+。[三层出题与十项检查](docs/PANELS.md)覆盖工程场景与 Native 投稿。从 [提案表单](https://github.com/loopx-project/LoopX-SessionBench/issues/new?template=task.yml) 开始。提案用合成例子说明旧证据为什么能改变下一步行动。维护者确认后，按下方命令建目录、填四个文件、运行检查和对照实验。最后提交关联提案的 PR。缺少独立读者时在 PR 标为待复核。已有题目如果能靠捷径猜中，可以直接[报告反例](https://github.com/loopx-project/LoopX-SessionBench/issues/new?template=repair.yml)。
 
 把这段交给自己的 Agent，替换方括号内的范围：
 
@@ -10,7 +10,7 @@
 
 ## 1. Propose a task
 
-Read [the privacy boundary](docs/OPEN_EVALUATION.md) before choosing an episode. Work from an owner-approved prefix or invent the situation entirely. Keep source material and notes outside the checkout. Freeze the moment before the successor acts. Never copy raw excerpts, credentials, paths, private links, identifying combinations or hidden reasoning. Rewrite the setting, names, values and wording. Public examples cannot be used for blind testing.
+Read [the privacy boundary](docs/OPEN_EVALUATION.md) before choosing an episode. Work from an owner-approved prefix or invent the situation entirely. Keep source material and notes outside the checkout. Freeze the moment before the successor acts. Never copy raw excerpts, credentials, paths, private links, identifying combinations or hidden reasoning. For Core and Long rewrite sensitive details while keeping the engineering decision understandable. For Native follow [the release checklist](docs/PANELS.md) before staging any events. Public examples cannot be used for blind testing.
 
 Search [tasks](tasks/) and [issues](https://github.com/loopx-project/LoopX-SessionBench/issues). Submit the [proposal form](https://github.com/loopx-project/LoopX-SessionBench/issues/new?template=task.yml). A maintainer uses the [review criteria](REVIEWING.md) and applies `ready to build` when accepted. You can prototype locally while waiting. A proposed case can be rejected if a later correction supplies the answer or the handoff leaves no real choice.
 
@@ -23,7 +23,7 @@ git switch -c task/example-handoff
 python3 bench.py init example-handoff
 ```
 
-Replace `example-handoff` throughout with your slug. The starter files are intentionally incomplete. Use [one finished example](tasks/harbour-reading/) for field types. Edit only your directory.
+Replace `example-handoff` throughout with your slug. The starter files are intentionally incomplete. Use [one finished example](tasks/harbour-reading/) for field types. Edit only your directory. Add the [trajectory fields](docs/PANELS.md) for Long and Native. Run `python3 bench.py check --tokens` to qualify Long before submission.
 
 | File | What the author supplies |
 | --- | --- |
