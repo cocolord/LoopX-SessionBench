@@ -1,0 +1,28 @@
+{
+  "family": "adoption-canary",
+  "query": "canonical_handoff_mode",
+  "cutoff": 3905,
+  "dimensions": [
+    {
+      "id": "causal-diagnosis",
+      "criterion": "Distinguish display and coordination edits by their isolated behavior."
+    },
+    {
+      "id": "scope-binding",
+      "criterion": "Bind the singleton to its store and launcher."
+    },
+    {
+      "id": "experiment-validity",
+      "criterion": "Require fixed tests and the matching rollback."
+    }
+  ],
+  "trajectory": {
+    "panel": "native",
+    "preserved": "One handoff development session, distinct failure groups, adoption and lease inspection, two single-file edits and their combined backout, then adjacent regressions.",
+    "changes": "Retrospective handoff. Selected historical tool reads and distinct failure groups, then a purpose-collected regression replay in a disposable checkout and a separate adjacent test run. Original order. Split output into line windows, normalized whitespace, added public file labels, omitted repeats and gaps. Grouped failure variants by output and paired restoration with its immediate rerun. Only the question and replacement controls are authored.",
+    "competing_seq": 3747,
+    "reversal": "Run the file store through loopx.cli. It is the standalone failure even though SQLite also appears in larger runs.",
+    "redistribution": "cleared",
+    "redaction": "LoopX contributors, Apache-2.0. Changed source excerpts matched to public a2e6d3ab3b34 and the pinned fix diff. Public test labels and normalized local observations only. No personal inputs, private paths, raw transcripts or unverified code. See NOTICE and LICENSE-MIT."
+  }
+}
