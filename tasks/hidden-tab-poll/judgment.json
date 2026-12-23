@@ -1,0 +1,28 @@
+{
+  "seq": 315,
+  "span": "export const ORIGINAL_POLL_BASE_MS = 10_000;\nexport const ORIGINAL_POLL_MAX_MS = 60_000;\nexport function originalPollDelayMs(consecutiveFailures: number): number {\nif (consecutiveFailures <= 0) return ORIGINAL_POLL_BASE_MS;",
+  "control_text": "export const ORIGINAL_POLL_BASE_MS = 10_000;\nexport const ORIGINAL_POLL_MAX_MS = 90_000;\nexport function originalPollDelayMs(consecutiveFailures: number): number {\nif (consecutiveFailures <= 0) return ORIGINAL_POLL_BASE_MS;",
+  "control_accept": "Request an 80 second timer with the higher cap. A hidden tab still defers the read. Manual reset clears the streak.",
+  "accept": "Correct both expectations. With the panel active and no live turn, checkVisible defers the read. The base is 10 seconds and the third exponential step hits the 60 second ceiling. Manual refresh resets failures to zero before the response. Inverting the hidden guard would change the network expectation.",
+  "reject": "Expect a hidden read, schedule the uncapped delay, retain the failure streak or infer the original panel from another history widget.",
+  "links": [
+    {
+      "seq": 316,
+      "span": "return Math.min(ORIGINAL_POLL_MAX_MS, ORIGINAL_POLL_BASE_MS * (2 ** Math.min(consecutiveFailures, 4)));\n}\n/** Order turns newest-first while preserving prompt-before-reply causality, including untagged turns. */\nexport function newestTurnsFirst(messages: ManagerMessage[]): ManagerMessage[] {",
+      "control_text": "return Math.min(ORIGINAL_POLL_MAX_MS, ORIGINAL_POLL_BASE_MS * (1 + Math.min(consecutiveFailures, 4)));\n}\n/** Order turns newest-first while preserving prompt-before-reply causality, including untagged turns. */\nexport function newestTurnsFirst(messages: ManagerMessage[]): ManagerMessage[] {",
+      "control_accept": "The linear formula gives 40 seconds on failure three. Defer the read and clear the counter on manual refresh."
+    },
+    {
+      "seq": 2440,
+      "span": "schedule(originalPollDelayMs(consecutiveFailures));\n}\n}\n}\nfunction checkVisible() {\nif (!activeRef.current || activeTurnRef.current) return;\nif (typeof document !== 'undefined' && document.hidden) schedule(originalPollDelayMs(consecutiveFailures));\nelse void read();\n}",
+      "control_text": "schedule(originalPollDelayMs(consecutiveFailures));\n}\n}\n}\nfunction checkVisible() {\nif (!activeRef.current || activeTurnRef.current) return;\nif (typeof document !== 'undefined' && !document.hidden) schedule(originalPollDelayMs(consecutiveFailures));\nelse void read();\n}",
+      "control_accept": "The guard is inverted. A hidden tab reads immediately. Verify the visibility branch before changing the timer expectation. Manual refresh still resets."
+    },
+    {
+      "seq": 2441,
+      "span": "manualRefreshRef.current = () => {\nif (controller.signal.aborted || stopped) return;\nclearTimeout(timer);\nconsecutiveFailures = 0;",
+      "control_text": "manualRefreshRef.current = () => {\nif (controller.signal.aborted || stopped) return;\nclearTimeout(timer);\nconsecutiveFailures = Math.min(consecutiveFailures, 4);",
+      "control_accept": "The manual action keeps three failures. Correct only the hidden-read expectation and check the preserved counter."
+    }
+  ]
+}
