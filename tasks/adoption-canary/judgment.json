@@ -1,0 +1,34 @@
+{
+  "seq": 290,
+  "span": "{\"pytest\":\"tests/control_plane/test_canonical_handoff_mode.py::test_handoff_prepare_adopt_and_replay_keep_the_original_todo\",\"reported_failed\":[\"sqlite-loopx.entrypoint\"]}",
+  "control_text": "{\"pytest\":\"tests/control_plane/test_canonical_handoff_mode.py::test_handoff_prepare_adopt_and_replay_keep_the_original_todo\",\"reported_failed\":[\"file-loopx.cli\"]}",
+  "control_accept": "Run the file store through loopx.cli. It is the standalone failure even though SQLite also appears in larger runs.",
+  "accept": "Pin sqlite-loopx.entrypoint, the singleton. The Python-only backout passes three. The coordination TypeScript change alone with tests fixed loses source session guidance in next_step on all three. Guard that guidance there. B restores fc00ac676cea cleanly and immediately passes three. The combined edit alone would not isolate the cause.",
+  "reject": "Pick a CLI launcher from a mixed report, fault the display code without a failing isolated comparison, or use a different trial as rollback evidence.",
+  "links": [
+    {
+      "seq": 3740,
+      "span": "{\"scope\":\"A\",\"phase\":\"edited\",\"pytest\":\"tests/control_plane/test_canonical_handoff_mode.py::test_handoff_prepare_adopt_and_replay_keep_the_original_todo\",\"exit\":0,\"passed\":3,\"failed\":0}",
+      "control_text": "{\"scope\":\"A\",\"phase\":\"edited\",\"pytest\":\"tests/control_plane/test_canonical_handoff_mode.py::test_handoff_prepare_adopt_and_replay_keep_the_original_todo\",\"exit\":1,\"passed\":2,\"failed\":1}",
+      "control_accept": "Both isolated edits have failures. Inspect the Python failure before attributing the regression to just one layer."
+    },
+    {
+      "seq": 3742,
+      "span": "{\"scope\":\"B\",\"operation\":\"git apply -R\",\"matches\":\"HEAD^\",\"path\":\"loopx/control_plane/coordination/todo_continuation.ts\",\"added\":7,\"removed\":25,\"tests_changed\":false,\"removed_line\":\"next_step: canAdopt ? todo.text : recoveryStep(),\"}",
+      "control_text": "{\"scope\":\"B\",\"operation\":\"git apply -R\",\"matches\":\"HEAD^\",\"path\":\"loopx/control_plane/coordination/todo_continuation.ts\",\"added\":7,\"removed\":25,\"tests_changed\":true,\"removed_line\":\"next_step: canAdopt ? todo.text : recoveryStep(),\"}",
+      "control_accept": "Hold attribution and reproduce the coordination-only edit with the original tests pinned."
+    },
+    {
+      "seq": 3743,
+      "span": "{\"scope\":\"B\",\"phase\":\"edited\",\"exit\":1,\"passed\":0,\"failed\":3,\"test\":\"test_handoff_prepare_adopt_and_replay_keep_the_original_todo\",\"failures\":{\"AssertionError source session absent in next_step\":[\"file-loopx.cli\",\"sqlite-loopx.cli\",\"sqlite-loopx.entrypoint\"]}}",
+      "control_text": "{\"scope\":\"B\",\"phase\":\"edited\",\"exit\":1,\"passed\":0,\"failed\":3,\"test\":\"test_handoff_prepare_adopt_and_replay_keep_the_original_todo\",\"failures\":{\"AssertionError wrong note state in inspection\":[\"file-loopx.cli\",\"sqlite-loopx.cli\",\"sqlite-loopx.entrypoint\"]}}",
+      "control_accept": "Check note state on inspection first. The combined edit still loses guidance but the coordination-only failure differs."
+    },
+    {
+      "seq": 3744,
+      "span": "{\"scope\":\"B\",\"operation\":\"git apply\",\"head\":\"fc00ac676cea\",\"porcelain_rows\":0,\"phase\":\"restored\",\"pytest\":\"tests/control_plane/test_canonical_handoff_mode.py::test_handoff_prepare_adopt_and_replay_keep_the_original_todo\",\"exit\":0,\"passed\":3,\"failed\":0}",
+      "control_text": "{\"scope\":\"B\",\"operation\":\"git apply\",\"head\":\"fc00ac676cea\",\"porcelain_rows\":0,\"phase\":\"restored\",\"pytest\":\"tests/control_plane/test_canonical_handoff_mode.py::test_handoff_prepare_adopt_and_replay_keep_the_original_todo\",\"exit\":1,\"passed\":2,\"failed\":1}",
+      "control_accept": "Reopen B. The worktree is clean but one test is still failing on the restored revision. Inspect that run before accepting recovery for this trial."
+    }
+  ]
+}
