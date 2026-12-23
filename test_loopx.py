@@ -23,3 +23,12 @@ class Provider(unittest.TestCase):
         rows[0]["text"] = "gauge " * 100
         with self.assertRaises(ValueError):
             loopx_search(root, rows, ["gauge"])
+
+    def test_equal_scores_follow_global_order_across_sessions(self):
+        # The second session restarts the local turn counter at one.
+        rows = [
+            dict(seq=i, session="early" if i <= 8 else "late", text="tide gauge")
+            for i in range(1, 13)
+        ]
+        root = os.environ["SESSIONBENCH_LOOPX"]
+        self.assertEqual(loopx_search(root, rows, ["gauge"]), [[12, 11, 10, 9, 8]])
