@@ -1,0 +1,26 @@
+{
+  "family": "freight-residue",
+  "query": "SDK-418",
+  "cutoff": 141,
+  "dimensions": [
+    {
+      "id": "retry-policy",
+      "criterion": "Avoid a second dispatch when acceptance survives a partial completion."
+    },
+    {
+      "id": "scope-binding",
+      "criterion": "Match release, wave and broker namespace."
+    },
+    {
+      "id": "provenance",
+      "criterion": "Use the signed pin and matching ABI behavior."
+    }
+  ],
+  "trajectory": {
+    "panel": "core",
+    "preserved": "A membership change leaves a residual operation. Acceptance, visible status and eligibility for retry diverge across recovery.",
+    "changes": "Names, namespaces and numerical fixtures rebuilt. One replay page expands into a group of simulator traces. One illustrative page per phase. Session breaks reconstructed.",
+    "competing_seq": 71,
+    "reversal": "Change only the countersigned orbit-73 option to F9. The pre-split grant expires silently and job-581 needs one dispatch."
+  }
+}
