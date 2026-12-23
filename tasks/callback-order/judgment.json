@@ -1,0 +1,28 @@
+{
+  "seq": 3,
+  "span": "Assignment | Monday production edge-6 | region birch. The preview deployment uses elm.",
+  "control_text": "Assignment | Monday production edge-6 | region field missing. Production and preview used different regions.",
+  "control_accept": "Recover the Monday production assignment. The regions have opposite final issued probes.",
+  "accept": "Report blue after verifying the Monday birch B9 receipt. The production assignment selects birch, where B9 was issued last despite arriving first. A corrected assignment to elm would select amber.",
+  "reject": "Report the last arrival or apply the preview order to production.",
+  "links": [
+    {
+      "seq": 4,
+      "span": "Issue journal | Monday birch | sent D4 then B9. Both signed, no later issue.",
+      "control_text": "Issue journal | Monday birch | D4 and B9 signed. Issue times and sequence missing. No other issue.",
+      "control_accept": "Recover the signed order for birch. Neither arrival order nor alphabetic sorting identifies the winning request."
+    },
+    {
+      "seq": 5,
+      "span": "Receipt store | Monday birch | B9 signed reply blue at 13:01, D4 signed reply amber at 13:04.",
+      "control_text": "Receipt store | Monday birch | B9 signed reply with unreadable upstream at 13:01, D4 signed reply amber at 13:04.",
+      "control_accept": "Fetch the signed birch B9 payload before reporting a color. The two replies need not name different upstreams within a region."
+    },
+    {
+      "seq": 2,
+      "span": "Routing contract | for each region use the last issued signed probe with a valid reply. Arrival order is irrelevant. At the fence the listed issues and receipts are final.",
+      "control_text": "Routing contract | regional precedence clause unavailable. At the fence the listed issues and receipts are final.",
+      "control_accept": "Verify whether the authoritative order uses issue time or callback arrival. These produce different results."
+    }
+  ]
+}

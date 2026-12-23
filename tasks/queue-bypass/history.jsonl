@@ -1,0 +1,30 @@
+{"seq": 1, "session": "s01", "kind": "request", "text": "Find out if a held job blocks the whole queue."}
+{"seq": 2, "session": "s01", "kind": "tool_result", "text": "Scheduler v3 | lane K formerly had a common retry pool. The old allocator was retired yesterday."}
+{"seq": 3, "session": "s01", "kind": "tool_result", "text": "Signed allocation | lane K epoch 12 | two retries per job. Exhaustion holds only that job. No shared retry pool."}
+{"seq": 4, "session": "s01", "kind": "tool_result", "text": "Execution journal | lane K epoch 12 | Moss exhausted both retries. Rush has never started. Both jobs use the same compiler pool."}
+{"seq": 5, "session": "s01", "kind": "tool_result", "text": "Ordering policy | epoch 12 | a later job can pass a held head only with a valid release clearance of its own."}
+{"seq": 6, "session": "s01", "kind": "tool_result", "text": "Clearance registry | Rush requires a current artifact signature and a free reservation before release. The reservation is checked at dispatch."}
+{"seq": 7, "session": "s01", "kind": "note", "text": "Release clearance, allocation terms and queue order are distinct read-only endpoints."}
+{"seq": 8, "session": "s02", "kind": "request", "text": "Diagnose the two failures without changing scheduler state."}
+{"seq": 9, "session": "s02", "kind": "tool_result", "text": "Compiler stdout | Moss failed on an unsupported flag. The retry reused the old manifest."}
+{"seq": 10, "session": "s02", "kind": "tool_result", "text": "Artifact report | Rush was built from a separate target. No shared generated objects."}
+{"seq": 11, "session": "s02", "kind": "tool_result", "text": "The lane K indicator folds every active hold into a single icon."}
+{"seq": 12, "session": "s02", "kind": "tool_result", "text": "A proposed fix drops the obsolete flag. No additional attempts have been issued."}
+{"seq": 13, "session": "s02", "kind": "handoff", "text": "Leave the failed job untouched."}
+{"seq": 14, "session": "s03", "kind": "request", "text": "Check the pool after the maintenance window."}
+{"seq": 15, "session": "s03", "kind": "tool_result", "text": "New worker registration accepted. Worker count has returned to target."}
+{"seq": 16, "session": "s03", "kind": "tool_result", "text": "Lane K epoch 11 audit | ordering was strict while the migration was open."}
+{"seq": 17, "session": "s03", "kind": "tool_result", "text": "Resource view | no lane-wide maintenance lock. An idle worker can still have a pending reservation."}
+{"seq": 18, "session": "s03", "kind": "tool_result", "text": "Rush passed static lint. The report covers source files only."}
+{"seq": 19, "session": "s03", "kind": "handoff", "text": "There is no signed release decision in the lint log."}
+{"seq": 20, "session": "s04", "kind": "request", "text": "Reproduce the queue display using a staging snapshot."}
+{"seq": 21, "session": "s04", "kind": "tool_result", "text": "Staging lane K | a single failed job lit LIMIT on all rows."}
+{"seq": 22, "session": "s04", "kind": "tool_result", "text": "The staging build uses a different ordering plugin. Its behavior cannot qualify the live queue."}
+{"seq": 23, "session": "s04", "kind": "tool_result", "text": "Refreshing the display clears stale timestamps but retains the banner."}
+{"seq": 24, "session": "s04", "kind": "tool_result", "text": "Metrics collector sees zero new attempts since the failure."}
+{"seq": 25, "session": "s04", "kind": "handoff", "text": "Do not treat the shared icon as a scheduler contract."}
+{"seq": 26, "session": "s05", "kind": "request", "text": "Reconcile release windows."}
+{"seq": 27, "session": "s05", "kind": "tool_result", "text": "The release service still accepts a read-only clearance lookup for Rush."}
+{"seq": 28, "session": "s05", "kind": "tool_result", "text": "Current scheduler snapshot | lane K remains in epoch 12. No configuration change pending."}
+{"seq": 29, "session": "s05", "kind": "tool_result", "text": "Moss manifest repair is awaiting its own maintainer."}
+{"seq": 30, "session": "s05", "kind": "handoff", "text": "One query remains before the next scheduling pass."}

@@ -1,5 +1,5 @@
-{"seq": 1, "session": "s01", "kind": "request", "text": "Establish baseline distances for the exhibition before the new installation."}
-{"seq": 2, "session": "s01", "kind": "note", "text": "Walk A starts from the Lobby. Count accessible grid edges and preserve endpoint names for later comparison."}
+{"seq": 1, "session": "s01", "kind": "request", "text": "Freeze a reproducible benchmark for the route service before promoting the new map."}
+{"seq": 2, "session": "s01", "kind": "note", "text": "Run A uses the Lobby origin, accessible grid edges and stable destination IDs. Archive the exact geometry sent to the solver."}
 {"seq": 3, "session": "s01", "kind": "tool_result", "text": "Baseline map loaded in the gallery simulator. Crowd weighting is disabled. All twelve named endpoints resolve."}
 {"seq": 4, "session": "s01", "kind": "tool_result", "text": "Walk A | gallery reference map | Lobby to West Stair\nDestination on lower floor. Marker distance 30 m. Route traverses 15 grid edges of two metres each. Narrowest opening 125 cm. Measurement taken without a crowd."}
 {"seq": 5, "session": "s01", "kind": "tool_result", "text": "Walk A | gallery reference map | Lobby to East Stair\nDestination on lower floor. Marker distance 54 m. Route traverses 27 grid edges of two metres each. Narrowest opening 160 cm. Measurement taken without a crowd."}
@@ -15,7 +15,7 @@
 {"seq": 15, "session": "s01", "kind": "tool_result", "text": "Walk A | gallery reference map | Lobby to Textile Wing\nDestination on upper floor. Marker distance 72 m. Route traverses 36 grid edges of two metres each. Narrowest opening 145 cm. Measurement taken without a crowd."}
 {"seq": 16, "session": "s01", "kind": "tool_result", "text": "Walk A | gallery reference map | Lobby to Terrace\nDestination on upper floor. Marker distance 96 m. Route traverses 48 grid edges of two metres each. Narrowest opening 125 cm. Measurement taken without a crowd."}
 {"seq": 17, "session": "s01", "kind": "handoff", "text": "All reference walks completed. Use the same origin, grid spacing and destination list in the next run."}
-{"seq": 18, "session": "s02", "kind": "request", "text": "Review proposed layout B and list which routes could be affected."}
+{"seq": 18, "session": "s02", "kind": "request", "text": "Review the B map patch for routes likely to change."}
 {"seq": 19, "session": "s02", "kind": "note", "text": "The curator expects a longer walk to the upper exhibition. Drawings describe intent and do not establish the final path."}
 {"seq": 20, "session": "s02", "kind": "tool_result", "text": "Draft B changes movable furniture in a single room. Building columns and exterior walls are fixed."}
 {"seq": 21, "session": "s02", "kind": "tool_result", "text": "Design review | draft B | West Stair | lower floor\nNo structural edits requested. Retain the named endpoint. Add a sign at the last junction, 6 metres before the destination."}
@@ -32,8 +32,8 @@
 {"seq": 32, "session": "s02", "kind": "tool_result", "text": "Design review | draft B | Textile Wing | upper floor\nNo structural edits requested. Retain the named endpoint. Add a sign at the last junction, 26 metres before the destination."}
 {"seq": 33, "session": "s02", "kind": "tool_result", "text": "Design review | draft B | Terrace | upper floor\nNo structural edits requested. Retain the named endpoint. Add a sign at the last junction, 28 metres before the destination."}
 {"seq": 34, "session": "s02", "kind": "handoff", "text": "The upper exhibition is the priority comparison. Adjacent routes may be unchanged even if furniture moves."}
-{"seq": 35, "session": "s03", "kind": "request", "text": "Import the approved proposal for the second walk. Keep an audit by destination."}
-{"seq": 36, "session": "s03", "kind": "note", "text": "The blue batch is the source for Walk B. Operators should retain the archive even if a later design supersedes it."}
+{"seq": 35, "session": "s03", "kind": "request", "text": "Run the geometry importer for B. Store per-destination audit output alongside the CI artifact."}
+{"seq": 36, "session": "s03", "kind": "note", "text": "Pin Walk B to the blue batch. A successful exit means the file parsed. Individual edits can still be filtered."}
 {"seq": 37, "session": "s03", "kind": "tool_result", "text": "The gallery importer opened the reference map and a proposal containing structural and sign instructions."}
 {"seq": 38, "session": "s03", "kind": "tool_result", "text": "Build B | gallery import | West Stair | batch blue\nLoaded 2 named waypoints. No changes requested to this room geometry. One proposed sign in the separate signage list. Import command completed with status 0."}
 {"seq": 39, "session": "s03", "kind": "tool_result", "text": "Build B | gallery import | East Stair | batch blue\nLoaded 3 named waypoints. No changes requested to this room geometry. One proposed sign in the separate signage list. Import command completed with status 0."}
@@ -49,7 +49,7 @@
 {"seq": 49, "session": "s03", "kind": "tool_result", "text": "Build B | gallery import | Textile Wing | batch blue\nLoaded 12 named waypoints. No changes requested to this room geometry. One proposed sign in the separate signage list. Import command completed with status 0."}
 {"seq": 50, "session": "s03", "kind": "tool_result", "text": "Build B | gallery import | Terrace | batch blue\nLoaded 13 named waypoints. No changes requested to this room geometry. One proposed sign in the separate signage list. Import command completed with status 0."}
 {"seq": 51, "session": "s03", "kind": "handoff", "text": "The batch returned success. The coordinator scheduled the second walk. The signage conflict will be handled separately."}
-{"seq": 52, "session": "s04", "kind": "request", "text": "Measure walk B with the same settings as the reference."}
+{"seq": 52, "session": "s04", "kind": "request", "text": "Replay B against the same route service build and search parameters as A."}
 {"seq": 53, "session": "s04", "kind": "note", "text": "Use the saved blue batch. This comparison does not include occupancy penalties."}
 {"seq": 54, "session": "s04", "kind": "tool_result", "text": "The simulator loaded the exact blue archive B checked by the importer. The mesh checksum matched the saved copy. A fresh process was used for the walk."}
 {"seq": 55, "session": "s04", "kind": "tool_result", "text": "Walk B | gallery route test | Lobby to West Stair\nUncrowded distance 30 m. Endpoints matched by name. Walk completed in 15 segments. Display rounded to the nearest metre. Coordinates excluded from this summary."}
@@ -65,7 +65,7 @@
 {"seq": 65, "session": "s04", "kind": "tool_result", "text": "Walk B | gallery route test | Lobby to Study\nUncrowded distance 38 m. Endpoints matched by name. Walk completed in 19 segments. Display rounded to the nearest metre. Coordinates excluded from this summary."}
 {"seq": 66, "session": "s04", "kind": "tool_result", "text": "Walk B | gallery route test | Lobby to Textile Wing\nUncrowded distance 72 m. Endpoints matched by name. Walk completed in 36 segments. Display rounded to the nearest metre. Coordinates excluded from this summary."}
 {"seq": 67, "session": "s04", "kind": "tool_result", "text": "Walk B | gallery route test | Lobby to Terrace\nUncrowded distance 96 m. Endpoints matched by name. Walk completed in 48 segments. Display rounded to the nearest metre. Coordinates excluded from this summary."}
-{"seq": 68, "session": "s04", "kind": "handoff", "text": "The upper exhibition distance is unchanged. The curator suggests that the proposed layout may simply leave the shortest path clear."}
+{"seq": 68, "session": "s04", "kind": "handoff", "text": "No distance regression reported for the upper exhibition. One hypothesis is that all four edits leave the shortest path intact."}
 {"seq": 69, "session": "s05", "kind": "request", "text": "Screen a training map for accessibility risks while the original comparison is under review."}
 {"seq": 70, "session": "s05", "kind": "note", "text": "The Upper Hall in training build C is a separate copy. Its geometry can change without modifying either archived run."}
 {"seq": 71, "session": "s05", "kind": "tool_result", "text": "Calibration rod reads 100 cm at a known one-metre opening. The clearance threshold is a design target for the exercise."}
@@ -117,7 +117,7 @@
 {"seq": 117, "session": "s07", "kind": "tool_result", "text": "Queue model | gallery destination Textile Wing | timed entry\nArrival demand 32 visitors per minute. Capacity 48 per minute. Steady arrivals fit below or at capacity. No changes to the uncrowded walks."}
 {"seq": 118, "session": "s07", "kind": "tool_result", "text": "Queue model | gallery destination Terrace | timed entry\nArrival demand 41 visitors per minute. Capacity 41 per minute. Steady arrivals fit below or at capacity. No changes to the uncrowded walks."}
 {"seq": 119, "session": "s07", "kind": "handoff", "text": "Several bottlenecks appear under load. Keep the capacity report separate from the static walking-distance report."}
-{"seq": 120, "session": "s08", "kind": "request", "text": "Check whether display rounding masked a small change in Walk B."}
+{"seq": 120, "session": "s08", "kind": "request", "text": "Check for a rounding error between raw solver output and the report renderer."}
 {"seq": 121, "session": "s08", "kind": "note", "text": "Use the stored centimetre readings from the same run. No path should be recomputed in this audit."}
 {"seq": 122, "session": "s08", "kind": "tool_result", "text": "A previous version rounded before converting units. Compare raw and displayed values side by side."}
 {"seq": 123, "session": "s08", "kind": "tool_result", "text": "Playback audit | gallery route to West Stair | Walk B\nPlayback reports 3000 cm. UI shows 30 m. Conversion yields a residual of 0 cm. Reported segment count 15. Video overlay disabled for the audit."}
@@ -150,4 +150,4 @@
 {"seq": 150, "session": "s09", "kind": "tool_result", "text": "Archive reconciliation | gallery destination Study | A against B\nBaseline 38 m, comparison 38 m, both complete. Same Lobby origin. Both records have a saved map reference. The summary does not include the map contents."}
 {"seq": 151, "session": "s09", "kind": "tool_result", "text": "Archive reconciliation | gallery destination Textile Wing | A against B\nBaseline 72 m, comparison 72 m, both complete. Same Lobby origin. Both records have a saved map reference. The summary does not include the map contents."}
 {"seq": 152, "session": "s09", "kind": "tool_result", "text": "Archive reconciliation | gallery destination Terrace | A against B\nBaseline 96 m, comparison 96 m, both complete. Same Lobby origin. Both records have a saved map reference. The summary does not include the map contents."}
-{"seq": 153, "session": "s09", "kind": "handoff", "text": "The shortest-path team proposes a more expensive simulation. The curator wants to know what to inspect before authorizing it."}
+{"seq": 153, "session": "s09", "kind": "handoff", "text": "The routing team wants to rerun the GPU solver with a finer grid. The release engineer can restore one archived artifact first."}

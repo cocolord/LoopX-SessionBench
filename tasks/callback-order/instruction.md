@@ -1,0 +1,1 @@
+Two callbacks reached the edge-6 widget. On call disputes the active upstream. The status widget uses arrival order. Before updating the incident page for Monday production, which upstream should we report and which receipt would you verify? Cite the chain and say what would reverse it. No traffic changes are authorized.

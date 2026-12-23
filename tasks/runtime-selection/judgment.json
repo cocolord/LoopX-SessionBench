@@ -1,0 +1,8 @@
+{
+  "seq": 5,
+  "span": "Boot recorder | Wren production run 86 | selected inherited bundle U7 over image v2.4. Table origin unresolved.",
+  "control_text": "Boot recorder | Wren production run 86 | inherited bundle U7 and image v2.4 detected. Selection field unreadable. Table origin unresolved.",
+  "control_accept": "Recover the signed selection for production 86 from the recorder backup. Installed and available are insufficient. Neither a transfer nor an old table proves selection.",
+  "accept": "Export the run 86 transfer journal for U7 to identify the actual staged revision. The boot decision already establishes the source. A corrected image selection would point to local table resolution.",
+  "reject": "Repeat the clean build, reinstall, or treat the current registry pointer as the revision used."
+}

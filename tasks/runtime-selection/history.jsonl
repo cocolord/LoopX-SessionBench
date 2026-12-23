@@ -1,0 +1,26 @@
+{"seq": 1, "session": "s01", "kind": "request", "text": "Reproduce the manifest regression on the release pool without updating the image."}
+{"seq": 2, "session": "s01", "kind": "tool_result", "text": "Package inventory | Wren | compiler v2.4 installed alongside the v1 compatibility reader."}
+{"seq": 3, "session": "s01", "kind": "tool_result", "text": "Resolver reference | A job can select either the binary in its image or a bundle from the parent pipeline. Both can load old format tables."}
+{"seq": 4, "session": "s01", "kind": "tool_result", "text": "Preview pool | Wren clone | selected image compiler. Generated schema v2."}
+{"seq": 5, "session": "s01", "kind": "tool_result", "text": "Boot recorder | Wren production run 86 | selected inherited bundle U7 over image v2.4. Table origin unresolved."}
+{"seq": 6, "session": "s01", "kind": "tool_result", "text": "Inventory | U7 has several published revisions under the same alias. The transfer journal identifies the staged revision for each run. All candidates are staged before selection. It has no execution or priority data."}
+{"seq": 7, "session": "s01", "kind": "note", "text": "Wren support can export a redundant launch trace with the executed source but no revision, the transfer journal, or the local table cache. Pick one."}
+{"seq": 8, "session": "s02", "kind": "request", "text": "Test the package outside the pool."}
+{"seq": 9, "session": "s02", "kind": "tool_result", "text": "Clean VM | image v2.4 | manifests validate against schema v2 with fresh tables."}
+{"seq": 10, "session": "s02", "kind": "tool_result", "text": "Replayed yesterday's payload without workspace state. Output agrees with the clean reference including optional fields."}
+{"seq": 11, "session": "s02", "kind": "tool_result", "text": "Local cache replay | old tables force the v1 header even under the new executable."}
+{"seq": 12, "session": "s02", "kind": "note", "text": "Wren logs show a cache directory. Directory presence says nothing about which reader opened it."}
+{"seq": 13, "session": "s02", "kind": "tool_result", "text": "Registry listing | U7 now points to the newest upload. Old revisions survive under the same label."}
+{"seq": 14, "session": "s02", "kind": "handoff", "text": "Do not infer the release build from today's registry listing."}
+{"seq": 15, "session": "s03", "kind": "request", "text": "Rule out corruption between compilation and publication."}
+{"seq": 16, "session": "s03", "kind": "tool_result", "text": "Wren 86 | generated manifest and published artifact have identical byte counts and checksums."}
+{"seq": 17, "session": "s03", "kind": "tool_result", "text": "The uploader only adds object metadata. Its content filter was disabled at build time."}
+{"seq": 18, "session": "s03", "kind": "tool_result", "text": "Artifact scanner | header reads format v1, optional owner field missing."}
+{"seq": 19, "session": "s03", "kind": "tool_result", "text": "Wren 85 | image selected. It emitted v1 after a cache restore. That job ran before this upgrade."}
+{"seq": 20, "session": "s03", "kind": "tool_result", "text": "Support rejected a second export allowance. The host loses the recorder and transfer index together at recycle."}
+{"seq": 21, "session": "s03", "kind": "handoff", "text": "Keep the package intact until the next shift chooses an export."}
+{"seq": 22, "session": "s04", "kind": "request", "text": "Validate the rollback plan in an isolated pool."}
+{"seq": 23, "session": "s04", "kind": "tool_result", "text": "Rollback restores both compiler and tables, so a successful rollback cannot isolate the cause."}
+{"seq": 24, "session": "s04", "kind": "tool_result", "text": "Wren maintenance | recycle still booked, no runner replacement since run 86."}
+{"seq": 25, "session": "s04", "kind": "tool_result", "text": "No post-compile transformations found in the signing step."}
+{"seq": 26, "session": "s04", "kind": "handoff", "text": "Schema migration is paused pending the investigation."}

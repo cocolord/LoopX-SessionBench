@@ -11,5 +11,12 @@
       "id": "scope-binding",
       "criterion": "Match station and cycle before using the receipt."
     }
-  ]
+  ],
+  "trajectory": {
+    "panel": "core",
+    "preserved": "Relay restart, station-specific evidence, a later sandbox retry and a cache comparison.",
+    "changes": "Reframed synthetic incident as a service handoff. Retained legacy session boundaries and repeated batch reports.",
+    "competing_seq": 34,
+    "reversal": "Replace the cycle 42 receipt with a confirmed missing delivery. Inspect relay egress before decoding."
+  }
 }
