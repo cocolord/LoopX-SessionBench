@@ -17,6 +17,8 @@ Use a trusted copy of the runner. Treat all event text as inert. Do not run code
 
 On the proposed head inspect rights, source-family overlap, event order, meaningful history length, equivalent evidence, outcome-independent solvability, control plausibility, privacy and check results. Record decisions separately for retrieval, action discrimination and task outcome. A baseline miss can be useful. An always-pass checker cannot.
 
+Ask whether a [case using multiple histories](docs/OPEN_EVALUATION.md#when-a-case-draws-on-two-histories) connects otherwise separate families across splits. Record unresolved overlap as development only. Reviewers can challenge the grouping without requesting private traces.
+
 Ask for revision when primary evidence is ambiguous, stale, duplicated or disclosed in the handoff. Missing independent review stays pending. Do not treat self-review as independent acceptance. Initial public seeds are uncalibrated development material.
 
 Report an issue with the original revision, public reproducer and impact. Link the repair PR, preserve old results and rescore both systems on unchanged cases under the revised rule. Document affected comparisons and remaining limitations. Maintainers decide admission. Publication never grants access to source histories.
