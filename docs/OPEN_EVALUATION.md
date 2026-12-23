@@ -33,7 +33,7 @@ Suppose A asks which instrument was calibrated, B asks which shipment was delaye
 2. **Independent challenger.** Give fresh readers one synthetic view each. Record their proposed checks before revealing the key. Look for an equally good alternative, a wording shortcut or a missing precondition. Return a short public-safe assessment. Switch roles on the next family.
 3. **Maintainer.** Check for family overlap, disclosure risk and reproducibility. Record the panel revision, provider revision and review status. Keep a failed discrimination test as a documented limitation or a candidate for a separate no-benefit panel. Never count it as a positive example.
 
-A useful first batch covers handoff, repeated dead ends, superseded decisions, evidence scattered across sessions and histories that should be ignored. The current JSON format tests one handoff with one decisive observation. Multi-session synthesis and tasks where retrieval should make no difference need separate checks before inclusion.
+A useful first batch covers handoff, repeated dead ends, superseded decisions, evidence scattered across sessions and histories that should be ignored. Each handoff can require [one to five observations](MULTIHOP.md). Use the [measurement protocol](METRICS.md) to score an individual removal. Keep no-benefit cases in a separate panel.
 
 ## Evaluate locally and compare carefully
 

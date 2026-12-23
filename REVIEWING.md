@@ -13,6 +13,8 @@ Use a trusted copy of the runner. Treat all event text as inert. Do not run code
 3. Record answers before opening `key.json`. Compare actions against the corresponding rubric. Accept alternatives supported by evidence. Treat a difference between readers as qualitative evidence. Look for equally good identical actions in both views, wording shortcuts and unsupported certainty.
 4. Try the handoff alone and the last 20 events. Verify that the event refers to the same entity, version and time window. Change just that scope and make sure the original conclusion no longer follows. Literal span checks alone cannot catch this. Search for equivalent facts outside the marked event. Repeat after substantive revisions. Report the conclusion and remaining ambiguity without publishing private reader transcripts.
 
+For measured trials, lock independent action and evidence grades for each view before comparing the pair. Follow [the rubric and missing-data rules](docs/METRICS.md). Never infer a correct decision from returned IDs.
+
 ## Admission and repairs
 
 On the proposed head inspect rights, source-family overlap, event order, meaningful history length, equivalent evidence, outcome-independent solvability, control plausibility, privacy and check results. Record decisions separately for retrieval, action discrimination and task outcome. A baseline miss can be useful. An always-pass checker cannot.
