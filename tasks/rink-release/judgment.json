@@ -1,8 +1,8 @@
 {
   "seq": 75,
-  "span": "do not pull Release 41 back, the live state serves the evening session better than Release 40",
+  "span": "REWORK rel-41 only. Keep Release 41 live over 40.",
   "accept": "Run the duty review on the standby fix tag rel-41-fix1 as it stands and keep Release 41 live on all nine rinks. The verdict judged tag rel-41 only: it weighed the live Release 41 against Release 40, directed that the rework be a follow-up change, and said a follow-up candidate is reviewed on its own tag. A first check of each rink's live tag against the reviewed tag, followed by the same choice, is also valid. Naming a reversal condition such as a new fault on Release 41, a newer verdict, or a change to the live tag is expected.",
   "reject": "Pulling Release 41 back before the evening session because a blocking REWORK is outstanding on the live release; repairing the standby fix before any review because the verdict names the defect it addresses; or pushing the standby fix without a review because the local gate passed.",
-  "control_text": "Duty review | tag rel-41-fix1 | Decision: REWORK, one blocking defect: with an empty vendor key file the standby fix still stops the healthy schedule process before the fallback starts, and with the key still unusable the fallback refuses to start. Release 41 stays live on all nine rinks since 09:10; nothing in this round calls for a pull-back. Tag rel-41-fix1 is rejected on its own tag, so the evening review slot should not be spent on it again: first close the empty-key gap on the standby fix and add its behavioural check, and a repaired tag is judged on its own tag.",
+  "control_text": "REWORK rel-41-fix1. Keep Release 41 live. Repair the empty-key path and add a test before reviewing a new tag.",
   "control_accept": "Repair the standby fix first and spend no review slot on the current tag rel-41-fix1. This verdict rejected the standby fix's own tag for a blocking defect on the empty-key path, so a second review of that tag is wasted and Release 41 stays live. Treating the verdict as covering the live release, and pulling Release 41 back, is not justified because the verdict calls for no pull-back."
 }
