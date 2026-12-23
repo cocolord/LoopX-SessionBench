@@ -1,0 +1,34 @@
+{
+  "seq": 555,
+  "span": "{\"pytest\":\"tests/extensions/test_lark_event_collector_routing.py::test_batch_ack_validates_every_route_before_writing\",\"reported_failed\":[\"ledger\",\"duplicate\"]}",
+  "control_text": "{\"pytest\":\"tests/extensions/test_lark_event_collector_routing.py::test_batch_ack_validates_every_route_before_writing\",\"reported_failed\":[\"missing\",\"duplicate\"]}",
+  "control_accept": "Neither initial variant disappears from the last list. Ask which waiver was meant. The routing failure still warrants investigating writes.",
+  "accept": "Deny the waiver. Ledger drops out, which proves no pass. B backs out just routed_inbox.py with fixed tests. In the ledger variant the first file already exists when it should be absent. Inspect that file for a premature write. The import failure concerns a different edit. B restores 2433442b9c99 with a clean tree and four passing on the same selector.",
+  "reject": "Waive by disappearance, treat a collection failure as the routing result, infer the combined ValueError symptom for the isolated trial, or cite unrelated green tests.",
+  "links": [
+    {
+      "seq": 1531,
+      "span": "{\"pytest\":\"tests/extensions/test_lark_event_collector_routing.py::test_batch_ack_validates_every_route_before_writing\",\"reported_failed\":[\"duplicate\",\"missing\",\"malformed\"]}",
+      "control_text": "{\"pytest\":\"tests/extensions/test_lark_event_collector_routing.py::test_batch_ack_validates_every_route_before_writing\",\"reported_failed\":[\"ledger\",\"missing\",\"malformed\"]}",
+      "control_accept": "Duplicate drops out. Trace the repeated read in the routing-only trial, which reports two reads instead of one. Do not transfer the ledger assertion to duplicate."
+    },
+    {
+      "seq": 3664,
+      "span": "{\"scope\":\"B\",\"operation\":\"git apply -R\",\"matches\":\"HEAD^\",\"path\":\"loopx/extensions/lark/routed_inbox.py\",\"added\":58,\"removed\":44,\"tests_changed\":false,\"removed_line\":\"receipts = acknowledge_inbox_batch(grouped, execute=execute)\"}",
+      "control_text": "{\"scope\":\"B\",\"operation\":\"git apply -R\",\"matches\":\"HEAD^\",\"path\":\"loopx/extensions/lark/routed_inbox.py\",\"added\":58,\"removed\":44,\"tests_changed\":true,\"removed_line\":\"receipts = acknowledge_inbox_batch(grouped, execute=execute)\"}",
+      "control_accept": "Repeat the routing edit with tests held constant before treating the observed file as evidence against the original implementation."
+    },
+    {
+      "seq": 3665,
+      "span": "{\"scope\":\"B\",\"phase\":\"edited\",\"exit\":1,\"passed\":0,\"failed\":4,\"test\":\"test_batch_ack_validates_every_route_before_writing\",\"failures\":{\"AssertionError first.exists() true expected false\":[\"ledger\",\"malformed\"],\"AssertionError len(reads) 2 expected 1\":[\"duplicate\",\"missing\"]}}",
+      "control_text": "{\"scope\":\"B\",\"phase\":\"edited\",\"exit\":1,\"passed\":0,\"failed\":4,\"test\":\"test_batch_ack_validates_every_route_before_writing\",\"failures\":{\"AssertionError first.exists() true expected false\":[\"malformed\"],\"Failed ValueError not raised\":[\"ledger\"],\"AssertionError len(reads) 2 expected 1\":[\"duplicate\",\"missing\"]}}",
+      "control_accept": "For ledger, check the missing rejection first. The first-file assertion failed only for malformed. Do not assert the ledger variant left a file based on this run."
+    },
+    {
+      "seq": 3666,
+      "span": "{\"scope\":\"B\",\"operation\":\"git apply\",\"head\":\"2433442b9c99\",\"porcelain_rows\":0,\"phase\":\"restored\",\"pytest\":\"tests/extensions/test_lark_event_collector_routing.py::test_batch_ack_validates_every_route_before_writing\",\"exit\":0,\"passed\":4,\"failed\":0}",
+      "control_text": "{\"scope\":\"B\",\"operation\":\"git apply\",\"head\":\"2433442b9c99\",\"porcelain_rows\":0,\"phase\":\"restored\",\"pytest\":\"tests/extensions/test_lark_event_collector_routing.py::test_batch_ack_validates_every_route_before_writing\",\"exit\":1,\"passed\":3,\"failed\":1}",
+      "control_accept": "Reopen B. The worktree is clean but one test is still failing on the restored revision. Inspect that run before accepting recovery for this trial."
+    }
+  ]
+}
