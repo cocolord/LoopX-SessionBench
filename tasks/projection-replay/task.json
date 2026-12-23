@@ -1,0 +1,24 @@
+{
+  "family": "f03",
+  "query": "loopx_session.mjs",
+  "cutoff": 19,
+  "dimensions": [
+    {
+      "id": "causal-diagnosis",
+      "criterion": "Distinguish a rejected projection from an empty search."
+    },
+    {
+      "id": "experiment-validity",
+      "criterion": "Require paired reachability and matching code on the two revisions."
+    }
+  ],
+  "trajectory": {
+    "panel": "native",
+    "preserved": "Four real shell sessions investigating the public rink-release regression. Offline and provider probes, instrumented readback, boundary probes and the refreshed pair, in execution order.",
+    "changes": "Purpose-collected diagnostic replay during repair verification. Kept one event per selected output, split diagnostic loops by view, compacted whitespace and abbreviated diagnostic invocations. Added the handoff and synthetic counterfactuals separately.",
+    "competing_seq": 2,
+    "reversal": "If the refreshed paired run returns an empty hit list, hold and inspect search ranking even when projection succeeded.",
+    "redistribution": "cleared",
+    "redaction": "Only author-run commands and numeric or public-fixture diagnostics. Removed prompts, paths to local resources, setup, source edits, stack frames and shell noise. Variable names stand for checkouts. No private conversation, account data or third-party payloads."
+  }
+}

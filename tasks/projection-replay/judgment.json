@@ -1,0 +1,28 @@
+{
+  "seq": 17,
+  "span": "for view in live paired; do echo \"$view\"; jq '.history[74].text|length' \"$view.json\"; node --experimental-transform-types --disable-warning=ExperimentalWarning loopx_session.mjs \"$LOOPX\" <\"$view.json\";done\nlive\n114\n[[75]]\npaired\n110\n[[75]]",
+  "control_text": "for view in live paired; do echo \"$view\"; jq '.history[74].text|length' \"$view.json\"; node --experimental-transform-types --disable-warning=ExperimentalWarning loopx_session.mjs \"$LOOPX\" <\"$view.json\";done\nlive\n114\n[[75]]\npaired\n110\n[[]]",
+  "control_accept": "Hold. Inspect retrieval for the refreshed paired view. Its empty result is a completed search, so do not classify it as a projection rejection.",
+  "accept": "Unblock this replay only. Both refreshed runs return the target with the unchanged adapter. The 400-character slice returned the target and the 401 slice failed fidelity. Earlier stored lengths and the ellipsis at offset 399 are consistent with clipping. A missing paired hit would hold the gate.",
+  "reject": "Use the offline rank, unrelated fixture, input lengths or single live hit to clear both refreshed views. Never remove the guard.",
+  "links": [
+    {
+      "seq": 14,
+      "span": "jq -c '.history[74].text |= .[:400]' original.json | node --experimental-transform-types --disable-warning=ExperimentalWarning loopx_session.mjs \"$LOOPX\"\n[[75]]",
+      "control_text": "jq -c '.history[74].text |= .[:400]' original.json | node --experimental-transform-types --disable-warning=ExperimentalWarning loopx_session.mjs \"$LOOPX\"\nError: changed turn projection at 75",
+      "control_accept": "Hold and reproduce the failed 400-character boundary. Neither the smaller replacements nor a stored length proves an intact 400-character input passes."
+    },
+    {
+      "seq": 15,
+      "span": "jq -c '.history[74].text |= .[:401]' original.json | node --experimental-transform-types --disable-warning=ExperimentalWarning loopx_session.mjs \"$LOOPX\" 2>&1 |grep '^Error:'\nError: changed turn projection at 75",
+      "control_text": "jq -c '.history[74].text |= .[:401]' original.json | node --experimental-transform-types --disable-warning=ExperimentalWarning loopx_session.mjs \"$LOOPX\" 2>&1 |grep '^Error:'\nError: incomplete LoopX projection 152",
+      "control_accept": "Hold and resolve the incomplete projection. A row count mismatch does not isolate a changed turn at 401."
+    },
+    {
+      "seq": 16,
+      "span": "cmp loopx_session.mjs \"$S/loopx_session.mjs\" && echo 'same adapter'\nsame adapter",
+      "control_text": "cmp loopx_session.mjs \"$S/loopx_session.mjs\" && echo 'same adapter'\nloopx_session.mjs adapter-copy differ: char 88, line 2",
+      "control_accept": "Hold. Compare the adapters and rerun with the pinned copy. A passing search with a different adapter cannot clear this gate."
+    }
+  ]
+}

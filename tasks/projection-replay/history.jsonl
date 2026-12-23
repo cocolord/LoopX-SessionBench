@@ -1,0 +1,19 @@
+{"seq": 1, "session": "s01", "kind": "tool_result", "text": "node --version\nv24.21.0"}
+{"seq": 2, "session": "s01", "kind": "tool_result", "text": "python bench.py compare rink-release | jq '.rank_at_5'\n{\"rink-release\":{\"recent\":null,\"literal\":null,\"bm25\":null,\"bm25_instruction\":1}}"}
+{"seq": 3, "session": "s01", "kind": "tool_result", "text": "python bench.py compare rink-release --loopx \"$LOOPX\" 2>&1 |tail -1\nbench.py: error: LoopX provider failed. Check Node, checkout and projection fidelity."}
+{"seq": 4, "session": "s01", "kind": "tool_result", "text": "jq -s 'map(.text|length)|max' tasks/rink-release/history.jsonl\n625"}
+{"seq": 5, "session": "s01", "kind": "tool_result", "text": "jq '.control_text|length' tasks/rink-release/judgment.json\n575"}
+{"seq": 6, "session": "s01", "kind": "tool_result", "text": "python bench.py compare gallery-walk --loopx \"$LOOPX\" | jq '.rank_at_5'\n{\"gallery-walk\":{\"recent\":null,\"literal\":null,\"bm25\":4,\"bm25_instruction\":1,\"loopx_session\":null}}"}
+{"seq": 7, "session": "s02", "kind": "tool_result", "text": "node --experimental-transform-types --disable-warning=ExperimentalWarning loopx_session.mjs \"$LOOPX\" <original.json 2>&1 |grep '^Error:'\nError: changed turn projection at 75"}
+{"seq": 8, "session": "s02", "kind": "tool_result", "text": "trace.mjs | original\n{seq:75,input:625,stored:400,prefix:false,thread:true,time:true}\nError: changed turn projection at 75"}
+{"seq": 9, "session": "s02", "kind": "tool_result", "text": "trace.mjs | control\n{seq:75,input:575,stored:400,prefix:false,thread:true,time:true}\nError: changed turn projection at 75"}
+{"seq": 10, "session": "s02", "kind": "tool_result", "text": "jq '[.history[]|select((.text|length)>400)|.seq]' original.json\n[75]"}
+{"seq": 11, "session": "s03", "kind": "tool_result", "text": "boundary.mjs | original\n{seq:75,input:625,stored:400,firstDiff:399,lastCode:8230,thread:true,time:true}"}
+{"seq": 12, "session": "s03", "kind": "tool_result", "text": "boundary.mjs | control\n{seq:75,input:575,stored:400,firstDiff:399,lastCode:8230,thread:true,time:true}"}
+{"seq": 13, "session": "s03", "kind": "tool_result", "text": "jq -rc '.history[74].text|[length,contains(\"\\n\")]' original.json\n[625,false]"}
+{"seq": 14, "session": "s03", "kind": "tool_result", "text": "jq -c '.history[74].text |= .[:400]' original.json | node --experimental-transform-types --disable-warning=ExperimentalWarning loopx_session.mjs \"$LOOPX\"\n[[75]]"}
+{"seq": 15, "session": "s03", "kind": "tool_result", "text": "jq -c '.history[74].text |= .[:401]' original.json | node --experimental-transform-types --disable-warning=ExperimentalWarning loopx_session.mjs \"$LOOPX\" 2>&1 |grep '^Error:'\nError: changed turn projection at 75"}
+{"seq": 16, "session": "s04", "kind": "tool_result", "text": "cmp loopx_session.mjs \"$S/loopx_session.mjs\" && echo 'same adapter'\nsame adapter"}
+{"seq": 17, "session": "s04", "kind": "tool_result", "text": "for view in live paired; do echo \"$view\"; jq '.history[74].text|length' \"$view.json\"; node --experimental-transform-types --disable-warning=ExperimentalWarning loopx_session.mjs \"$LOOPX\" <\"$view.json\";done\nlive\n114\n[[75]]\npaired\n110\n[[75]]"}
+{"seq": 18, "session": "s04", "kind": "tool_result", "text": "jq -ns --slurpfile one live.json --slurpfile two paired.json '[range(0;($one[0].history|length))|select($one[0].history[.]!=$two[0].history[.])|.+1]'\n[75]"}
+{"seq": 19, "session": "s04", "kind": "tool_result", "text": "jq -s 'map(.text|length)|max' history.jsonl\n213"}
