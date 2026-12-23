@@ -82,6 +82,15 @@ class Panels(unittest.TestCase):
             ):
                 bench.check(self.name, tokens=True)
 
+    def test_comparison_keeps_variant_ranks_but_has_no_pooled_mean(self):
+        views = [(self.ask, t, self.h, self.gold) for t in (self.task, self.meta())]
+        with patch("bench.load", side_effect=views):
+            report = bench.compare(["a", "b"])
+        self.assertIsNone(report["summary"])
+        self.assertEqual(set(report["by_panel"]), {"core", "long"})
+        self.assertEqual(report["by_panel"]["long"]["literal"]["n"], 1)
+        self.assertEqual(set(report["rank_at_5"]), {"a", "b"})
+
     def test_no_pooling_across_panels(self):
         assignments = [dict(task=n, repeat=1, hop=1) for n in ("a", "b")]
         with patch(

@@ -8,7 +8,7 @@
 | Long | Can bounded search recover distant dependencies? | Reconstructed work episodes with intervening failures, revisions, competing receipts and resumptions. At least 131,072 event-text tokens after the earliest required observation, evidence across two or more sessions, and at least 50 tool observations after the final mark. |
 | Native | Does the same reasoning survive the original workflow? | Rights-cleared, redacted public event stream retaining actual order and session breaks. Report measured size. A reconstruction with invented events belongs in Core or Long. |
 
-Publish each variant as a separate four-file directory. Use the same family across translations, replays and repaired versions. Never average panels into one score. Public variants and their connected sources are development data. The evaluator refuses a mixed-panel schedule. Compare systems within the same frozen task revision.
+Publish each variant as a separate four-file directory. Use the same family across translations, replays and repaired versions. Never average panels into one score. Public variants and their connected sources are development data. The evaluator refuses a mixed-panel schedule. The retrieval comparison reports by_panel means and leaves summary null when panels differ. Compare systems within the same frozen task revision.
 
 ## Preserve the causal structure
 

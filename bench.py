@@ -449,8 +449,10 @@ def bm25(history, query):
 def compare(names, obelisk=None, loopx=None):
     counts = {}
     results = {}
+    groups = {}
     for name in names:
         ask, task, h, gold = load(name)
+        groups.setdefault(panel(task), []).append(name)
         rankings = {
             "recent": [r["seq"] for r in h[-5:][::-1]],
             "literal": baseline(h, task)[:5],
@@ -475,16 +477,29 @@ def compare(names, obelisk=None, loopx=None):
                 if len(seen) == len(evidence(gold))
                 else None
             )
+    summaries = {
+        tier: summarize_ranks([results[name] for name in members])
+        for tier, members in groups.items()
+    }
+    return dict(
+        rank_at_5=results,
+        links_at_5=counts,
+        summary=next(iter(summaries.values())) if len(summaries) == 1 else None,
+        by_panel=summaries,
+    )
+
+
+def summarize_ranks(rows):
     totals = {}
-    for method in results[names[0]]:
-        ranks = [r[method] for r in results.values() if r[method]]
+    for method in rows[0]:
+        ranks = [r[method] for r in rows if r[method]]
         totals[method] = dict(
             hits=len(ranks),
-            n=len(names),
-            hit_at_5=len(ranks) / len(names),
-            mrr_at_5=sum(1 / r for r in ranks) / len(names),
+            n=len(rows),
+            hit_at_5=len(ranks) / len(rows),
+            mrr_at_5=sum(1 / r for r in ranks) / len(rows),
         )
-    return dict(rank_at_5=results, links_at_5=counts, summary=totals)
+    return totals
 
 
 def challenge(name, dest, hop=1):
