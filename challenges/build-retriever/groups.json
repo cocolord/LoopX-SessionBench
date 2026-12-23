@@ -1,0 +1,5 @@
+{
+  "develop": ["f01", "canopy-seams", "signal-return", "freight-residue", "lantern-cues", "shard-reuse", "hidden-tab-poll"],
+  "checkpoint": ["f02", "nursery-trays", "loom-restart", "throttled-retry", "copy-desk"],
+  "final": ["f03", "kiln-recipes", "current-cup", "poster-index", "adoption-canary", "ledger-backout", "review-page-drift"]
+}

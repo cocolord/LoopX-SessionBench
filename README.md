@@ -49,6 +49,8 @@ The literal baseline takes case-insensitive substring matches newest first. Thes
 
 ## Research and scope
 
+[Build a session retriever](docs/BUILD_RETRIEVER.md) is a multi-stage engineering challenge. An agent builds the tool, receives one checkpoint and ships a revision. SessionBench evaluates both builds on the same final families.
+
 [Case design](docs/METHODS.md) · [Long-history diagnostics](docs/LONG_HISTORY.md) · [Privacy and holdouts](docs/OPEN_EVALUATION.md) · [LoopX study protocol](https://github.com/loopx-project/loopx/blob/main/docs/architecture/rfcs/session-retrieval-benchmark-study-v0.md)
 
 The proposal, implementation and review stages draw on [Terminal-Bench Science](https://github.com/harbor-framework/terminal-bench-science/blob/main/CONTRIBUTING.md). This project evaluates session retrieval with its own task format. The [LoopX](https://github.com/loopx-project/loopx) repository maintains Workbench provider checks. Record the exact Git commit, task families, access policy and budget with any result. [Apache-2.0](LICENSE).
