@@ -27,7 +27,7 @@ Select a natural query present in the request. Give the same observation a plaus
 
 ## 4. Break your own case
 
-Run `python3 bench.py check SLUG`, then `python3 bench.py check` and `python3 -m unittest -v`. Run `python3 bench.py compare SLUG`. Report events, visible characters, distance, later matches, top-five ranks and a tail-only attempt. Separate the instruction query from fixed-query retrieval. A missed top-five baseline can be useful. A structural pass cannot certify privacy or action quality. Check that removing the evidence, changing its scope and adding a later unrelated keyword match have the intended effects. Verify every file in the diff for disclosure and rights. Never weaken a check to accept a candidate.
+Run `python3 bench.py check SLUG`, then `python3 bench.py check` and `python3 -m unittest -v`. Run `python3 bench.py compare SLUG`. Report events, visible characters, distance, earlier and later matches, top-five ranks and a tail-only attempt. Check whether selecting unusually short or long tool results alone would find the evidence. Separate the instruction query from fixed-query retrieval. A missed top-five baseline can be useful. A structural pass cannot certify privacy or action quality. Check that removing the evidence, changing its scope and adding an unrelated keyword match on either side of the evidence have the intended effects. Verify every file in the diff for disclosure and rights. Never weaken a check to accept a candidate.
 
 ## 5. Arrange a challenge
 

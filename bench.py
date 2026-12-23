@@ -194,6 +194,59 @@ def baseline(history, task):
     return [r["seq"] for r in reversed(history) if q in r["text"].casefold()]
 
 
+def tool_length_ranks(history, targets):
+    """One-based positions among tool results, shortest first, then sequence ID."""
+    tools = sorted(
+        (len(row["text"]), row["seq"])
+        for row in history
+        if row["kind"] == "tool_result"
+    )
+    ranks = {seq: rank for rank, (_, seq) in enumerate(tools, 1)}
+    return [ranks.get(seq) for seq in targets]
+
+
+def longest_tool_ranks(history, marks):
+    """Rank each marked row against unchanged peers in its own contrast."""
+    tools = {
+        row["seq"]: (len(row["text"]), len(row["text"].split()))
+        for row in history
+        if row["kind"] == "tool_result"
+    }
+
+    def rank(seq, size, field):
+        # Earlier sequence IDs win ties in either direction.
+        return 1 + sum(
+            other != seq and (-lengths[field], other) < (-size, seq)
+            for other, lengths in tools.items()
+        )
+
+    result = []
+    for mark in marks:
+        seq = mark["seq"]
+        if seq not in tools:
+            result.append(None)
+            continue
+        chars, words = tools[seq]
+        replacement = mark["control_text"]
+        result.append(
+            dict(
+                chars=rank(seq, chars, 0),
+                control_chars=rank(seq, len(replacement), 0),
+                words=rank(seq, words, 1),
+                control_words=rank(seq, len(replacement.split()), 1),
+            )
+        )
+    return result
+
+
+def word_5grams(history):
+    """Count overlapping windows across records, keeping numbers and ignoring case."""
+    words = re.findall(r"\w+", " ".join(row["text"] for row in history).casefold())
+    total = max(0, len(words) - 4)
+    distinct = len({tuple(words[i : i + 5]) for i in range(total)})
+    return {"total": total, "distinct": distinct}
+
+
 def check(name):
     _, task, h, j = load(name)
     other = removed(h, j)
@@ -206,6 +259,7 @@ def check(name):
     ranked = baseline(h, task)
     require(ranked == baseline(other, task), "removal changed literal matches")
     n = sum(r["kind"] == "tool_result" for r in h)
+    later_matches = ranked.index(j["seq"])
     gap = len(h) - j["seq"]
     result = dict(
         task=name,
@@ -216,9 +270,13 @@ def check(name):
         text_chars=sum(len(r["text"]) for r in h),
         chars_after=sum(len(r["text"]) for r in h[j["seq"] :]),
         tools_after=sum(r["kind"] == "tool_result" for r in h[j["seq"] :]),
-        later_matches=ranked.index(j["seq"]),
+        tool_length_ranks=tool_length_ranks(h, target),
+        word_5grams=word_5grams(h),
+        longest_tool_ranks=longest_tool_ranks(h, [j, *j.get("links", [])]),
+        earlier_matches=len(ranked) - later_matches - 1,
+        later_matches=later_matches,
         windows={k: gap < k for k in (20, 100, 500, 1000)},
-        rank=ranked.index(j["seq"]) + 1,
+        rank=later_matches + 1,
         hit_at_5=score(h, ranked[:5], j),
         tail_20=j["seq"] > len(h) - 20,
         pilot_size=n >= 100 and gap >= 50,
