@@ -1,0 +1,24 @@
+{
+  "family": "hidden-tab-poll",
+  "query": "originalPollDelayMs",
+  "cutoff": 3523,
+  "dimensions": [
+    {
+      "id": "causal-diagnosis",
+      "criterion": "Trace the hidden callback through the delay computation."
+    },
+    {
+      "id": "scope-binding",
+      "criterion": "Separate the selected original panel from other history refreshers."
+    }
+  ],
+  "trajectory": {
+    "panel": "native",
+    "preserved": "Two Workbench development sessions. Preserves the polling helper, renderer branch, refresh handler, neighboring panels, repeated investigations and test outcomes.",
+    "changes": "Retrospective handoff over two existing sessions sorted by observed time. Selected source reads and test results only. Split long output at line boundaries, omitted repeats and gaps, normalized whitespace and added occasional public file labels. Only the handoff and one-event alternatives are authored.",
+    "competing_seq": 1013,
+    "reversal": "Raise the ceiling to 90 seconds. Assert a new timer of 80 seconds on the third failure.",
+    "redistribution": "cleared",
+    "redaction": "LoopX contributors, Apache-2.0. Modified excerpts from tool results matched to public source at ae534a5de3f8. Selected public test names and status summaries. Excluded prompts, commands, private paths, identifiers, nonmatching source and other payloads. See repository NOTICE and LICENSE-MIT."
+  }
+}
