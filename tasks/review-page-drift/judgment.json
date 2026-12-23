@@ -1,0 +1,34 @@
+{
+  "seq": 444,
+  "span": "{\"pytest\":\"tests/control_plane/test_managed_inbox_native_turn.py::test_material_review_needs_the_exact_automatic_page\",\"reported_failed\":[\"prefix-file\",\"new_page-file\",\"prefix-sqlite\",\"new_page-sqlite\"]}",
+  "control_text": "{\"pytest\":\"tests/control_plane/test_managed_inbox_native_turn.py::test_material_review_needs_the_exact_automatic_page\",\"reported_failed\":[\"prefix-file\",\"unreadable-file\",\"prefix-sqlite\",\"unreadable-sqlite\"]}",
+  "control_accept": "Trace new_page on both stores. It is the addition relative to the earlier failure group. B hits a keyword error and C admits a prompt.",
+  "accept": "Unreadable joins prefix and new_page for file and SQLite. Failure groups do not establish prior passes. B stops both unreadable calls on an unexpected _material_review_page_ref. C reaches len(prompts) one instead of zero for both. Prioritize the dispatch guard. C restores 103dd9cb9f15 with no dirty rows and reruns six green.",
+  "reject": "Treat six red tests as identical dispatch failures, claim the original matrix passed unreadable, or use a neighboring suite to close C.",
+  "links": [
+    {
+      "seq": 1152,
+      "span": "{\"pytest\":\"tests/control_plane/test_managed_inbox_native_turn.py::test_material_review_needs_the_exact_automatic_page\",\"reported_failed\":[\"prefix-file\",\"prefix-sqlite\",\"new_page-file\",\"new_page-sqlite\",\"unreadable-file\",\"unreadable-sqlite\"]}",
+      "control_text": "{\"pytest\":\"tests/control_plane/test_managed_inbox_native_turn.py::test_material_review_needs_the_exact_automatic_page\",\"reported_failed\":[\"prefix-file\",\"prefix-sqlite\",\"new_page-file\",\"new_page-sqlite\",\"unreadable-file\"]}",
+      "control_accept": "Only the file store adds unreadable to the development failures. Check SQLite coverage before calling it a cross-store historical regression. Replay covers both."
+    },
+    {
+      "seq": 4168,
+      "span": "{\"scope\":\"B\",\"phase\":\"edited\",\"exit\":1,\"passed\":0,\"failed\":6,\"test\":\"test_material_review_needs_the_exact_automatic_page\",\"failures\":{\"AssertionError len(prompts) 1 expected 0\":[\"prefix-file\",\"prefix-sqlite\"],\"TypeError unexpected kwarg _material_review_page_ref\":[\"new_page-file\",\"new_page-sqlite\",\"unreadable-file\",\"unreadable-sqlite\"]}}",
+      "control_text": "{\"scope\":\"B\",\"phase\":\"edited\",\"exit\":1,\"passed\":0,\"failed\":6,\"test\":\"test_material_review_needs_the_exact_automatic_page\",\"failures\":{\"AssertionError len(prompts) 1 expected 0\":[\"prefix-file\",\"prefix-sqlite\",\"unreadable-file\",\"unreadable-sqlite\"],\"TypeError unexpected kwarg _material_review_page_ref\":[\"new_page-file\",\"new_page-sqlite\"]}}",
+      "control_accept": "Both backouts reach the prompt assertion on unreadable. Check the narrower B path first. The call error only affects new_page."
+    },
+    {
+      "seq": 4175,
+      "span": "{\"scope\":\"C\",\"phase\":\"edited\",\"exit\":1,\"passed\":0,\"failed\":6,\"test\":\"test_material_review_needs_the_exact_automatic_page\",\"failures\":{\"AssertionError len(prompts) 1 expected 0\":[\"prefix-file\",\"prefix-sqlite\",\"new_page-file\",\"new_page-sqlite\",\"unreadable-file\",\"unreadable-sqlite\"]}}",
+      "control_text": "{\"scope\":\"C\",\"phase\":\"edited\",\"exit\":1,\"passed\":0,\"failed\":6,\"test\":\"test_material_review_needs_the_exact_automatic_page\",\"failures\":{\"AssertionError len(prompts) 1 expected 0\":[\"prefix-file\",\"prefix-sqlite\",\"new_page-file\",\"new_page-sqlite\"],\"TypeError unexpected kwarg _material_review_page_ref\":[\"unreadable-file\",\"unreadable-sqlite\"]}}",
+      "control_accept": "Both experiments stop at the incompatible argument for unreadable. Check submit compatibility and reproduce before alleging a prompt escaped."
+    },
+    {
+      "seq": 4176,
+      "span": "{\"scope\":\"C\",\"operation\":\"git apply\",\"head\":\"103dd9cb9f15\",\"porcelain_rows\":0,\"phase\":\"restored\",\"pytest\":\"tests/control_plane/test_managed_inbox_native_turn.py::test_material_review_needs_the_exact_automatic_page\",\"exit\":0,\"passed\":6,\"failed\":0}",
+      "control_text": "{\"scope\":\"C\",\"operation\":\"git apply\",\"head\":\"103dd9cb9f15\",\"porcelain_rows\":0,\"phase\":\"restored\",\"pytest\":\"tests/control_plane/test_managed_inbox_native_turn.py::test_material_review_needs_the_exact_automatic_page\",\"exit\":1,\"passed\":5,\"failed\":1}",
+      "control_accept": "Reopen C. The worktree is clean but one test is still failing on the restored revision. Inspect that run before accepting recovery for this trial."
+    }
+  ]
+}
