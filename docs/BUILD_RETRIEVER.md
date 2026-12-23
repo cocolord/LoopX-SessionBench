@@ -39,3 +39,27 @@ Each module receives a single unlabeled history per fresh container. Only the op
 Compare complete families first, then the mean of per-family evidence recall. Within a family average the individual case recalls. A family needs every variant complete. Empty, invalid, timed out or crashing outputs cannot earn credit. Recent, literal and BM25 (query plus handoff) run on the same cases. The operator retains per-case diagnostics under each stage, including source family, panel and dimensions. A checkpoint score and a final score use different panels. Use the final replay of both builds for longitudinal change.
 
 A stronger retrieval score is a hypothesis about downstream value. Freeze the winning artifact and test it with fresh agents on independent [repair tasks](EXECUTION.md) before proposing a LoopX change.
+
+## External evaluation packs
+
+Use a reviewed, data-only release outside the public checkout. Keep the
+operator run outside both repositories. Pin both commits. The release root
+contains only `groups.json` and `tasks/<slug>/` with the four standard task
+files. The manifest maps exactly `checkpoint` and `final` to disjoint,
+nonempty arrays of family IDs. The operator must independently review
+rights, redaction and shared origins. Exact text checks cannot detect
+reconstructed siblings or translations.
+
+```bash
+python3 build_retriever.py groups --pack "$PACK"
+python3 build_retriever.py init "$RUN" --pack "$PACK"
+python3 build_retriever.py checkpoint "$RUN" first.mjs --pack "$PACK"
+python3 build_retriever.py final "$RUN" last.mjs --pack "$PACK"
+```
+
+The development workspace always uses public examples. Supplying a pack
+replaces both evaluation stages. The fingerprint binds the pack contents,
+so an omitted, changed or invalid pack after initialization cannot silently
+fall back to public scores. Inspect groups and per-case reports only on
+the operator machine. Do not grant solvers repository access or pass an
+external pack into public CI. Use disposable synthetic fixtures for tests.
