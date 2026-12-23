@@ -1,9 +1,11 @@
 """Offline checks for the published seeds, author workflow and rejected inputs."""
 
+import io
 import json
 import shutil
 import tempfile
 import unittest
+from contextlib import redirect_stdout
 from pathlib import Path
 from unittest.mock import patch
 
@@ -35,6 +37,46 @@ class PublicTasks(unittest.TestCase):
                     sum(a != b for a, b in zip(history, removed, strict=True)), 1
                 )
 
+    def test_chain_size_counts_tools_after_latest_mark_in_history_order(self):
+        def mark(i):
+            return dict(seq=i, span=f"reading {i}", control_text="reading unknown")
+
+        for total, latest, expected in [(100, 50, True), (100, 51, False), (99, 49, False)]:
+            with self.subTest(total=total, latest=latest):
+                history = [
+                    dict(seq=i, session="s", kind="tool_result", text=f"reading {i}")
+                    for i in range(1, total + 1)
+                ]
+                history.append(dict(seq=total + 1, session="s", kind="handoff", text="next"))
+                gold = dict(mark(10), links=[mark(latest), mark(20)])
+                sample = ("ask", dict(query="reading"), history, gold)
+                with patch.object(bench, "load", return_value=sample), patch("builtins.print") as log:
+                    bench.check("example")
+                result = json.loads(log.call_args.args[0])
+                self.assertEqual(result["chain_tools_after"], total - latest)
+                self.assertEqual(result["chain_pilot_size"], expected)
+                self.assertEqual(result["pilot_size"], total >= 100)
+
+    def test_evidence_session_positions_follow_marks_and_reuse_session_ids(self):
+        history = [
+            dict(seq=i, session=session, kind=kind, text=f"reading {i}")
+            for i, (session, kind) in enumerate(
+                [("z", "request"), ("b", "tool_result"), ("a", "tool_result"),
+                 ("b", "tool_result"), ("z", "handoff")], 1
+            )
+        ]
+
+        def mark(i):
+            return dict(seq=i, span=f"reading {i}", control_text="reading unknown")
+
+        gold = dict(mark(4), links=[mark(2), mark(3)])
+        sample = ("ask", dict(query="reading"), history, gold)
+        with patch.object(bench, "load", return_value=sample), patch("builtins.print") as log:
+            bench.check("example")
+        result = json.loads(log.call_args.args[0])
+        self.assertEqual(result["sessions"], 3)
+        self.assertEqual(result["evidence_session_positions"], [2, 2, 3])
+
     def test_seed_rank_and_budget(self):
         for slug, index, rank in [("harbour-reading", 38, 7), ("gallery-walk", 46, 8)]:
             _, task, history, gold = bench.load(slug)
@@ -58,6 +100,17 @@ class PublicTasks(unittest.TestCase):
 
 
 class Authoring(unittest.TestCase):
+    def test_repetition_across_record_boundaries(self):
+        def counts(*texts):
+            return bench.word_5grams([{"text": text} for text in texts])
+
+        self.assertEqual(counts(), {"total": 0, "distinct": 0})
+        self.assertEqual(counts("a b c d"), counts())
+        rows = ["É b", "c d 1", "é b c", "d 1"]
+        self.assertEqual(counts(*rows), {"total": 6, "distinct": 5})
+        self.assertEqual(counts(*rows), counts("\n".join(rows)))
+        self.assertEqual(counts(*rows[:-1], "d 2"), {"total": 6, "distinct": 6})
+
     def setUp(self):
         scratch = tempfile.TemporaryDirectory()
         self.addCleanup(scratch.cleanup)
@@ -68,6 +121,59 @@ class Authoring(unittest.TestCase):
         replace = patch.object(bench, "TASKS", self.root)
         replace.start()
         self.addCleanup(replace.stop)
+
+    def test_tool_length_ranks_preserve_target_order_and_break_ties_by_seq(self):
+        history = [
+            dict(seq=1, kind="tool_result", text="文"),
+            dict(seq=2, kind="note", text="a"),
+            dict(seq=3, kind="tool_result", text="ab"),
+            dict(seq=4, kind="tool_result", text="z"),
+        ]
+        self.assertEqual(bench.tool_length_ranks(history, [3, 2, 4, 1]), [3, None, 2, 1])
+
+    def test_longest_ranks_replace_one_row_and_keep_earlier_ties(self):
+        history = [
+            dict(seq=1, kind="tool_result", text="文 字"),
+            dict(seq=2, kind="note", text="a long note is ignored"),
+            dict(seq=3, kind="tool_result", text="a\tb"),
+            dict(seq=4, kind="tool_result", text="long"),
+        ]
+        marks = [
+            dict(seq=4, control_text="x y z"),
+            dict(seq=2, control_text="note"),
+            dict(seq=3, control_text="a"),
+            dict(seq=1, control_text="same"),
+        ]
+        self.assertEqual(
+            bench.longest_tool_ranks(history, marks),
+            [
+                dict(chars=1, control_chars=1, words=3, control_words=1),
+                None,
+                dict(chars=3, control_chars=3, words=2, control_words=2),
+                dict(chars=2, control_chars=1, words=1, control_words=2),
+            ],
+        )
+
+    def test_check_counts_matching_events_on_each_side(self):
+        _, task, history, _ = bench.load(self.slug)
+        for offset, earlier, later in [(None, 2, 6), (1, 3, 6), (-2, 2, 7)]:
+            with self.subTest(offset=offset):
+                rows = history.copy()
+                if offset is not None:
+                    row = rows[offset]
+                    mention = " " + task["query"]
+                    rows[offset] = dict(row, text=row["text"] + mention * 2)
+                (self.folder / "history.jsonl").write_text(
+                    "".join(json.dumps(row) + "\n" for row in rows)
+                )
+                with redirect_stdout(io.StringIO()) as output:
+                    bench.check(self.slug)
+                result = json.loads(output.getvalue())
+                self.assertEqual(result["word_5grams"], bench.word_5grams(rows))
+                self.assertEqual(len(result["longest_tool_ranks"]), 1)
+                self.assertEqual(result["earlier_matches"], earlier)
+                self.assertEqual(result["later_matches"], later)
+                self.assertEqual(result["rank"], later + 1)
 
     def test_init_never_overwrites_or_escapes(self):
         bench.init("new-task")
@@ -115,13 +221,23 @@ class Authoring(unittest.TestCase):
         path.write_text("\n".join(lines))
         ask = self.folder / "instruction.md"
         original = ask.read_text()
-        for leak in (
-            "name" + "@" + "example.org",
-            "Decoder set the packet aside because its height scale was unrecognized.",
-        ):
+        judgment = self.folder / "judgment.json"
+        gold = json.loads(judgment.read_text())
+        for leak in ("name" + "@" + "example.org", gold["span"]):
             ask.write_text(original + leak)
             with self.assertRaises(ValueError):
                 bench.load(self.slug)
+
+        # Retain the single-sentence disclosure case with its original mark.
+        short = "Decoder set the packet aside because its height scale was unrecognized."
+        self.assertNotIn(short.casefold(), original.casefold())
+        self.assertNotIn(short.casefold(), gold["control_text"].casefold())
+        judgment.write_text(json.dumps(dict(gold, span=short)))
+        ask.write_text(original)
+        bench.load(self.slug)
+        ask.write_text(original + short)
+        with self.assertRaises(ValueError):
+            bench.load(self.slug)
 
     def test_dimensions_and_overlap(self):
         path = self.folder / "task.json"

@@ -1,0 +1,1 @@
+Our winter poster searches for Blue Orchard, Glass Kite and Lantern Room all came back empty. One archive ticket remains. Under the desk rule, which exact request should the courier take? Cite the records by sequence number, explain why the other options can wait and say what would change your choice.

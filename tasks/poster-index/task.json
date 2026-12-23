@@ -1,0 +1,15 @@
+{
+  "family": "poster-index",
+  "query": "Glass Kite",
+  "cutoff": 121,
+  "dimensions": [
+    {
+      "id": "supersession",
+      "criterion": "Identify which previous negative result lost its force when a new release changed the searchable set."
+    },
+    {
+      "id": "scope-binding",
+      "criterion": "Bind the winter posters to the correct numbered deposits, search receipt and live shelf."
+    }
+  ]
+}

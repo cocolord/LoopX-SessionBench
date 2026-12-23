@@ -19,6 +19,14 @@ Anyone can run the [public examples](../README.md), write one synthetic task wit
 
 For example, [the gallery task](../tasks/gallery-walk/) is public. Renaming its rooms or translating its handoff gives another development exercise. A private replication needs a separately selected problem.
 
+### When a case draws on two histories
+
+Suppose A asks which instrument was calibrated, B asks which shipment was delayed, and C uses both earlier decisions to choose a replacement. D uses the same report template for an unrelated incident. If C was used for tuning, holding out B would reuse evidence seen during development, even if the evaluation table now contains only A, B and D.
+
+1. Before assigning splits, the owner locally links cases that reuse a source decision or its evidence. Follow those links through other cases, including earlier drafts used for tuning. A file boundary, session restart or different task name cannot establish independence. A shared template alone does not establish overlap.
+2. Keep each connected group in one split. In the example, A, B and C form one development group. D can be assessed separately. Dropping C from the results cannot undo exposure.
+3. Count decisions and source groups separately. If scoring only A, B and D, report three decisions from two groups, assuming D is independent. Keep the source map local. Where disclosure is safe, distinguish owner-reported grouping from independent verification.
+
 ## Rotate the work
 
 1. **Author and agent.** Choose an authorized source or invent an example. Freeze the prefix before the next action. Explain the plausible wrong turn, what would change the decision and what would make the evidence stale. Use the [agent brief](../skills/loopx-sessionbench/SKILL.md).

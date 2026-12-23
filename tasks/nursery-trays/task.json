@@ -1,0 +1,11 @@
+{
+  "family": "nursery-trays",
+  "query": "Green basil",
+  "cutoff": 120,
+  "dimensions": [
+    {
+      "id": "experiment-validity",
+      "criterion": "Decide whether exclusion after assignment changes the watering decision under a fixed census rule."
+    }
+  ]
+}
