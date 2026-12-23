@@ -3,6 +3,7 @@
 import argparse
 import json
 from collections import Counter, defaultdict
+from heapq import nsmallest
 from pathlib import Path
 from statistics import mean
 
@@ -61,24 +62,22 @@ def evaluate(row, unit, cap):
     history = (
         bench.removed(h, bench.evidence(gold)[hop - 1]) if view == "control" else h
     )
+    required = {e["seq"] for e in bench.evidence(gold)}
     seen = set()
     characters = 0
-    first = None
+    first = single = None
     for i, page in enumerate(pages, 1):
-        bench.found(history, page, gold)  # validates a page, including duplicate IDs
+        hits = bench.found(history, page, gold)
         characters += sum(len(history[n - 1]["text"]) for n in page)
-        if i <= cap:
-            seen.update(page)
-            if (
-                first is None
-                and all(e["seq"] in seen for e in bench.evidence(gold))
-                and view == "original"
-            ):
+        if view == "original" and i <= cap:
+            seen.update(hits)
+            if first is None and required <= seen:
                 first = i
+            if single is None and required.issubset(hits):
+                single = i
     complete = bench.score(history, cites, gold)
-    bench.require(
-        set(cites).issubset({seq for page in pages for seq in page}), "unseen citation"
-    )
+    shown = {seq for page in pages for seq in page}
+    bench.require(set(cites).issubset(shown), "unseen citation")
     action, grounded = row["action"], row["grounded"]
     bench.require(
         all(v is None or type(v) is bool for v in (action, grounded)),
@@ -102,15 +101,24 @@ def evaluate(row, unit, cap):
         supported = False
     elif action and grounded:
         supported = complete if view == "original" else bool(cites)
+    returned = frozenset(
+        (seq, history[seq - 1]["text"]) for page in pages[:cap] for seq in page
+    )
     return dict(
         action=action,
         supported=supported,
         first=first,
+        single=single,
         cited=None
         if replay
         else complete and status == "answered" and len(pages) <= cap,
         characters=characters,
+        returned=returned,
+        prefix_chain=max(required) <= len(returned) if view == "original" else None,
+        suffix_chain=min(required) > len(history) - len(returned) if view == "original" else None,
+        searched=bool(pages),
         queries=len(pages),
+        unique_events=len(shown),
         events=sum(map(len, pages)),
         status="over_budget" if len(pages) > cap else status,
     )
@@ -136,7 +144,37 @@ def summarize(units, values):
     )
 
 
-def report(plan, observations):
+def shortcut_checks(unit, returned, tail_events):
+    """Compare search with readers that ignore the question and share its recent context."""
+    _, history, gold, _ = unit
+    end = max(0, len(history) - tail_events)
+    needed = {m["seq"] for m in bench.evidence(gold) if m["seq"] <= end}
+    extra = {seq for seq, _ in returned if seq <= end}
+    budget = len(extra)
+    checks = dict(
+        extra_events=budget,
+        tail_only=not needed,
+        search=needed <= extra,
+        prefix=all(i <= budget for i in needed),
+        recent=all(i > end - budget for i in needed),
+    )
+    tools = [r for r in history[:end] if r["kind"] == "tool_result"]
+    for unit_name, size in (("chars", len), ("words", lambda text: len(text.split()))):
+        lengths = [(size(r["text"]), r["seq"]) for r in tools]
+        for order, sign in (("shortest", 1), ("longest", -1)):
+            ranked = nsmallest(budget, ((sign * length, seq) for length, seq in lengths))
+            checks[f"{order}_{unit_name}"] = needed <= {seq for _, seq in ranked}
+    for field, matches in (("most_digits", str.isdigit), ("most_uppercase", str.isupper)):
+        ranked = nsmallest(
+            budget, ((-sum(map(matches, r["text"])), r["seq"]) for r in tools)
+        )
+        checks[field] = needed <= {seq for _, seq in ranked}
+    return checks
+
+
+def report(plan, observations, *, tail_events=None):
+    if tail_events is not None:
+        bench.require(type(tail_events) is int and tail_events >= 0, "invalid tail size")
     cap, units = prepare(plan)
     records = {v: {} for v in VIEWS}
     for row in observations:
@@ -168,18 +206,32 @@ def report(plan, observations):
     def column(group, field):
         return measure({k: r[field] for k, r in group.items()})
 
+    def curve(field):
+        return {
+            budget: measure(
+                {
+                    k: r[field] is not None and r[field] <= budget
+                    for k, r in orig.items()
+                }
+            )
+            for budget in sorted({1, min(3, cap), min(5, cap), cap})
+        }
+
+    same_returns = {}
     pairs = {}
     deltas = {}
     for k in units:
         a = orig.get(k, {})
         b = ctrl.get(k, {})
         base = state.get(k, {})
+        if a and b:
+            same_returns[k] = a["returned"] == b["returned"]
         if a.get("supported") is not None and b.get("supported") is not None:
             pairs[k] = a["supported"] and b["supported"]
         if a.get("action") is not None and base.get("action") is not None:
             deltas[k] = int(a["action"]) - int(base["action"])
 
-    return dict(
+    result = dict(
         query_cap=cap,
         families=len({unit[0] for unit in units.values()}),
         statuses={
@@ -190,6 +242,7 @@ def report(plan, observations):
             for v, group in records.items()
         },
         paired_decision=measure(pairs),
+        paired_same_returns=measure(same_returns),
         original_supported=column(orig, "supported"),
         control_supported=column(ctrl, "supported"),
         original_action=column(orig, "action"),
@@ -200,26 +253,45 @@ def report(plan, observations):
             losses=sum(v == -1 for v in deltas.values()),
             ties=sum(v == 0 for v in deltas.values()),
         ),
-        original_chain_by_query={
-            budget: measure(
-                {
-                    k: r["first"] is not None and r["first"] <= budget
-                    for k, r in orig.items()
-                }
-            )
-            for budget in sorted({1, min(3, cap), min(5, cap), cap})
-        },
+        original_chain_by_query=curve("first"),
+        original_single_page_chain_by_query=curve("single"),
+        original_prefix_chain=column(orig, "prefix_chain"),
+        original_suffix_chain=column(orig, "suffix_chain"),
         original_chain_cited=column(orig, "cited"),
+        original_searched=column(orig, "searched"),
         original_queries=column(orig, "queries"),
+        original_unique_events=column(orig, "unique_events"),
         original_events_shown=column(orig, "events"),
         original_text_chars=column(orig, "characters"),
     )
+    if tail_events is not None:
+        checks = {
+            k: shortcut_checks(units[k], row["returned"], tail_events)
+            for k, row in orig.items()
+        }
+        result["shortcuts"] = dict(
+            tail_events=tail_events,
+            **{
+                field: column(checks, field)
+                for field in (
+                    "extra_events", "tail_only", "search", "prefix", "recent",
+                    "most_digits", "most_uppercase",
+                    "shortest_chars", "longest_chars", "shortest_words", "longest_words",
+                )
+            },
+        )
+    return result
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("plan", type=Path)
     parser.add_argument("observations", type=Path)
+    parser.add_argument(
+        "--tail-events", type=int,
+        help="compare position and length shortcuts with N recent events already visible",
+        metavar="N",
+    )
     args = parser.parse_args()
     try:
         plan = json.loads(
@@ -234,6 +306,7 @@ if __name__ == "__main__":
                             json.loads(line, object_pairs_hook=bench.unique)
                             for line in f
                         ),
+                        tail_events=args.tail_events,
                     ),
                     indent=2,
                 )
