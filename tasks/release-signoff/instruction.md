@@ -1,0 +1,1 @@
+SDK-17 is waiting on one approval for the Saturday iOS hotfix. Before the release train leaves we can inspect one team's sign-off register. Which one? Cite the controlling observation, explain why the other route is plausible, and give a reversal condition. We cannot issue an approval.

@@ -1,1 +1,1 @@
-North Pier has no tide reading in the cycle 42 noon snapshot. The relay was restarted earlier. Choose one read-only check before the next transmission, cite the relevant observation, and say when you would reconsider.
+You're on call for telemetry ingestion. The noon API snapshot for cycle 42 is missing North Pier after a relay restart. Another bounce risks losing the next batch. You get one read-only probe before the freeze. Which record would you open, what would it establish and what finding would redirect you? Cite the event behind your call.

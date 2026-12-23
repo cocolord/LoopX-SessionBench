@@ -1,0 +1,8 @@
+{
+  "seq": 3,
+  "span": "SDK-17 Sat iOS hotfix | signed, active delegation to Release Security.",
+  "control_text": "SDK-17 Sat iOS hotfix | unsigned draft delegation to Release Security.",
+  "control_accept": "Check Platform under the standing order because an unsigned change cannot delegate approval.",
+  "accept": "Inspect Release Security for this build. The standing order permits a signed exception and the active one matches both platform and window. A withdrawal restores Platform.",
+  "reject": "Use cached reminders, another operating system or the Friday approval as current authority."
+}

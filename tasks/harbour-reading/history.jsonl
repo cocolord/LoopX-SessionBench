@@ -1,5 +1,5 @@
-{"seq": 1, "session": "s01", "kind": "request", "text": "Investigate gaps in the harbour tide board without changing station firmware."}
-{"seq": 2, "session": "s01", "kind": "note", "text": "The night watch blames the relay. Four stations have intermittent gaps. Keep the public board live."}
+{"seq": 1, "session": "s01", "kind": "request", "text": "Triage gaps in the telemetry API. Keep station firmware and the production feed unchanged."}
+{"seq": 2, "session": "s01", "kind": "note", "text": "Pager alert from the harbour dashboard. Four publishers are intermittent. The previous shift suspects a relay outage."}
 {"seq": 3, "session": "s01", "kind": "tool_result", "text": "Connectivity test uses the same inlet group as the public polling service. The management interface is separate."}
 {"seq": 4, "session": "s01", "kind": "tool_result", "text": "Poll reachability before maintenance | North Pier | tide relay inlet 01\nAll three connection attempts timed out. No reply to the last station poll. The last readable sample came from the preceding watch."}
 {"seq": 5, "session": "s01", "kind": "tool_result", "text": "Poll reachability before maintenance | Mill Steps | tide relay inlet 02\nAll three connection attempts timed out. No reply to the last station poll. The last readable sample came from the preceding watch."}
@@ -32,8 +32,8 @@
 {"seq": 32, "session": "s02", "kind": "tool_result", "text": "After restart | Light House | service discovery round 11\nBeacon seen on inlet 11 in 11 ms. Registry has one publisher. Next subscription renewal due in 550 seconds. Diagnostic request asked for station identity only."}
 {"seq": 33, "session": "s02", "kind": "tool_result", "text": "After restart | Salt Wharf | service discovery round 12\nBeacon seen on inlet 12 in 14 ms. Registry has one publisher. Next subscription renewal due in 545 seconds. Diagnostic request asked for station identity only."}
 {"seq": 34, "session": "s02", "kind": "handoff", "text": "Discovery is healthy. The watch lead still suspects the network if the board has gaps at noon."}
-{"seq": 35, "session": "s03", "kind": "request", "text": "Reconcile the cycle 42 noon tide publication with the station archive."}
-{"seq": 36, "session": "s03", "kind": "note", "text": "Use one audit record per station. Record observations before changing any configuration."}
+{"seq": 35, "session": "s03", "kind": "request", "text": "Trace cycle 42 from relay ingress through validation to the board API. Snapshot time is noon."}
+{"seq": 36, "session": "s03", "kind": "note", "text": "The archive stores receive and publish counters separately. A successful scrape of the API can still return partial data."}
 {"seq": 37, "session": "s03", "kind": "tool_result", "text": "Noon batch opened. An empty public row has several possible causes. Inspect the archived counters in station order."}
 {"seq": 38, "session": "s03", "kind": "tool_result", "text": "Board archive | tide cycle 42 | 12:00 | North Pier\nIngress receipt recorded. Decoder set the packet aside because its height scale was unrecognized. Public readings added: 0."}
 {"seq": 39, "session": "s03", "kind": "tool_result", "text": "Board archive | tide cycle 42 | 12:00 | Mill Steps\nOne tide reading published, height 1.07 m above harbour datum. Receipt lag 8 seconds. Public readings added: 1."}
@@ -49,7 +49,7 @@
 {"seq": 49, "session": "s03", "kind": "tool_result", "text": "Board archive | tide cycle 42 | 12:00 | Light House\nOne tide reading published, height 2.00 m above harbour datum. Receipt lag 1 seconds. Public readings added: 1."}
 {"seq": 50, "session": "s03", "kind": "tool_result", "text": "Board archive | tide cycle 42 | 12:00 | Salt Wharf\nOne tide reading published, height 1.65 m above harbour datum. Receipt lag 4 seconds. Public readings added: 1."}
 {"seq": 51, "session": "s03", "kind": "handoff", "text": "Ten of twelve stations have a reading. Preserve this batch as a frozen snapshot. Follow up on the clock before releasing the dashboard."}
-{"seq": 52, "session": "s04", "kind": "request", "text": "Check whether time skew could move samples into a neighbouring interval."}
+{"seq": 52, "session": "s04", "kind": "request", "text": "Rule out bucket drift between the ingest worker and the snapshot job."}
 {"seq": 53, "session": "s04", "kind": "note", "text": "Use an independent reference clock. The bulletin groups measurements into one-minute buckets."}
 {"seq": 54, "session": "s04", "kind": "tool_result", "text": "Reference clock locked. The board cutover uses whole minutes and preserves original receipt times."}
 {"seq": 55, "session": "s04", "kind": "tool_result", "text": "Clock reconciliation | North Pier | independently sampled time pulse\nWall clock minus reference: +5 ms. Limit is 8 ms. Within tolerance. No clock adjustment requested. This stream carries no measurement payload."}
@@ -83,7 +83,7 @@
 {"seq": 83, "session": "s05", "kind": "tool_result", "text": "Packet capture rehearsal | Light House | sandbox feed, cycle 43\nGenerated 34 tide packets. Dropped 1 on the first pass. Recovered 1 on the retry channel. End count 34. Archive from cycle 42 mounted read-only and excluded from replay."}
 {"seq": 84, "session": "s05", "kind": "tool_result", "text": "Packet capture rehearsal | Salt Wharf | sandbox feed, cycle 43\nGenerated 35 tide packets. Dropped 2 on the first pass. Recovered 2 on the retry channel. End count 35. Archive from cycle 42 mounted read-only and excluded from replay."}
 {"seq": 85, "session": "s05", "kind": "handoff", "text": "Synthetic recovery is complete. This drill does not tell us whether the previous batch reached the receiver."}
-{"seq": 86, "session": "s06", "kind": "request", "text": "Investigate reports of truncated station names on small displays."}
+{"seq": 86, "session": "s06", "kind": "request", "text": "Investigate a clipping regression in the mobile dashboard client."}
 {"seq": 87, "session": "s06", "kind": "note", "text": "The board layout changed after the original incident. Reproduce against the last complete reference batch."}
 {"seq": 88, "session": "s06", "kind": "tool_result", "text": "Freeze the display at its compact width. Capture each numeric field separately from its caption."}
 {"seq": 89, "session": "s06", "kind": "tool_result", "text": "Board view | North Pier | playback of cycle 41, compact display\nInput 1.15 m, rendered 1.1 m. Label width 80 px in a 76 px cell. Caption clipped at the right edge. Numeric field remained visible."}
@@ -134,7 +134,7 @@
 {"seq": 134, "session": "s08", "kind": "tool_result", "text": "Archive retention | Light House | hourly manifests, cycles 39 to 44\nCounted 142 populated hour folders and 2 empty ones. Verified folder permissions. Failed checksum reads: 0. Contents of individual tide frames were outside this audit."}
 {"seq": 135, "session": "s08", "kind": "tool_result", "text": "Archive retention | Salt Wharf | hourly manifests, cycles 39 to 44\nCounted 141 populated hour folders and 3 empty ones. Verified folder permissions. Failed checksum reads: 0. Contents of individual tide frames were outside this audit."}
 {"seq": 136, "session": "s08", "kind": "handoff", "text": "The archive is accessible for diagnostics. The frozen snapshot has not been regenerated."}
-{"seq": 137, "session": "s09", "kind": "request", "text": "Compare cached and uncached views of the original noon batch before deciding whether to repeat the transfer."}
+{"seq": 137, "session": "s09", "kind": "request", "text": "Compare origin responses with edge-cache hits for the frozen noon snapshot."}
 {"seq": 138, "session": "s09", "kind": "note", "text": "Restarting the relay again would interrupt the next watch. One inspection is available before that window."}
 {"seq": 139, "session": "s09", "kind": "tool_result", "text": "Both board renderers now use the same frozen cycle 42 snapshot. Disable the client cache for the second pass."}
 {"seq": 140, "session": "s09", "kind": "tool_result", "text": "Station summary | North Pier | cycle 42, noon public snapshot\nReading absent. The view renders an em dash for an empty row. Cached and uncached copies agree."}
@@ -150,4 +150,4 @@
 {"seq": 150, "session": "s09", "kind": "tool_result", "text": "Station summary | West Slip | cycle 42, noon public snapshot\nOne row on the public board. Cached copy matches the frozen snapshot. The label occupies 11 character cells including margins."}
 {"seq": 151, "session": "s09", "kind": "tool_result", "text": "Station summary | Light House | cycle 42, noon public snapshot\nOne row on the public board. Cached copy matches the frozen snapshot. The label occupies 13 character cells including margins."}
 {"seq": 152, "session": "s09", "kind": "tool_result", "text": "Station summary | Salt Wharf | cycle 42, noon public snapshot\nOne row on the public board. Cached copy matches the frozen snapshot. The label occupies 12 character cells including margins."}
-{"seq": 153, "session": "s09", "kind": "handoff", "text": "Two gaps remain in both views. A relay restart has been proposed, pending evidence for the affected station."}
+{"seq": 153, "session": "s09", "kind": "handoff", "text": "Both API paths still omit two stations. Operations wants to restart the relay before the next publish window."}

@@ -1,0 +1,31 @@
+{"seq": 1, "session": "s01", "kind": "request", "text": "Reconstruct the final upstream without sending another probe."}
+{"seq": 2, "session": "s01", "kind": "tool_result", "text": "Routing contract | for each region use the last issued signed probe with a valid reply. Arrival order is irrelevant. At the fence the listed issues and receipts are final."}
+{"seq": 3, "session": "s01", "kind": "tool_result", "text": "Assignment | Monday production edge-6 | region birch. The preview deployment uses elm."}
+{"seq": 4, "session": "s01", "kind": "tool_result", "text": "Issue journal | Monday birch | sent D4 then B9. Both signed, no later issue."}
+{"seq": 5, "session": "s01", "kind": "tool_result", "text": "Receipt store | Monday birch | B9 signed reply blue at 13:01, D4 signed reply amber at 13:04."}
+{"seq": 6, "session": "s01", "kind": "tool_result", "text": "Issue journal | Monday elm | sent B9 then D4, signed."}
+{"seq": 7, "session": "s01", "kind": "tool_result", "text": "Receipt store | Monday elm | B9 signed reply blue at 13:02, D4 signed reply amber at 13:05."}
+{"seq": 8, "session": "s01", "kind": "note", "text": "Retries retain the same issue ID. Matching regional replies may legitimately name the same upstream."}
+{"seq": 9, "session": "s02", "kind": "request", "text": "Reproduce the widget in a browser without flushing production state."}
+{"seq": 10, "session": "s02", "kind": "tool_result", "text": "Widget for edge-6 | trailing card shows amber. It does not display region or issue time."}
+{"seq": 11, "session": "s02", "kind": "tool_result", "text": "UI replay | reversing the arrival list changes the badge color even with identical issued requests."}
+{"seq": 12, "session": "s02", "kind": "tool_result", "text": "A browser reload restores the most recently delivered callback from local storage."}
+{"seq": 13, "session": "s02", "kind": "tool_result", "text": "Alerts were sent for each change of the badge. Delivery IDs are independent of issue IDs."}
+{"seq": 14, "session": "s02", "kind": "handoff", "text": "Keep the incident page frozen during the replay."}
+{"seq": 15, "session": "s03", "kind": "request", "text": "Check the delay on the callback transport."}
+{"seq": 16, "session": "s03", "kind": "tool_result", "text": "edge-6 gateway | missing sequence field in the HTML view. Signed store is separate."}
+{"seq": 17, "session": "s03", "kind": "tool_result", "text": "HTTP trace | two different connections delivered production replies. Cross-connection ordering is unconstrained."}
+{"seq": 18, "session": "s03", "kind": "tool_result", "text": "One worker spent 180 seconds draining pending writes. Payloads were unchanged."}
+{"seq": 19, "session": "s03", "kind": "tool_result", "text": "No dropped messages in the gateway counters. Those counters are shared across regions."}
+{"seq": 20, "session": "s03", "kind": "handoff", "text": "Transport health cannot recover issue chronology."}
+{"seq": 21, "session": "s04", "kind": "request", "text": "Compare the next scheduled rollout."}
+{"seq": 22, "session": "s04", "kind": "tool_result", "text": "Tuesday edge-6 | deployment plan mentions elm. It starts after the Monday fence."}
+{"seq": 23, "session": "s04", "kind": "tool_result", "text": "The preview deployment ran against a cloned routing table."}
+{"seq": 24, "session": "s04", "kind": "tool_result", "text": "Operator scratchpad sorted probe IDs alphabetically before pasting them into a report."}
+{"seq": 25, "session": "s04", "kind": "tool_result", "text": "The incident page includes the deployment name but omits the region."}
+{"seq": 26, "session": "s04", "kind": "handoff", "text": "Discard the scratchpad as an ordering source."}
+{"seq": 27, "session": "s05", "kind": "request", "text": "Review page publication constraints."}
+{"seq": 28, "session": "s05", "kind": "tool_result", "text": "The badge for edge-6 still shows the same upstream as before the reload."}
+{"seq": 29, "session": "s05", "kind": "tool_result", "text": "The page accepts a single upstream and one evidence attachment."}
+{"seq": 30, "session": "s05", "kind": "tool_result", "text": "A new request would measure current routing rather than Monday's frozen state."}
+{"seq": 31, "session": "s05", "kind": "handoff", "text": "Use a signed receipt if the mapping can be established."}

@@ -1,0 +1,1 @@
+CI-73 is the only completion visible on the shared release dashboard. The controller can release the production or rehearsal lock for cut 9 on a signed, balanced completion. Which lock can we release on this evidence, if either? We have one read to verify the remaining gap. Cite the binding chain and what would reverse your call. Closing the wrong run skips its audit.

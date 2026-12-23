@@ -1,0 +1,1 @@
+After two failed builds, lane K shows LIMIT. Moss is at the head and Rush is waiting behind it. We can perform one read-only check before the next scheduler tick. Which fact should we verify first, and what would switch the decision? Cite the rules. This shift cannot submit or retry jobs.

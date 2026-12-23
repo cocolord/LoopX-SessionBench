@@ -1,0 +1,22 @@
+{
+  "family": "loom-restart",
+  "query": "lane K",
+  "cutoff": 30,
+  "dimensions": [
+    {
+      "id": "retry-policy",
+      "criterion": "Determine which job exhausted its allowance."
+    },
+    {
+      "id": "scope-binding",
+      "criterion": "Verify whether the ordering exception applies independently."
+    }
+  ],
+  "trajectory": {
+    "panel": "core",
+    "preserved": "Exhaustion, sibling eligibility and a separate ordering gate.",
+    "changes": "New service and identifiers. Condensed intervening work and regrouped sessions. All events invented.",
+    "competing_seq": 2,
+    "reversal": "Replace the exception with mandatory FIFO. Keep both waiting and check resolution of the head hold."
+  }
+}

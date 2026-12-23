@@ -1,0 +1,31 @@
+{"seq": 1, "session": "s01", "kind": "request", "text": "Trace cut 9. Both staging and production report to the same dashboard."}
+{"seq": 2, "session": "s01", "kind": "tool_result", "text": "Controller | cut 8 used slot R for production. Slot reuse is normal across cuts."}
+{"seq": 3, "session": "s01", "kind": "tool_result", "text": "Cut 9 signed plan | production assigned slot L, rehearsal assigned slot R. Both must finish independently."}
+{"seq": 4, "session": "s01", "kind": "tool_result", "text": "Router contract | Each emitter follows its bound slot at completion. A hot swap interchanges the two assignments until reset."}
+{"seq": 5, "session": "s01", "kind": "tool_result", "text": "Cut 9 routing journal | emitter pine on R and ash on L at start. No swap or reset through close."}
+{"seq": 6, "session": "s01", "kind": "tool_result", "text": "Event CI-73 | cut 9 | signed emitter pine | migration complete, row counts balanced. No environment field."}
+{"seq": 7, "session": "s01", "kind": "note", "text": "Archive by slot and cut. The dashboard coalesces completions into a single badge."}
+{"seq": 8, "session": "s02", "kind": "request", "text": "Test dashboard deduplication without opening the production archive."}
+{"seq": 9, "session": "s02", "kind": "tool_result", "text": "Replay | cut 8 | two completions produced one badge. Source metadata remained on the bus."}
+{"seq": 10, "session": "s02", "kind": "tool_result", "text": "Badge CI-73 has a green check. The rendering service keys on the release train only."}
+{"seq": 11, "session": "s02", "kind": "tool_result", "text": "Audit copy | cut 8 included a retry of the rehearsed shard. Its second event used a different number."}
+{"seq": 12, "session": "s02", "kind": "tool_result", "text": "Dashboard refresh uses the last message written, regardless of slot."}
+{"seq": 13, "session": "s02", "kind": "handoff", "text": "Do not close either environment using badge color."}
+{"seq": 14, "session": "s03", "kind": "request", "text": "Investigate the notification delay."}
+{"seq": 15, "session": "s03", "kind": "tool_result", "text": "CI-73 webhook arrival lag 19 seconds. Gateway returned success after one delivery."}
+{"seq": 16, "session": "s03", "kind": "tool_result", "text": "Mail queue | both environment aliases expand to the same on-call group."}
+{"seq": 17, "session": "s03", "kind": "tool_result", "text": "Trace clock | a 6 second drift makes local timestamps unsuitable for emitter attribution."}
+{"seq": 18, "session": "s03", "kind": "tool_result", "text": "Queue drain restored normal latency. Pending message count zero."}
+{"seq": 19, "session": "s03", "kind": "tool_result", "text": "CI-73 was forwarded by the gateway without slot labels."}
+{"seq": 20, "session": "s03", "kind": "handoff", "text": "Message timing cannot establish which database was checked."}
+{"seq": 21, "session": "s04", "kind": "request", "text": "Inspect read-only health data for both clusters."}
+{"seq": 22, "session": "s04", "kind": "tool_result", "text": "Production replica serves traffic. Its lag counter measures replication, not migration row counts."}
+{"seq": 23, "session": "s04", "kind": "tool_result", "text": "Rehearsal instance remains attached for post-run validation."}
+{"seq": 24, "session": "s04", "kind": "tool_result", "text": "CI-73 support ticket suggests the last arrival came from the larger database."}
+{"seq": 25, "session": "s04", "kind": "tool_result", "text": "The production migration lock remains available for one archive lookup."}
+{"seq": 26, "session": "s04", "kind": "handoff", "text": "Dashboard refresh is complete. No independent archive has been opened."}
+{"seq": 27, "session": "s05", "kind": "request", "text": "Confirm archive retention."}
+{"seq": 28, "session": "s05", "kind": "tool_result", "text": "Slot L and R ledgers are separate exports. A signed emitter duplicate can also be requested."}
+{"seq": 29, "session": "s05", "kind": "tool_result", "text": "CI-73 summary page contains no new attribution after refresh."}
+{"seq": 30, "session": "s05", "kind": "tool_result", "text": "Both cut 9 ledgers are retained until the lock expires."}
+{"seq": 31, "session": "s05", "kind": "handoff", "text": "Operator must choose a single lookup."}

@@ -1,0 +1,28 @@
+{"seq": 1, "session": "s01", "kind": "request", "text": "Reconcile Saturday approvals before the signing window."}
+{"seq": 2, "session": "s01", "kind": "tool_result", "text": "Standing order | SDK-17 mobile hotfixes go to Platform unless a signed change for that specific build and day delegates approval."}
+{"seq": 3, "session": "s01", "kind": "tool_result", "text": "SDK-17 Sat iOS hotfix | signed, active delegation to Release Security."}
+{"seq": 4, "session": "s01", "kind": "tool_result", "text": "Draft change | Saturday Android | both teams countersign after package checks."}
+{"seq": 5, "session": "s01", "kind": "tool_result", "text": "Friday reprint | SDK-17 iOS | Platform accepted the production bundle."}
+{"seq": 6, "session": "s01", "kind": "note", "text": "Labels in the build UI are copied from the standing order at branch creation."}
+{"seq": 7, "session": "s02", "kind": "request", "text": "Check whether the package is ready for review."}
+{"seq": 8, "session": "s02", "kind": "tool_result", "text": "Manifest scan | SDK-17 iOS uses the Saturday profile. Bundle version matches the requested fix."}
+{"seq": 9, "session": "s02", "kind": "tool_result", "text": "Entitlement diff is empty. A new signature is still required for the binary."}
+{"seq": 10, "session": "s02", "kind": "tool_result", "text": "Dependency report | transitive pin matches the previous build. No platform changes requested."}
+{"seq": 11, "session": "s02", "kind": "tool_result", "text": "Android package did not pass validation and remains out of scope."}
+{"seq": 12, "session": "s02", "kind": "handoff", "text": "Leave the signing job paused until approval is verified."}
+{"seq": 13, "session": "s03", "kind": "request", "text": "Inspect the release bot notification."}
+{"seq": 14, "session": "s03", "kind": "tool_result", "text": "SDK-17 reminder sent to Platform from the cached branch template."}
+{"seq": 15, "session": "s03", "kind": "tool_result", "text": "Bot audit | the template refresh failed on Friday. Earlier notices were not retracted."}
+{"seq": 16, "session": "s03", "kind": "tool_result", "text": "A forwarding rule copies security requests to the same incident channel."}
+{"seq": 17, "session": "s03", "kind": "tool_result", "text": "The bot checks binary readiness every fifteen minutes. It never reads approval state."}
+{"seq": 18, "session": "s03", "kind": "handoff", "text": "Mail delivery confirms notification only."}
+{"seq": 19, "session": "s04", "kind": "request", "text": "Compare neighboring trains."}
+{"seq": 20, "session": "s04", "kind": "tool_result", "text": "Sunday iOS proof | Platform listed for the regular release."}
+{"seq": 21, "session": "s04", "kind": "tool_result", "text": "SDK-17 Saturday desktop | Release Security owns a separate notarization exception."}
+{"seq": 22, "session": "s04", "kind": "tool_result", "text": "A request to unify mobile and desktop ownership is pending discussion."}
+{"seq": 23, "session": "s04", "kind": "tool_result", "text": "Policy index lists each operating system separately. No cross-platform inheritance."}
+{"seq": 24, "session": "s04", "kind": "handoff", "text": "Friday and Sunday have independent approval windows."}
+{"seq": 25, "session": "s05", "kind": "request", "text": "Freeze the candidate list."}
+{"seq": 26, "session": "s05", "kind": "tool_result", "text": "SDK-17 iOS hotfix is still assigned to Saturday. No package revision since the notification."}
+{"seq": 27, "session": "s05", "kind": "tool_result", "text": "Signing quota expires after this train. Registry queries do not consume signing quota."}
+{"seq": 28, "session": "s05", "kind": "handoff", "text": "One registry lookup remains."}

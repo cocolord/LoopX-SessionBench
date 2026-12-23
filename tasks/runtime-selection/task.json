@@ -1,0 +1,22 @@
+{
+  "family": "kiln-recipes",
+  "query": "Wren",
+  "cutoff": 26,
+  "dimensions": [
+    {
+      "id": "provenance",
+      "criterion": "Distinguish the active source from its installed alternatives."
+    },
+    {
+      "id": "experiment-validity",
+      "criterion": "Limit inference from a clean build to its actual inputs."
+    }
+  ],
+  "trajectory": {
+    "panel": "core",
+    "preserved": "An isolated success, two viable sources and a surviving stale-table explanation.",
+    "changes": "New service and identifiers. Condensed intervening work and regrouped sessions. All events invented.",
+    "competing_seq": 11,
+    "reversal": "Replace the selected source with image v2.4. Trace the local table load for that run."
+  }
+}

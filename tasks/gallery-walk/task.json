@@ -11,5 +11,12 @@
       "id": "provenance",
       "criterion": "Trace the map actually used by the second walk."
     }
-  ]
+  ],
+  "trajectory": {
+    "panel": "core",
+    "preserved": "Successful import, per-destination audit, unchanged route, unrelated training run and rounding investigation.",
+    "changes": "Reframed synthetic incident as a service handoff. Retained legacy session boundaries and repeated batch reports.",
+    "competing_seq": 51,
+    "reversal": "If the loaded diff confirms all four new coordinates, inspect the solver trace for an unaffected route."
+  }
 }
