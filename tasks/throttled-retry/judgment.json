@@ -1,0 +1,22 @@
+{
+  "seq": 63,
+  "span": "import type { StewardDispatchService, StewardTaskRecord } from './steward-dispatch.js';\nimport type { GeneralSettings, ThreadManager, ThreadView } from './threads.js';\nimport { isWithinWorkdirs } from './workdirs.js';\nconst execFileAsync = promisify(execFile);\nexport const MAX_TRANSIENT_RETRIES = 4;",
+  "control_text": "import type { StewardDispatchService, StewardTaskRecord } from './steward-dispatch.js';\nimport type { GeneralSettings, ThreadManager, ThreadView } from './threads.js';\nimport { isWithinWorkdirs } from './workdirs.js';\nconst execFileAsync = promisify(execFile);\nexport const MAX_TRANSIENT_RETRIES = 1;",
+  "control_accept": "One retry exhausts the limit. Verify exhaustion and escalate instead of waiting on an automatic timer or duplicating a send.",
+  "accept": "Wait and inspect next_retry_at. One is below four. A distinct failed turn and empty timer schedule the current count. The throttled attempt-one expectation is 120 seconds, due at 12:02:00. A due timer does not prove execution. A count-zero call would warrant checking overdue dispatch.",
+  "reject": "Resend at 65 seconds, use the first 429 delay or treat a due timestamp as execution.",
+  "links": [
+    {
+      "seq": 368,
+      "span": "apps/workbench/packages/daemon/src/steward-supervision.ts\nif (state.retry_count < MAX_TRANSIENT_RETRIES) {\nif (!state.next_retry_at && !sameFailedTurn) {\nconst delayMs = computeTransientRetryDelayMs(state.retry_count, cls.throttled);\nstate.next_retry_at = new Date(nowMs + delayMs).toISOString();\nstate.alert_kind = null;\nstate.alert_turn_id = null;",
+      "control_text": "apps/workbench/packages/daemon/src/steward-supervision.ts\nif (state.retry_count < MAX_TRANSIENT_RETRIES) {\nif (!state.next_retry_at && !sameFailedTurn) {\nconst delayMs = computeTransientRetryDelayMs(0, cls.throttled);\nstate.next_retry_at = new Date(nowMs + delayMs).toISOString();\nstate.alert_kind = null;\nstate.alert_turn_id = null;",
+      "control_accept": "The scanner passes zero, so the timer is due at 12:01. Check the pending timer and dispatch ledger now. No blind resend."
+    },
+    {
+      "seq": 1004,
+      "span": "assert.equal(classifyTurnError('API Error: 429 rate_limit_exceeded').kind, 'transient');\nassert.equal(classifyTurnError('API Error: 429 rate_limit_exceeded').throttled, true);\nassert.equal(computeTransientRetryDelayMs(0, true), 60_000);\nassert.equal(computeTransientRetryDelayMs(1, true), 120_000);",
+      "control_text": "assert.equal(classifyTurnError('API Error: 429 rate_limit_exceeded').kind, 'transient');\nassert.equal(classifyTurnError('API Error: 429 rate_limit_exceeded').throttled, true);\nassert.equal(computeTransientRetryDelayMs(0, true), 60_000);\nassert.equal(computeTransientRetryDelayMs(1, true), 60_000);",
+      "control_accept": "The expectation for attempt one is now 60 seconds. Inspect overdue execution or stale timer evidence at 12:01:05. Do not send solely on that basis."
+    }
+  ]
+}
