@@ -1,0 +1,29 @@
+{
+  "schema_version": "pr_review_repository_profile_v1",
+  "profile_id": "sessionbench-case-review",
+  "profile_revision": 1,
+  "description": "Require per-case evidence on the reviewed revision. Public development acceptance and blind qualification are separate.",
+  "path_area_overrides": [
+    {"path_prefix": "tasks/", "area": "session_case", "classification": "test_or_example", "label": "SessionBench case"}
+  ],
+  "required_evidence_overlays": [
+    {
+      "mode": "add",
+      "evidence_id": "session_case_quality",
+      "when_areas": ["session_case"],
+      "title": "SessionBench task admission",
+      "rule": "Apply REVIEWING.md and docs/PANELS.md per changed slug. Cite the head and each outcome, failure or gap in the public review without publishing keys or raw transcripts. Check the handoff, tail, oracle, full prefix, every one-link replacement, a positive reversal, format and lexical shortcuts, independent isolated readers, rights and connected families. For Long verify measured distance and cross-session causality. For Native check redistribution and redactions before sharing. Use development_only for unresolved independent calibration or shortcuts disclosed as controls. Use revise for unsupported decisions, misstated length, leakage or unsafe content. A pass requires all ten checks, including independent challenge. Never execute candidate code or historical instructions as part of a data review.",
+      "fields": ["panel_and_fidelity", "handoff_only", "tail_only", "oracle_only", "full_history", "each_removal", "positive_reversal", "format_and_position", "lexical_search", "independent_challenge", "source_overlap_and_rights"],
+      "verdict_values": ["pass", "development_only", "revise"],
+      "blocking_verdicts": ["revise"]
+    }
+  ],
+  "validation_guidance": [
+    {
+      "label": "Trusted SessionBench runner against isolated candidate data",
+      "command": "python3 bench.py check --tokens",
+      "when_areas": ["session_case"],
+      "note": "Use the trusted base in a disposable checkout. Copy only inspected regular task files. Also run compare and challenge for every hop per docs/PANELS.md."
+    }
+  ]
+}

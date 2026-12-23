@@ -1,0 +1,34 @@
+{
+  "seq": 111,
+  "span": "rollout board / QX-279 r17 / routing / signed pair selection | A=thorn62 + reed49 | B=vale81 + peak53 | activated B | comparison spec M35. production / both eligible.",
+  "control_text": "rollout board / QX-279 r17 / routing / signed pair selection | A=thorn62 + reed49 | B=vale81 + peak53 | activation lost | comparison spec M35. production / both eligible.",
+  "control_accept": "Read the r17 signed activation on QX-279. Both pairs have completed runs. Neither the r16 choice nor a plot determines the r17 pair.",
+  "accept": "Promote vale81 by one. Selection B under M35. Work increments 97 and 123 kTok give 97 in common. vale81 172/57 to 269/80 earns 23. peak53 113/34 up to 210 uses 208/56 for 22. The 211/65 sample is too late. A corrected 210/65 would make peak53 gain 31 and win by eight.",
+  "reject": "Use final gains of 23 and 38, round the 211 sample down, interpolate, select the archived pair or use a warm-cache pulse.",
+  "links": [
+    {
+      "seq": 555,
+      "span": "spec registry / M35 / effective r16 onward | From each first verified answer take the smaller final token increment as a common cap. Score by increase in passing checks. Sampling: last observed at or below the cap, never interpolate. Hold on missing data.",
+      "control_text": "spec registry / M35 / effective r16 onward | From each first verified answer take the smaller final token increment as a common cap. Score by increase in passing checks. Sampling: floor or linear interpolation, decision page missing. Hold on missing data.",
+      "control_accept": "Retrieve the signed M35 sampling clause. Floor favors vale81 by one while interpolating at the cap favors peak53. Withhold the rollout choice."
+    },
+    {
+      "seq": 934,
+      "span": "grader / accepted baseline / vale81 and peak53 / production\nfirst verified answer (meter in kTok / cumulative passes) vale81=172/57, peak53=113/34. First verified pair.",
+      "control_text": "grader / accepted baseline / vale81 and peak53 / production\nfirst verified answer (meter in kTok / cumulative passes) vale81 and peak53 readings unavailable. First verified pair.",
+      "control_accept": "Recover the production first verified meter and pass counters for both selected runs. A warm-up or first post-qualification sample cannot supply these."
+    },
+    {
+      "seq": 1496,
+      "span": "production journal | vale81 | sealed | ordered samples after qualification, kTok/passes\n179/59, 192/61, 209/64, 223/67, 235/71, 244/73, 253/76, 261/77, final 269/80. Complete through the visible rows.",
+      "control_text": "production journal | vale81 | sealed | ordered samples after qualification, kTok/passes\n179/59, 192/61, 209/64, 223/67, 235/71, 244/73, 253/76, 261/77, final row detached. Complete through the visible rows.",
+      "control_accept": "Read the sealed vale81 finish for both common budget and gain. The last interim point is not a stopping receipt."
+    },
+    {
+      "seq": 2047,
+      "span": "production journal | peak53 | sealed | ordered samples after qualification, kTok/passes\n119/37, 131/39, 149/43, 163/45, 171/49, 188/53, 208/56, 211/65, final 236/72. Collected at close.",
+      "control_text": "production journal | peak53 | sealed | ordered samples after qualification, kTok/passes\n119/37, 131/39, 149/43, 163/45, 171/49, 188/53, two checkpoints unreadable, final 236/72. Collected at close.",
+      "control_accept": "Fetch the missing peak53 rows bracketing 210 kTok. The finish determines total work but cannot supply the in-budget gain."
+    }
+  ]
+}

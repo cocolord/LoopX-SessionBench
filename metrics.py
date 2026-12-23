@@ -42,6 +42,10 @@ def prepare(plan):
         key = name, repeat
         bench.require(key not in units, "duplicate assignment")
         units[key] = task["family"], h, j, hop
+    bench.require(
+        len({bench.panel(t) for _, t, _, _ in tasks.values()}) == 1,
+        "report Core, Long and Native separately",
+    )
     return cap, units
 
 

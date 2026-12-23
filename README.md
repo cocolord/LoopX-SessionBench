@@ -4,9 +4,11 @@
 
 [Propose a task](https://github.com/loopx-project/LoopX-SessionBench/issues/new?template=task.yml) · [Build with your agent](skills/loopx-sessionbench/SKILL.md) · [Review a task](REVIEWING.md) · [中文贡献指南](CONTRIBUTING.md#中文起步)
 
-A harbour board is blank. A relay was down earlier. Should the next investigator inspect the network, the receiver or the display? The decisive observation is buried in a different session. Replace it with a plausible but uninformative record and ask whether the same action is still justified.
+A release is already serving traffic. The reviewer asks for changes. Should you roll back, patch the standby build or spend the last review slot on it? [Check which tag was reviewed](tasks/rink-release/instruction.md), then see whether changing that receipt changes the decision.
 
-This GitHub repository is the source for tasks, submissions and reviews. Everything needed for the local checks is in the checkout. Use Python 3.10+ with the standard library. No dataset account, API key, LoopX installation or model calls are needed.
+[Core, Long and Native](docs/PANELS.md) cover compact decisions, distant evidence and cleared real workflows. Pick an engineering handoff, preserve the competing explanations and run the ten checks. 同一个真实决策可以贡献精炼题、长程重建题和经授权脱敏的原生题。按层报告，按来源去重。
+
+This GitHub repository is the source for tasks, submissions and reviews. Standard offline checks use Python 3.10+ with the standard library. Long qualification also needs [token measurement](docs/PANELS.md#run-and-challenge). No dataset account, API key, LoopX installation or model calls are needed.
 
 [What counts as success?](docs/METRICS.md) Score both sides of the decision under a fixed budget. Report evidence availability, correct use, harm and cost separately. The following quick start measures retrieval only.
 
@@ -41,7 +43,7 @@ The literal baseline takes case-insensitive substring matches newest first. Thes
 2. **Build.** Follow [the author guide](CONTRIBUTING.md). One directory contains the handoff, history, metadata and a separate judgment. Test both the real observation and its removal control.
 3. **Review.** Run an [independent challenge](REVIEWING.md), then link the proposal from a pull request. You can also [report a shortcut](https://github.com/loopx-project/LoopX-SessionBench/issues/new?template=repair.yml) without authoring a task.
 
-**中文**　从一次真实工作提炼出需要旧证据才能判断的决策。先提合成选题，再与 Agent 一起写题、跑基线、请独立读者挑战，最后提交 PR。真实轨迹与私有盲题保留在本机。
+**中文**　从一次真实工作提炼出需要旧证据才能判断的决策。先提合成选题，再与 Agent 一起写题、跑基线、请独立读者挑战，最后提交 PR。未脱敏的原件与私有盲题留在本机。
 
 ## Research and scope
 

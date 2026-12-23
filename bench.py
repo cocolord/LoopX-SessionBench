@@ -130,6 +130,35 @@ def judgment(raw):
     return gold
 
 
+def metadata(raw):
+    obj = json.loads(raw, object_pairs_hook=unique)
+    require(isinstance(obj, dict), "expected task metadata")
+    if "trajectory" in obj:
+        require(isinstance(obj["trajectory"], dict), "expected trajectory")
+    trail = obj.pop("trajectory", None)
+    task = record(json.dumps(obj), {"family", "query", "cutoff", "dimensions"})
+    if trail is None:
+        return task
+    keys = {"panel", "preserved", "changes", "competing_seq", "reversal"}
+    if trail.get("panel") == "native":
+        keys |= {"redistribution", "redaction"}
+        require(
+            trail.get("redistribution") == "cleared",
+            "Native requires publication clearance",
+        )
+    require(trail.keys() == keys, "unexpected trajectory fields")
+    rival = trail.pop("competing_seq")
+    require(type(rival) is int and 1 <= rival <= task["cutoff"], "invalid competitor")
+    record(json.dumps(trail), keys - {"competing_seq"})
+    require(trail["panel"] in ("core", "long", "native"), "unknown panel")
+    task["trajectory"] = dict(trail, competing_seq=rival)
+    return task
+
+
+def panel(task):
+    return task.get("trajectory", {}).get("panel", "core")
+
+
 def load(name):
     folder = location(name)
     require(not folder.is_symlink() and folder.is_dir(), "missing or linked task")
@@ -144,7 +173,7 @@ def load(name):
 
     ask = read("instruction.md")
     require(ask and not PRIVATE.search(ask), "missing or sensitive instruction")
-    task = record(read("task.json"), {"family", "query", "cutoff", "dimensions"})
+    task = metadata(read("task.json"))
     require(NAME.fullmatch(task["family"]), "family must be a slug")
     gold = judgment(read("judgment.json"))
     history = []
@@ -202,6 +231,21 @@ def load(name):
         gold["accept"].strip().casefold() != gold["reject"].strip().casefold(),
         "distinguish a wrong turn",
     )
+    marks = [m["seq"] for m in evidence(gold)]
+    if "trajectory" in task:
+        require(
+            task["trajectory"]["competing_seq"] not in marks,
+            "competitor is required evidence",
+        )
+    if panel(task) == "long":
+        require(
+            len({history[i - 1]["session"] for i in marks}) >= 2,
+            "Long needs cross-session evidence",
+        )
+        require(
+            sum(r["kind"] == "tool_result" for r in history[max(marks) :]) >= 50,
+            "Long needs 50 tool observations after last mark",
+        )
     return ask, task, history, gold
 
 
@@ -291,7 +335,17 @@ def word_5grams(history):
     return {"total": total, "distinct": distinct}
 
 
-def check(name):
+def token_distances(history, marks, encode):
+    sizes = [len(encode(row["text"])) for row in history]
+    return dict(
+        tokenizer="o200k_base",
+        tokens=sum(sizes),
+        tokens_after_first=sum(sizes[min(marks) :]),
+        tokens_after_last=sum(sizes[max(marks) :]),
+    )
+
+
+def check(name, *, tokens=False):
     _, task, h, j = load(name)
     target = [e["seq"] for e in evidence(j)]
     require(
@@ -312,6 +366,7 @@ def check(name):
     chain_tools_after = sum(r["kind"] == "tool_result" for r in h[max(target) :])
     result = dict(
         task=name,
+        panel=panel(task),
         required=len(target),
         gaps=[len(h) - i for i in target],
         chain_windows={k: min(target) > len(h) - k for k in (20, 100, 500, 1000)},
@@ -336,6 +391,21 @@ def check(name):
         chain_tools_after=chain_tools_after,
         chain_pilot_size=n >= 100 and chain_tools_after >= 50,
     )
+    if tokens:
+        try:
+            import tiktoken
+        except ImportError:
+            raise ValueError("install tiktoken==0.12.0 for --tokens") from None
+        result.update(
+            token_distances(
+                h, target, tiktoken.get_encoding("o200k_base").encode_ordinary
+            )
+        )
+        if panel(task) == "long":
+            require(
+                result["tokens_after_first"] >= 131072,
+                f"{name}: fewer than 128 Ki tokens after first mark",
+            )
     print(json.dumps(result))
 
 
@@ -348,6 +418,7 @@ def coverage(tasks):
         counts.update(tags)
     return dict(
         tasks=len(tasks),
+        panels=dict(Counter(map(panel, tasks))),
         families=len({t["family"] for t in tasks}),
         dimensions={
             k: dict(primary=primary[k], any_role=counts[k]) for k in sorted(DIMENSIONS)
@@ -378,8 +449,10 @@ def bm25(history, query):
 def compare(names, obelisk=None, loopx=None):
     counts = {}
     results = {}
+    groups = {}
     for name in names:
         ask, task, h, gold = load(name)
+        groups.setdefault(panel(task), []).append(name)
         rankings = {
             "recent": [r["seq"] for r in h[-5:][::-1]],
             "literal": baseline(h, task)[:5],
@@ -404,16 +477,29 @@ def compare(names, obelisk=None, loopx=None):
                 if len(seen) == len(evidence(gold))
                 else None
             )
+    summaries = {
+        tier: summarize_ranks([results[name] for name in members])
+        for tier, members in groups.items()
+    }
+    return dict(
+        rank_at_5=results,
+        links_at_5=counts,
+        summary=next(iter(summaries.values())) if len(summaries) == 1 else None,
+        by_panel=summaries,
+    )
+
+
+def summarize_ranks(rows):
     totals = {}
-    for method in results[names[0]]:
-        ranks = [r[method] for r in results.values() if r[method]]
+    for method in rows[0]:
+        ranks = [r[method] for r in rows if r[method]]
         totals[method] = dict(
             hits=len(ranks),
-            n=len(names),
-            hit_at_5=len(ranks) / len(names),
-            mrr_at_5=sum(1 / r for r in ranks) / len(names),
+            n=len(rows),
+            hit_at_5=len(ranks) / len(rows),
+            mrr_at_5=sum(1 / r for r in ranks) / len(rows),
         )
-    return dict(rank_at_5=results, links_at_5=counts, summary=totals)
+    return totals
 
 
 def challenge(name, dest, hop=1):
@@ -439,7 +525,13 @@ def challenge(name, dest, hop=1):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest="command", required=True)
-    commands.add_parser("check").add_argument("task", nargs="?")
+    verify = commands.add_parser("check")
+    verify.add_argument("task", nargs="?")
+    verify.add_argument(
+        "--tokens",
+        action="store_true",
+        help="measure distances and qualify Long length",
+    )
     commands.add_parser("coverage")
     trial = commands.add_parser("compare")
     trial.add_argument("task", nargs="?")
@@ -477,7 +569,7 @@ def main():
                 print(json.dumps(compare(names, args.obelisk, args.loopx), indent=2))
             else:
                 for name in names:
-                    check(name)
+                    check(name, tokens=args.tokens)
     except (OSError, ValueError) as exc:
         parser.error(str(exc))
 
