@@ -1,0 +1,28 @@
+{
+  "family": "ledger-backout",
+  "query": "batch_ack",
+  "cutoff": 3753,
+  "dimensions": [
+    {
+      "id": "provenance",
+      "criterion": "Bind the disputed variant to its earliest and latest development reports."
+    },
+    {
+      "id": "causal-diagnosis",
+      "criterion": "Distinguish an observed premature write from import and rejection failures."
+    },
+    {
+      "id": "experiment-validity",
+      "criterion": "Match the routing-only edit to a clean rollback and identical test."
+    }
+  ],
+  "trajectory": {
+    "panel": "native",
+    "preserved": "One routing development session with evolving failure groups, ledger and route logic, adjacent delivery work, separate and joint file edits, collection failure, rollback and retest.",
+    "changes": "Retrospective handoff. Selected historical tool reads and distinct failure groups, then a purpose-collected regression replay in a disposable checkout and a separate adjacent test run. Original order. Split output into line windows, normalized whitespace, added public file labels, omitted repeats and gaps. Grouped failure variants by output and paired restoration with its immediate rerun. Only the question and replacement controls are authored.",
+    "competing_seq": 3669,
+    "reversal": "Neither initial variant disappears from the last list. Ask which waiver was meant. The routing failure still warrants investigating writes.",
+    "redistribution": "cleared",
+    "redaction": "LoopX contributors, Apache-2.0. Changed source excerpts matched to public a2e6d3ab3b34 and the pinned fix diff. Public test labels and normalized local observations only. No personal inputs, private paths, raw transcripts or unverified code. See NOTICE and LICENSE-MIT."
+  }
+}
