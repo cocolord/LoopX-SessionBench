@@ -252,12 +252,17 @@ def check(name):
         require(ranked == baseline(other, task), "removal changed literal matches")
     n = sum(r["kind"] == "tool_result" for r in h)
     gap = len(h) - j["seq"]
+    session_order = {}
+    for row in h:
+        session_order.setdefault(row["session"], len(session_order) + 1)
+    chain_tools_after = sum(r["kind"] == "tool_result" for r in h[max(target) :])
     result = dict(
         task=name,
         required=len(target),
         gaps=[len(h) - i for i in target],
         chain_windows={k: min(target) > len(h) - k for k in (20, 100, 500, 1000)},
-        sessions=len({r["session"] for r in h}),
+        sessions=len(session_order),
+        evidence_session_positions=[session_order[h[i - 1]["session"]] for i in target],
         events=len(h),
         tools=n,
         gap=gap,
@@ -270,6 +275,8 @@ def check(name):
         hit_at_5=score(h, ranked[:5], j),
         tail_20=j["seq"] > len(h) - 20,
         pilot_size=n >= 100 and gap >= 50,
+        chain_tools_after=chain_tools_after,
+        chain_pilot_size=n >= 100 and chain_tools_after >= 50,
     )
     print(json.dumps(result))
 

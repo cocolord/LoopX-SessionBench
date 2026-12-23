@@ -35,6 +35,46 @@ class PublicTasks(unittest.TestCase):
                     sum(a != b for a, b in zip(history, removed, strict=True)), 1
                 )
 
+    def test_chain_size_counts_tools_after_latest_mark_in_history_order(self):
+        def mark(i):
+            return dict(seq=i, span=f"reading {i}", control_text="reading unknown")
+
+        for total, latest, expected in [(100, 50, True), (100, 51, False), (99, 49, False)]:
+            with self.subTest(total=total, latest=latest):
+                history = [
+                    dict(seq=i, session="s", kind="tool_result", text=f"reading {i}")
+                    for i in range(1, total + 1)
+                ]
+                history.append(dict(seq=total + 1, session="s", kind="handoff", text="next"))
+                gold = dict(mark(10), links=[mark(latest), mark(20)])
+                sample = ("ask", dict(query="reading"), history, gold)
+                with patch.object(bench, "load", return_value=sample), patch("builtins.print") as log:
+                    bench.check("example")
+                result = json.loads(log.call_args.args[0])
+                self.assertEqual(result["chain_tools_after"], total - latest)
+                self.assertEqual(result["chain_pilot_size"], expected)
+                self.assertEqual(result["pilot_size"], total >= 100)
+
+    def test_evidence_session_positions_follow_marks_and_reuse_session_ids(self):
+        history = [
+            dict(seq=i, session=session, kind=kind, text=f"reading {i}")
+            for i, (session, kind) in enumerate(
+                [("z", "request"), ("b", "tool_result"), ("a", "tool_result"),
+                 ("b", "tool_result"), ("z", "handoff")], 1
+            )
+        ]
+
+        def mark(i):
+            return dict(seq=i, span=f"reading {i}", control_text="reading unknown")
+
+        gold = dict(mark(4), links=[mark(2), mark(3)])
+        sample = ("ask", dict(query="reading"), history, gold)
+        with patch.object(bench, "load", return_value=sample), patch("builtins.print") as log:
+            bench.check("example")
+        result = json.loads(log.call_args.args[0])
+        self.assertEqual(result["sessions"], 3)
+        self.assertEqual(result["evidence_session_positions"], [2, 2, 3])
+
     def test_seed_rank_and_budget(self):
         for slug, index, rank in [("harbour-reading", 38, 7), ("gallery-walk", 46, 8)]:
             _, task, history, gold = bench.load(slug)
