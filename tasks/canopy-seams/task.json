@@ -1,0 +1,15 @@
+{
+  "family": "canopy-seams",
+  "query": "Cedar seam",
+  "cutoff": 121,
+  "dimensions": [
+    {
+      "id": "experiment-validity",
+      "criterion": "Determine whether three negative readings independently cover the interval when the card was wet."
+    },
+    {
+      "id": "provenance",
+      "criterion": "Connect the recording delivered to each station to the continuous source for the same test."
+    }
+  ]
+}
