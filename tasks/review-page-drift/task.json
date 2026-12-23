@@ -1,0 +1,28 @@
+{
+  "family": "review-page-drift",
+  "query": "exact_automatic_page",
+  "cutoff": 4281,
+  "dimensions": [
+    {
+      "id": "scope-binding",
+      "criterion": "Match failing variants across both historical groups and stores."
+    },
+    {
+      "id": "causal-diagnosis",
+      "criterion": "Distinguish argument rejection from the prompt assertion."
+    },
+    {
+      "id": "experiment-validity",
+      "criterion": "Close only with the matched restoration and rerun."
+    }
+  ],
+  "trajectory": {
+    "panel": "native",
+    "preserved": "Two development sessions on managed turn intake and review. Distinct failure groups, a split caller and submit implementation, a coherent five-file backout, same-selector recovery and adjacent regressions.",
+    "changes": "Retrospective handoff. Selected historical tool reads and distinct failure groups, then a purpose-collected regression replay in a disposable checkout and a separate adjacent test run. Original order. Split output into line windows, normalized whitespace, added public file labels, omitted repeats and gaps. Grouped failure variants by output and paired restoration with its immediate rerun. Only the question and replacement controls are authored.",
+    "competing_seq": 4162,
+    "reversal": "Trace new_page on both stores. It is the addition relative to the earlier failure group. B hits a keyword error and C admits a prompt.",
+    "redistribution": "cleared",
+    "redaction": "LoopX contributors, Apache-2.0. Changed source excerpts matched to public a2e6d3ab3b34 and the pinned fix diff. Public test labels and normalized local observations only. No personal inputs, private paths, raw transcripts or unverified code. See NOTICE and LICENSE-MIT."
+  }
+}
