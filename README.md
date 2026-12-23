@@ -12,6 +12,8 @@ This GitHub repository is the source for tasks, submissions and reviews. Standar
 
 [What counts as success?](docs/METRICS.md) Score both sides of the decision under a fixed budget. Report evidence availability, correct use, harm and cost separately. The following quick start measures retrieval only.
 
+[Run the executable Native pilot](docs/EXECUTION.md) to repair a pinned LoopX checkout and choose a CI regression from history. Three pairs include isolated verification and a code-only control.
+
 ## Try the pilot
 
 ```bash
