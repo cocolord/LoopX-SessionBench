@@ -7,11 +7,11 @@ Plausible alternative and when old evidence expires:
 
 ## Evidence
 
-- [ ] Only synthetic, redistributable content. I reviewed every changed line for re-identification, labels, and spoilers.
+- [ ] Redistributable reconstruction or cleared, redacted Native submission. I reviewed every changed line for re-identification, labels, and spoilers.
 - [ ] Existing task IDs and unrelated histories are unchanged.
 - [ ] Ran `python3 bench.py check` and `python3 -m unittest -v`.
 
-Report event and session counts, last sufficient evidence gap, tail-only attempt, baseline rank, and the effect of removing the evidence. Explain any exception to the pilot targets.
+Name the panel and link the [ten checks](https://github.com/loopx-project/LoopX-SessionBench/blob/main/docs/PANELS.md) with results or gaps, including source overlap, fidelity and reversal. For Long report tokens strictly after first and last required observations. Report event and session counts, last sufficient evidence gap, tail-only attempt, baseline rank, and the effect of removing the evidence. Explain any exception to the pilot targets.
 
 ## Independent challenge
 
