@@ -1,0 +1,24 @@
+{
+  "family": "shard-reuse",
+  "query": "junit_sha256",
+  "cutoff": 2871,
+  "dimensions": [
+    {
+      "id": "experiment-validity",
+      "criterion": "Check that the example controls for stale file metadata."
+    },
+    {
+      "id": "provenance",
+      "criterion": "Trace the same shard from edited XML to stored summary and replay."
+    }
+  ],
+  "trajectory": {
+    "panel": "native",
+    "preserved": "Two release qualification sessions. Preserves selected failed tests, timing-cache recovery, independent shard validation and an XML mutation with a competing failure explanation.",
+    "changes": "Retrospective handoff over two existing sessions sorted by observed time. Selected source reads and test results only. Split long output at line boundaries, omitted repeats and gaps, normalized whitespace and added occasional public file labels. Only the handoff and one-event alternatives are authored.",
+    "competing_seq": 2183,
+    "reversal": "Keep the old digest on the mutated XML. Request a regression that isolates a contradictory result with an updated receipt.",
+    "redistribution": "cleared",
+    "redaction": "LoopX contributors, Apache-2.0. Modified excerpts from tool results matched to public source at ae534a5de3f8. Selected public test names and status summaries. Excluded prompts, commands, private paths, identifiers, nonmatching source and other payloads. See repository NOTICE and LICENSE-MIT."
+  }
+}
