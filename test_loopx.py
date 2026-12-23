@@ -32,3 +32,14 @@ class Provider(unittest.TestCase):
         ]
         root = os.environ["SESSIONBENCH_LOOPX"]
         self.assertEqual(loopx_search(root, rows, ["gauge"]), [[12, 11, 10, 9, 8]])
+
+    def test_dense_session_import_precedes_search(self):
+        rows = [
+            dict(seq=i, session="b" if i == 2 else "a", text=f"sample {i}")
+            for i in range(1, 704)
+        ]
+        rows[-1]["text"] = "last checkpoint"
+        self.assertEqual(
+            loopx_search(os.environ["SESSIONBENCH_LOOPX"], rows, ["checkpoint"]),
+            [[703]],
+        )

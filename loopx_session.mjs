@@ -65,7 +65,11 @@ try {
   }
   store.db.exec('COMMIT');
   const targets = [...threads.values()];
-  const provider = new wsr.WorkbenchSessionRetrievalProvider(store);
+  // Import the complete, frozen fixture before querying. The live sync window
+  // can stop midway through a long thread even when all its turns are closed.
+  const provider = new wsr.WorkbenchSessionRetrievalProvider(store, {
+    maxEventsPerSync: targets.reduce((max, t) => Math.max(max, t.maxSeq), 0),
+  });
   const engine = new wsr.WorkerSessionRetrieval(provider);
   const scope = {
     schema_version: wsr.WORKER_SESSION_SCOPE_SCHEMA,
