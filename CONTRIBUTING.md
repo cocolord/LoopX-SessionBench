@@ -32,6 +32,8 @@ Replace `example-handoff` throughout with your slug. The starter files are inten
 | `history.jsonl` | One object per physical line. Contiguous integer `seq` from 1 across sessions, local `session` alias, `kind` (request, note, tool_result or handoff), and `text`. Stop before the action. Escape embedded newlines. |
 | `judgment.json` | Mark one `seq` and a unique verbatim `span` of at least ten characters. Describe acceptable checks in `accept`, a plausible mistake in `reject`, the entire replacement event text in `control_text` and the changed criterion in `control_accept`. |
 
+For decisions requiring several observations, follow the [multi-hop guide](docs/MULTIHOP.md) to add links and test each removal.
+
 Preserve the query in the marked event, replacement and a distractor. Keep the replacement similar in length and tone. Give an alternative valid check. Aim for 100 tool observations across multiple sessions and 50 events after the last sufficient evidence. Explain exceptions. Avoid padding. Check for later paraphrases and stale claims. See [worked examples](docs/METHODS.md).
 
 ## 3. Verify the case
@@ -45,7 +47,7 @@ python3 -m unittest -v
 python3 bench.py challenge example-handoff .local/attempt-01
 ```
 
-The checker rejects broken joins, literal evidence leaks and some sensitive patterns. It checks a reference retrieval, an empty answer, evidence removal and matched distractors. `gap` measures events after the marked span. `pilot_size` checks the suggested counts. `tail_20` tests position only. Read the last 20 entries yourself for equivalent information. Inspect every changed line for private facts and copying rights. No semantic quality or disclosure decision is automatic.
+The checker rejects broken joins, literal evidence leaks and some sensitive patterns. It checks a reference retrieval, an empty answer, evidence removal and matched distractors. `gap` measures events after the marked span. `pilot_size` uses the event gap after the primary mark. For the suggested tool observation counts, check `chain_pilot_size` and inspect the history. `tail_20` tests position only. Read the last 20 entries yourself for equivalent information. Inspect every changed line for private facts and copying rights. No semantic quality or disclosure decision is automatic.
 
 To score another retriever, index only the allowed history and return up to five ranked sequence IDs. For instance, `python3 bench.py score harbour-reading '[1,2]'` should miss. Keep the query fixed for baseline comparisons. Separate free-query trials. Do not pass the task metadata, judgments or checkout to a solver.
 

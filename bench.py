@@ -108,6 +108,28 @@ def init(name):
     )
 
 
+def evidence(gold):
+    return [gold, *gold.get("links", [])]
+
+
+def judgment(raw):
+    data = json.loads(raw, object_pairs_hook=unique)
+    require(isinstance(data, dict), "expected a judgment")
+    extra = data.pop("links", [])
+    require(
+        isinstance(extra, list) and len(extra) <= 4, "at most four additional links"
+    )
+    gold = record(json.dumps(data), FIELDS)
+    if extra:
+        keys = {"seq", "span", "control_text", "control_accept"}
+        gold["links"] = [record(json.dumps(link), keys) for link in extra]
+    require(
+        len({e["seq"] for e in evidence(gold)}) == len(extra) + 1,
+        "repeated evidence event",
+    )
+    return gold
+
+
 def load(name):
     folder = location(name)
     require(not folder.is_symlink() and folder.is_dir(), "missing or linked task")
@@ -124,7 +146,7 @@ def load(name):
     require(ask and not PRIVATE.search(ask), "missing or sensitive instruction")
     task = record(read("task.json"), {"family", "query", "cutoff", "dimensions"})
     require(NAME.fullmatch(task["family"]), "family must be a slug")
-    gold = record(read("judgment.json"), FIELDS)
+    gold = judgment(read("judgment.json"))
     history = []
     for i, line in enumerate(read("history.jsonl").splitlines(), 1):
         row = record(line, {"seq", "session", "kind", "text"})
@@ -136,21 +158,38 @@ def load(name):
         history.append(row)
     require(len(history) == task["cutoff"], "history must end exactly at cutoff")
     require(len({r["session"] for r in history}) >= 2, "need multiple sessions")
-    require(gold["seq"] <= len(history), "evidence beyond cutoff")
-    target = history[gold["seq"] - 1]["text"]
-    span = gold["span"].casefold()
     query = task["query"].casefold()
+    for link in evidence(gold):
+        require(link["seq"] <= len(history), "evidence beyond cutoff")
+        text = history[link["seq"] - 1]["text"]
+        span = link["span"].casefold()
+        require(
+            len(span) >= 10 and link["span"] in text,
+            "mark a verbatim span of 10+ characters",
+        )
+        require(
+            sum(r["text"].casefold().count(span) for r in history) == 1,
+            "ambiguous span",
+        )
+        require(
+            span not in ask.casefold()
+            and all(span not in e["control_text"].casefold() for e in evidence(gold)),
+            "answer leak",
+        )
+        require(
+            (query in text.casefold()) == (query in link["control_text"].casefold()),
+            "changed literal matches",
+        )
+        require(
+            link["control_accept"].strip().casefold()
+            not in {
+                gold["accept"].strip().casefold(),
+                gold["reject"].strip().casefold(),
+            },
+            "control needs a distinct check",
+        )
+    target = history[gold["seq"] - 1]["text"]
     control = gold["control_text"]
-    require(
-        len(span) >= 10 and gold["span"] in target,
-        "mark a verbatim span of 10+ characters",
-    )
-    require(
-        sum(r["text"].casefold().count(span) for r in history) == 1, "ambiguous span"
-    )
-    require(
-        span not in ask.casefold() and span not in control.casefold(), "answer leak"
-    )
     require(
         all(query in t.casefold() for t in (ask, target, control)),
         "query missing in a view",
@@ -160,11 +199,8 @@ def load(name):
         "add a matching distractor",
     )
     require(
-        len(
-            {gold[k].strip().casefold() for k in ("accept", "reject", "control_accept")}
-        )
-        == 3,
-        "distinguish the two checks and a wrong turn",
+        gold["accept"].strip().casefold() != gold["reject"].strip().casefold(),
+        "distinguish a wrong turn",
     )
     return ask, task, history, gold
 
@@ -176,7 +212,7 @@ def removed(history, gold):
     ]
 
 
-def score(history, ids, gold):
+def found(history, ids, gold):
     require(
         isinstance(ids, list) and len(ids) <= 5,
         "return a JSON array of up to five sequence IDs",
@@ -186,7 +222,15 @@ def score(history, ids, gold):
         "invalid sequence ID",
     )
     require(len(set(ids)) == len(ids), "duplicate sequence ID")
-    return any(i == gold["seq"] and gold["span"] in history[i - 1]["text"] for i in ids)
+    return [
+        e["seq"]
+        for e in evidence(gold)
+        if e["seq"] in ids and e["span"] in history[e["seq"] - 1]["text"]
+    ]
+
+
+def score(history, ids, gold):
+    return len(found(history, ids, gold)) == len(evidence(gold))
 
 
 def baseline(history, task):
@@ -249,21 +293,30 @@ def word_5grams(history):
 
 def check(name):
     _, task, h, j = load(name)
-    other = removed(h, j)
-    target = [j["seq"]]
+    target = [e["seq"] for e in evidence(j)]
     require(
         score(h, target, j) and not score(h, [], j),
         "reference or empty retrieval failed",
     )
-    require(not score(other, target, j), "removal still passes")
     ranked = baseline(h, task)
-    require(ranked == baseline(other, task), "removal changed literal matches")
+    for link in evidence(j):
+        other = removed(h, link)
+        require(not score(other, target, j), "removal still passes")
+        require(ranked == baseline(other, task), "removal changed literal matches")
     n = sum(r["kind"] == "tool_result" for r in h)
     later_matches = ranked.index(j["seq"])
     gap = len(h) - j["seq"]
+    session_order = {}
+    for row in h:
+        session_order.setdefault(row["session"], len(session_order) + 1)
+    chain_tools_after = sum(r["kind"] == "tool_result" for r in h[max(target) :])
     result = dict(
         task=name,
-        sessions=len({r["session"] for r in h}),
+        required=len(target),
+        gaps=[len(h) - i for i in target],
+        chain_windows={k: min(target) > len(h) - k for k in (20, 100, 500, 1000)},
+        sessions=len(session_order),
+        evidence_session_positions=[session_order[h[i - 1]["session"]] for i in target],
         events=len(h),
         tools=n,
         gap=gap,
@@ -280,6 +333,8 @@ def check(name):
         hit_at_5=score(h, ranked[:5], j),
         tail_20=j["seq"] > len(h) - 20,
         pilot_size=n >= 100 and gap >= 50,
+        chain_tools_after=chain_tools_after,
+        chain_pilot_size=n >= 100 and chain_tools_after >= 50,
     )
     print(json.dumps(result))
 
@@ -320,7 +375,8 @@ def bm25(history, query):
     return [seq for _, seq in sorted(scores, reverse=True)[:5]]
 
 
-def compare(names, obelisk=None):
+def compare(names, obelisk=None, loopx=None):
+    counts = {}
     results = {}
     for name in names:
         ask, task, h, gold = load(name)
@@ -334,10 +390,20 @@ def compare(names, obelisk=None):
             from obelisk_baseline import search
 
             rankings["obelisk_0.5.0"] = search(obelisk, h, task["query"])
-        results[name] = {
-            k: ids.index(gold["seq"]) + 1 if score(h, ids, gold) else None
-            for k, ids in rankings.items()
-        }
+        if loopx:
+            from explore import loopx_search
+
+            rankings["loopx_session"] = loopx_search(loopx, h, [task["query"]])[0]
+        counts[name] = {"required": len(evidence(gold))}
+        results[name] = {}
+        for key, ids in rankings.items():
+            seen = found(h, ids, gold)
+            counts[name][key] = len(seen)
+            results[name][key] = (
+                max(ids.index(i) + 1 for i in seen)
+                if len(seen) == len(evidence(gold))
+                else None
+            )
     totals = {}
     for method in results[names[0]]:
         ranks = [r[method] for r in results.values() if r[method]]
@@ -347,11 +413,12 @@ def compare(names, obelisk=None):
             hit_at_5=len(ranks) / len(names),
             mrr_at_5=sum(1 / r for r in ranks) / len(names),
         )
-    return dict(rank_at_5=results, summary=totals)
+    return dict(rank_at_5=results, links_at_5=counts, summary=totals)
 
 
-def challenge(name, dest):
+def challenge(name, dest, hop=1):
     ask, _, h, j = load(name)
+    require(1 <= hop <= len(evidence(j)), "invalid hop")
     dest.mkdir(parents=True, exist_ok=False, mode=0o700)
     views = ["original", "control"]
     secrets.SystemRandom().shuffle(views)
@@ -359,7 +426,12 @@ def challenge(name, dest):
     for label, role in key.items():
         write(
             dest / f"{label}.json",
-            {"instruction": ask, "history": h if role == "original" else removed(h, j)},
+            {
+                "instruction": ask,
+                "history": h
+                if role == "original"
+                else removed(h, evidence(j)[hop - 1]),
+            },
         )
     write(dest / "key.json", key)
 
@@ -371,12 +443,14 @@ def main():
     commands.add_parser("coverage")
     trial = commands.add_parser("compare")
     trial.add_argument("task", nargs="?")
+    trial.add_argument("--loopx", type=Path, help="trusted LoopX checkout")
     trial.add_argument(
         "--obelisk", type=Path, help="trusted Obelisk CLI 0.5.0 executable"
     )
     commands.add_parser("init").add_argument("task")
     review = commands.add_parser("challenge")
     review.add_argument("task")
+    review.add_argument("--hop", type=int, default=1)
     review.add_argument("output", type=Path)
     evaluate = commands.add_parser("score")
     evaluate.add_argument("task")
@@ -386,7 +460,7 @@ def main():
         if args.command == "init":
             init(args.task)
         elif args.command == "challenge":
-            challenge(args.task, args.output)
+            challenge(args.task, args.output, args.hop)
         elif args.command == "score":
             _, _, history, gold = load(args.task)
             print(json.dumps({"hit_at_5": score(history, json.loads(args.ids), gold)}))
@@ -400,7 +474,7 @@ def main():
             if args.command == "coverage":
                 print(json.dumps(coverage([load(n)[1] for n in names]), indent=2))
             elif args.command == "compare":
-                print(json.dumps(compare(names, args.obelisk), indent=2))
+                print(json.dumps(compare(names, args.obelisk, args.loopx), indent=2))
             else:
                 for name in names:
                     check(name)

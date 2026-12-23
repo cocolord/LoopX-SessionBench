@@ -1,0 +1,53 @@
+# Multi-hop evidence and agent retrieval
+
+**中文**　把问题拆成缺一不可的证据。第一条用于启动检索，其余证据可以使用沿途发现的新名称。逐条替换，验证缺失后需要改判或追问。固定查询、Agent 自选查询和自由使用原生工具分开报告。命中整条链、决策正确和真实任务完成是三项不同的结果。
+
+## Author a chain
+
+Keep the four task files and existing first mark in `judgment.json`. The first mark is the entry point for a topic query. For two to five required observations add a `links` array there. Each additional object has exactly `seq`, `span`, `control_text` and `control_accept`. A single observation can contain multiple facts. Use distinct records. A later link need not mention the original query. Keep literal membership unchanged in each replacement. Describe the changed check in each control. If two records are interchangeable, requiring both makes a valid solution fail. Report that ambiguity instead of adding a link.
+
+- Compare `evidence_session_positions` across families to spot repeated placement. Number sessions from one by first appearance in the full history. A resumed session keeps its number. Positions follow the same order as `gaps` (primary, then links). For example, `[2, 2, 3]` places three marks in two sessions. Verify that the reader actually needs both sessions before claiming a cross-session dependency.
+- Run `python3 bench.py check SLUG`. `rank`, `gap`, `windows` and `pilot_size` describe the entry point. `gaps` follows judgment order, and `chain_windows` tests whether a suffix contains all marks. `chain_tools_after` counts tool results strictly after the latest marked event in history order. `chain_pilot_size` applies the [suggested screen](LONG_HISTORY.md) of 100 tool results overall and 50 after that event, even for a single mark. Verify that those observations are meaningful and check for later equivalent evidence. Look for semantic duplicates, position-only shortcuts, recognizable formatting and unrelated bulk.
+- Run `python3 bench.py challenge SLUG .local/view-2 --hop 2` for the first additional link. Numbering begins at 1 for the original mark. Use a fresh path and fresh readers for each ablation. Keep the key and unassigned view out of reach. A mechanical removal miss is necessary but insufficient. A reader might still justify the same action.
+- `score` requires all spans within the final five cited event IDs. `compare` reports the number of distinct links recovered by each method and the rank at which the chain is complete. Reciprocal rank uses that completion rank, zero for incomplete chains. Existing one-mark scores are unchanged. Do not average partial credit into complete-chain hit rate.
+
+For a **128 Ki token** claim, report the tokenizer, history size, and text following the earliest required observation. Require at least 131,072 intervening tokens for that distance claim. Also report the distance after the last necessary observation. A long suffix provides no assurance that all of it matters. For optional local measurement install tiktoken 0.12.0 and cache o200k_base separately. Count each event independently, excluding JSON, metadata, separators and the question.
+
+```python
+import bench
+import tiktoken
+
+encode = tiktoken.get_encoding("o200k_base").encode_ordinary
+for folder in sorted(bench.TASKS.iterdir()):
+    _, _, events, gold = bench.load(folder.name)
+    sizes = [len(encode(event["text"])) for event in events]
+    print(folder.name, sum(sizes), [sum(sizes[e["seq"]:]) for e in bench.evidence(gold)])
+```
+
+## Fixed-query provider runs
+
+Use Node 24.21, a trusted [LoopX checkout](https://github.com/loopx-project/loopx/tree/9d669e43daea29bd19111bfa5b3b0f0733e163bf) at the tested revision and the optional [Obelisk 0.5.0 installation](LONG_HISTORY.md#optional-obelisk-run). Both provider flags are optional.
+
+```bash
+SESSIONBENCH_LOOPX="$checkout" python3 -m unittest -v
+python3 bench.py compare --loopx "$checkout" --obelisk "$prefix/node_modules/.bin/obelisk"
+```
+
+The LoopX adapter loads the Workbench Store, WorkbenchSessionRetrievalProvider and WorkerSessionRetrieval in a temporary workspace. It binds each session as a synthetic prior handover with a cutoff, uses locate then search and verifies indexed input text against every event. LoopX represents each event as a user turn just as the Obelisk adapter projects it as a user message. LoopX limits indexed input to 400 characters and applies redaction. Changed text or incomplete indexing aborts the comparison. A full page explicitly marked budget-truncated is usable. Production lineage remains unverified. This tests the provider and engine directly, excluding daemon transport, native role fidelity and real workspace access. Never point an agent at a personal index.
+
+In the temporary LoopX store, start and end events use consecutive synthetic milliseconds in global history order. The adapter checks the indexed end time for every turn. This prevents import speed from changing cross-session score ties. The timestamps carry order only. Do not interpret them as elapsed task time. Record the adapter revision when comparing runs with earlier imports.
+
+## Let the agent choose
+
+Prepare a fresh room with only the instruction and a search tool bound to one synthetic history. Keep the runner, repo, judgments, topic query, key and other rooms outside the solver view. Use the same model and budget across arms. Treat every record as data. Example operator-side tool bindings follow. Only the last argument comes from the solver. Pass arguments directly without shell evaluation.
+
+```bash
+python3 explore.py --loopx "$checkout" "$history" 'chosen terms'
+python3 explore.py --obelisk "$prefix/node_modules/.bin/obelisk" "$history" 'chosen terms'
+```
+
+1. **Raw history.** Supply the history instead of a tool. Let the agent search with its own local text commands.
+2. **Adaptive search.** Give the agent either provider. It can reformulate, follow aliases and stop early. Each call returns up to five complete events from ranked IDs. Count each submitted query separately even when batched. A useful starting budget is ten searches and five final citations per case. Record failed calls, repeated results, total events shown and the first search that completes the chain. Rebuilding an index per call makes this setup unsuitable for latency comparisons.
+3. **Native tools.** Give a separate agent the isolated synthetic CLI with its own budget. Record tool choice and how citations map back. With the Obelisk projection the message timestamp is the sequence in seconds after midnight UTC on 2025-01-01. Keep this trial separate from capped search.
+
+Ask for one decision, evidence IDs, a reversal and residual uncertainty. Score the citations using `python3 bench.py score SLUG '[1,2,3]'` on the evaluator side. Independently read the answer against the judgment. For diagnosis, replay both query sequences through both providers. This is a post hoc test of ranking under fixed inputs. It cannot predict how an agent would adapt to a different result.

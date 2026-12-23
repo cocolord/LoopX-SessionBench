@@ -31,6 +31,8 @@ python3 -m unittest -v
 
 The literal baseline takes case-insensitive substring matches newest first. These synthetic development tasks include both top-five hits and misses. Keep them separate from blind evaluation. Rank measures retrieval only. Reader calibration and real task completion require separate evidence.
 
+[Build a multi-hop task or compare LoopX and Obelisk with agent-chosen queries](docs/MULTIHOP.md).
+
 ## Contribute one decision
 
 1. **Propose.** Search [open proposals](https://github.com/loopx-project/LoopX-SessionBench/issues?q=is%3Aissue+is%3Aopen+label%3A%22task+proposal%22) and submit a [task proposal](https://github.com/loopx-project/LoopX-SessionBench/issues/new?template=task.yml). A maintainer checks novelty and the need for history.

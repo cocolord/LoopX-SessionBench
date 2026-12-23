@@ -19,7 +19,15 @@ class PublicTasks(unittest.TestCase):
                 _, task, history, gold = bench.load(folder.name)
                 removed = bench.removed(history, gold)
                 index = gold["seq"]
-                self.assertTrue(bench.score(history, [index], gold))
+                target = [item["seq"] for item in bench.evidence(gold)]
+                self.assertTrue(bench.score(history, target, gold))
+                for i, link in enumerate(bench.evidence(gold)):
+                    self.assertFalse(
+                        bench.score(history, target[:i] + target[i + 1 :], gold)
+                    )
+                    self.assertFalse(
+                        bench.score(bench.removed(history, link), target, gold)
+                    )
                 self.assertFalse(bench.score(removed, [index], gold))
                 self.assertFalse(bench.score(history, [], gold))
                 self.assertEqual(
@@ -28,6 +36,46 @@ class PublicTasks(unittest.TestCase):
                 self.assertEqual(
                     sum(a != b for a, b in zip(history, removed, strict=True)), 1
                 )
+
+    def test_chain_size_counts_tools_after_latest_mark_in_history_order(self):
+        def mark(i):
+            return dict(seq=i, span=f"reading {i}", control_text="reading unknown")
+
+        for total, latest, expected in [(100, 50, True), (100, 51, False), (99, 49, False)]:
+            with self.subTest(total=total, latest=latest):
+                history = [
+                    dict(seq=i, session="s", kind="tool_result", text=f"reading {i}")
+                    for i in range(1, total + 1)
+                ]
+                history.append(dict(seq=total + 1, session="s", kind="handoff", text="next"))
+                gold = dict(mark(10), links=[mark(latest), mark(20)])
+                sample = ("ask", dict(query="reading"), history, gold)
+                with patch.object(bench, "load", return_value=sample), patch("builtins.print") as log:
+                    bench.check("example")
+                result = json.loads(log.call_args.args[0])
+                self.assertEqual(result["chain_tools_after"], total - latest)
+                self.assertEqual(result["chain_pilot_size"], expected)
+                self.assertEqual(result["pilot_size"], total >= 100)
+
+    def test_evidence_session_positions_follow_marks_and_reuse_session_ids(self):
+        history = [
+            dict(seq=i, session=session, kind=kind, text=f"reading {i}")
+            for i, (session, kind) in enumerate(
+                [("z", "request"), ("b", "tool_result"), ("a", "tool_result"),
+                 ("b", "tool_result"), ("z", "handoff")], 1
+            )
+        ]
+
+        def mark(i):
+            return dict(seq=i, span=f"reading {i}", control_text="reading unknown")
+
+        gold = dict(mark(4), links=[mark(2), mark(3)])
+        sample = ("ask", dict(query="reading"), history, gold)
+        with patch.object(bench, "load", return_value=sample), patch("builtins.print") as log:
+            bench.check("example")
+        result = json.loads(log.call_args.args[0])
+        self.assertEqual(result["sessions"], 3)
+        self.assertEqual(result["evidence_session_positions"], [2, 2, 3])
 
     def test_seed_rank_and_budget(self):
         for slug, index, rank in [("harbour-reading", 38, 7), ("gallery-walk", 46, 8)]:
@@ -249,6 +297,58 @@ class Authoring(unittest.TestCase):
         hits[0]["message"]["text"] = "wrong"
         with self.assertRaises(ValueError):
             map_hits(counts, messages, index, hits)
+
+    def test_chain_rank_controls_and_invalid_links(self):
+        _, _, h, gold = bench.load(self.slug)
+        path = self.folder / "judgment.json"
+        ref = h[0]
+        link = dict(
+            seq=1,
+            span=ref["text"],
+            control_text=ref["text"][:24] + " inspection pending",
+            control_accept="Recover the missing ledger.",
+        )
+        if "North Pier" in ref["text"] and "North Pier" not in link["control_text"]:
+            link["control_text"] += " North Pier"
+        bench.write(path, dict(gold, links=[link]))
+        _, _, _, chain = bench.load(self.slug)
+        self.assertFalse(bench.score(h, [38], chain))
+        self.assertTrue(bench.score(h, [1, 38], chain))
+        with patch.object(bench, "bm25", return_value=[1, 3, 38]):
+            report = bench.compare([self.slug])
+        self.assertEqual(report["rank_at_5"][self.slug]["bm25"], 3)
+        self.assertEqual(report["links_at_5"][self.slug]["bm25"], 2)
+        dest = self.root / "paired"
+        bench.challenge(self.slug, dest, 2)
+        a, b = [json.loads((dest / f"{label}.json").read_text()) for label in "ab"]
+        self.assertNotEqual(a["history"][0], b["history"][0])
+        self.assertEqual(a["history"][1:], b["history"][1:])
+        with self.assertRaises(ValueError):
+            bench.challenge(self.slug, self.root / "invalid", 3)
+        for links in [
+            [link, link],
+            [dict(link, seq=38)],
+            [None],
+            [dict(link, seq=True)],
+            [dict(link, control_text=gold["span"])],
+            [dict(link, control_text=link["span"])],
+            [link] * 5,
+        ]:
+            bench.write(path, dict(gold, links=links))
+            with self.assertRaises(ValueError):
+                bench.load(self.slug)
+
+    def test_loopx_malformed_batch(self):
+        import explore
+
+        for output in ["[]", "[[false]]", "[[0]]", "[[1,1]]", "[[2]]"]:
+            with patch.object(
+                explore.subprocess,
+                "run",
+                return_value=explore.subprocess.CompletedProcess([], 0, output),
+            ):
+                with self.assertRaises(ValueError):
+                    explore.loopx_search(self.root, [{"seq": 1}], ["lamp"])
 
     def test_reject_bad_judgments(self):
         path = self.folder / "judgment.json"
