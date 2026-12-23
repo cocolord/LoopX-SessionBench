@@ -63,3 +63,43 @@ so an omitted, changed or invalid pack after initialization cannot silently
 fall back to public scores. Inspect groups and per-case reports only on
 the operator machine. Do not grant solvers repository access or pass an
 external pack into public CI. Use disposable synthetic fixtures for tests.
+
+## Autonomous
+
+在一个总时限内，Agent 自行决定何时查分，也可以直接交卷。查分最多一次，计时不会暂停。最后必须明确提交。超时不自动选取开发版本或阶段版本。
+
+For a cooperative trial on a disposable POSIX machine, prepare Docker as above.
+Use two new sibling directories and expose **only** the workspace to the engineer.
+The external launcher must stop the solver at submission or timeout. Keep operator
+stdout private. For a sealed trial share the workspace through an isolated guest
+with a synchronized clock. Never share the operator directory or credentials.
+
+```bash
+python3 autonomous.py "$RUN" "$WORKSPACE" --seconds 1200
+```
+
+The clock starts at workspace readiness. Launch the solver with
+`instruction.md`. It can use the following commands inside that workspace.
+
+| Command | Effect |
+|---|---|
+| `node submit.mjs status` | Show approximate seconds left |
+| `node submit.mjs checkpoint` | Queue one snapshot and wait for candidate aggregates only |
+| `node submit.mjs final` | Queue an irrevocable snapshot and finish |
+
+The single checkpoint panel allows one look. Repeated looks would turn it into
+development data. All planning, tools, waiting and edits consume the same wall
+budget. The operator accepts snapshots it reads **before** its monotonic
+deadline. Leave a margin for polling and grading. A final can arrive while
+grading is in progress. No feedback follows a final. Final scoring is offline.
+If both builds exist, compare them on final families. Without a checkpoint,
+report only final performance and baselines. Never impute a gain of zero.
+
+Keep `started.json`, `events.jsonl` and stage reports private. Preserve failed
+attempts. Record delivery rate as well as scores, time to first feedback,
+remaining time at submission, tool and token usage. Report a timeout as a
+missed delivery. Separate setup or inference faults from agent failures.
+An interruption ends that attempt. Retain its directory and start a new run.
+The optional `--pack` takes the same external release described above. The
+solver still sees only public development data. Keep fixed and autonomous
+cohorts separate.

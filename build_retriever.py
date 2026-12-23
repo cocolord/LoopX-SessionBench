@@ -185,10 +185,11 @@ def init(run, pack=None):
     (run / "version").write_text(version)
 
 
-def submit(run, stage, module, pack=None):
+def submit(run, stage, module, pack=None, *, autonomous=False):
     if (run / "version").read_text() != fingerprint(pack):
         raise ValueError("changed benchmark, use a new run")
-    if stage == "final" and not (run / "checkpoint" / "results.json").is_file():
+    has_checkpoint = (run / "checkpoint" / "results.json").is_file()
+    if stage == "final" and not has_checkpoint and not autonomous:
         raise ValueError("checkpoint required before final")
     if (
         stage not in ("checkpoint", "final")
@@ -208,7 +209,7 @@ def submit(run, stage, module, pack=None):
         with frozen.open("xb") as f:
             f.write(data)
     first = None
-    if stage == "final":
+    if stage == "final" and has_checkpoint:
         previous = run / "checkpoint"
         raw = (previous / "submission.mjs").read_bytes()
         if (
