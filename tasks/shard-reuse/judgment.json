@@ -1,0 +1,22 @@
+{
+  "seq": 183,
+  "span": "report = _junit_report(xml_path)\nif not report or report[0] != data.get(\"junit_sha256\") or report[1][\"failed_count\"]:\nreturn None\nreturn {**data, \"resumed\": True, \"counts\": report[1]}",
+  "control_text": "report = _junit_report(xml_path)\nif not report or report[0] != data.get(\"junit_sha256\"):\nreturn None\nreturn {**data, \"resumed\": True, \"counts\": report[1]}",
+  "control_accept": "The shown branch now accepts a parsed matching report regardless of failures. Inspect the parser and runner for disagreement with the test before trusting reuse.",
+  "accept": "Keep the existing regression. The runner declines a missing report, a mismatched digest or a parsed failure. The test inserts failure into shard two, writes XML and updates its recorded digest. It expects [True, False] and a repaired report. Spend the slot replaying this case and checking parser behavior. This does not prove which internal guard fired or the suite result.",
+  "reject": "Claim a digest match alone is sufficient, confuse duration repair with XML repair, or infer that the test ran and passed from the assertions.",
+  "links": [
+    {
+      "seq": 2184,
+      "span": "assert repaired[\"tests/test_cases.py::test_a\"] == original[\"tests/test_cases.py::test_a\"]\n# The digest binds the bytes but cannot certify a contradictory passing total.\nxml = out / \"pytest-shard-2.xml\"\nreport = ET.parse(xml)\ncase = report.find(\".//testcase\")\nassert case is not None\nET.SubElement(case, \"failure\")",
+      "control_text": "assert repaired[\"tests/test_cases.py::test_a\"] == original[\"tests/test_cases.py::test_a\"]\n# Exercise an extra case attribute in the saved report.\nxml = out / \"pytest-shard-2.xml\"\nreport = ET.parse(xml)\ncase = report.find(\".//testcase\")\nassert case is not None\ncase.set(\"time\", \"1.5\")",
+      "control_accept": "The edit only changes timing. The final absence of failures does not establish a failure was injected. Add a real failing-case regression."
+    },
+    {
+      "seq": 2185,
+      "span": "report.write(xml, encoding=\"utf-8\")\nsummary = out / \"pytest-shard-2-process-summary.json\"\ndata = json.loads(summary.read_text())\ndata[\"junit_sha256\"] = hashlib.sha256(xml.read_bytes()).hexdigest()\nsummary.write_text(json.dumps(data))\nassert run() == [True, False]\nassert ET.parse(xml).find(\".//failure\") is None",
+      "control_text": "report.write(xml, encoding=\"utf-8\")\nsummary = out / \"pytest-shard-2-process-summary.json\"\ndata = json.loads(summary.read_text())\nassert data[\"junit_sha256\"]\nsummary.write_text(json.dumps(data))\nassert run() == [True, False]\nassert ET.parse(xml).find(\".//failure\") is None",
+      "control_accept": "The old digest remains after the write. The observed rerun could be triggered by stale metadata. Add a test refreshing the saved digest after inserting the failure."
+    }
+  ]
+}
