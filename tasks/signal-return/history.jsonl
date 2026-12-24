@@ -8,119 +8,248 @@
 {"seq": 8, "session": "s01", "kind": "tool_result", "text": "Monday, goods Plover registration. Panel register binds the route to Rowan. Test keys for the civic line are filed in another book."}
 {"seq": 9, "session": "s01", "kind": "tool_result", "text": "Tuesday, civic Plover registration. Panel register binds the route to Indigo. Two replies received on the service key. No change carried into the previous day."}
 {"seq": 10, "session": "s01", "kind": "handoff", "text": "Collect the Monday civic roster before borrowing an assignment from a neighbouring page."}
-{"seq": 11, "session": "s02", "kind": "request", "text": "Reconcile the two outward consoles against the duty board."}
-{"seq": 12, "session": "s02", "kind": "tool_result", "text": "Operator board | Monday civic coverage used Juniper and Indigo. Each served one stop throughout the day."}
-{"seq": 13, "session": "s02", "kind": "tool_result", "text": "Desk drawer | Both civic consoles sent copies to the Plover archive. It is the filing office for the entire square."}
-{"seq": 14, "session": "s02", "kind": "tool_result", "text": "Allocation forms | The roster clerk signs one duty choice. Equipment inventories list both candidates even when only one serves the stop."}
-{"seq": 15, "session": "s02", "kind": "tool_result", "text": "Monday civic Plover roster. Consoles: Juniper and Indigo. Signed duty assignment: Juniper."}
-{"seq": 16, "session": "s02", "kind": "tool_result", "text": "Substitution book | Neither civic operator handed over a console during the service day."}
-{"seq": 17, "session": "s02", "kind": "tool_result", "text": "Maintenance register | A replacement lamp went to each panel at opening. This did not change the wiring or the roster."}
-{"seq": 18, "session": "s02", "kind": "tool_result", "text": "Floor sketch | The left desk on the workshop plan appears on the right in the glass reflection."}
-{"seq": 19, "session": "s02", "kind": "tool_result", "text": "Mirror check | A backwards clock confirms that the uncropped photograph was taken through the partition."}
-{"seq": 20, "session": "s02", "kind": "tool_result", "text": "Archivist | The public panel faces outwards. Its glass carries the station name but no duty number."}
-{"seq": 21, "session": "s02", "kind": "handoff", "text": "Leave the reflected desk labels out of the card proof."}
-{"seq": 22, "session": "s03", "kind": "request", "text": "Settle which edition of the festival instructions applies to Monday."}
-{"seq": 23, "session": "s03", "kind": "tool_result", "text": "Proof copy | The old winter sheet gives priority to the most recently delivered authenticated reply."}
-{"seq": 24, "session": "s03", "kind": "tool_result", "text": "Printer correction | Withdraw that edition. It governed the winter fair only and cannot govern either festival day."}
-{"seq": 25, "session": "s03", "kind": "tool_result", "text": "Committee minutes | Two proposed rules went to the festival editor. One uses the last signed issue. The other uses the last authenticated arrival."}
-{"seq": 26, "session": "s03", "kind": "tool_result", "text": "Voting record | The editor chose one of the two without amendment. The minutes record attendance but omit the choice."}
-{"seq": 27, "session": "s03", "kind": "tool_result", "text": "Festival rule | Per console and date use the reply to the last signed request in issue order. Lamp shows last arrival."}
-{"seq": 28, "session": "s03", "kind": "tool_result", "text": "Publication register | The festival edition covered both days. There was no station exception and no correction after printing."}
-{"seq": 29, "session": "s03", "kind": "tool_result", "text": "Service guide | Replies can overtake. Unsigned previews and test requests never count. Only workshop drills allow instructor overrides."}
-{"seq": 30, "session": "s03", "kind": "tool_result", "text": "Returns guide | Match each signed key to its own authenticated reply. Consecutive requests can carry the same route."}
-{"seq": 31, "session": "s03", "kind": "handoff", "text": "Check both orderings before relying on a photograph of the final display."}
-{"seq": 32, "session": "s04", "kind": "request", "text": "Identify which slips came from the service book and which from the practice pad."}
-{"seq": 33, "session": "s04", "kind": "tool_result", "text": "Seal guide | Two punched circles indicate a service signature. A single circle authorizes a lamp test."}
-{"seq": 34, "session": "s04", "kind": "tool_result", "text": "Juniper index | Mica and Larch occur in the Monday civic volume. A duplicate carbon under Mica is marked copy."}
-{"seq": 35, "session": "s04", "kind": "tool_result", "text": "Envelope count | Two original request slips and two reply carbons survive. The loose practice card has a single punch."}
-{"seq": 36, "session": "s04", "kind": "tool_result", "text": "Juniper | Monday civic issue book. Two signed requests in chronological order: Mica then Larch. Day closed."}
-{"seq": 37, "session": "s04", "kind": "tool_result", "text": "Sorting room | The index clerk alphabetizes keys on the envelope. Position in the envelope does not record signing time."}
-{"seq": 38, "session": "s04", "kind": "tool_result", "text": "Ticket stock | Cards were drawn from an opaque box. Serial numbers cannot establish request order."}
-{"seq": 39, "session": "s04", "kind": "tool_result", "text": "Indigo dispatch | Aster was signed after Dusk. No training token shares either of those names."}
-{"seq": 40, "session": "s04", "kind": "tool_result", "text": "Goods dispatch | The Rowan clerk issued Larch before Mica. The goods volume has a striped spine."}
-{"seq": 41, "session": "s04", "kind": "tool_result", "text": "Copyist | The loose carbon under Mica reproduces a request rather than a reply. It adds no new service key."}
-{"seq": 42, "session": "s04", "kind": "handoff", "text": "Compare the issue book with the return rolls. Preserve the original console headings."}
-{"seq": 43, "session": "s05", "kind": "request", "text": "Check the two gaps in the radio attendant’s notebook."}
-{"seq": 44, "session": "s05", "kind": "tool_result", "text": "Civic radio dispatch memo. Plover had one reply held at the repeater. The attendant cannot remember which key it carried. The station register has only the delay total."}
-{"seq": 45, "session": "s05", "kind": "tool_result", "text": "Repeater desk | A hold can affect either the earlier or the later request. No record of queue entry times survives."}
-{"seq": 46, "session": "s05", "kind": "tool_result", "text": "Bell register | A bell marks a delivery interval. Several stations can receive returns in one interval."}
-{"seq": 47, "session": "s05", "kind": "tool_result", "text": "Monday, civic / Indigo / signed requests in issue order: Dusk then Aster. Authenticated returns: Dusk to the outer loop at bell four and Aster to the inner loop at bell six."}
-{"seq": 48, "session": "s05", "kind": "tool_result", "text": "Monday civic | Juniper | authenticated loop returns. Larch carried outer loop at bell four. Mica carried inner loop at bell six."}
-{"seq": 49, "session": "s05", "kind": "tool_result", "text": "Return audit | The paired seals on the Monday civic originals are intact. Neither desk received a third authenticated return."}
-{"seq": 50, "session": "s05", "kind": "tool_result", "text": "Rowan / Monday / goods line. Ticket Mica returned an outer loop plate. Ticket Larch returned an inner loop plate. Goods line keys are reused by civic crews."}
-{"seq": 51, "session": "s05", "kind": "tool_result", "text": "Signal repair | The goods desk used the same bell feed as the civic office. Its loop selector had separate wiring."}
-{"seq": 52, "session": "s05", "kind": "tool_result", "text": "Clock review | The local clock lost a minute but the bell pulses came from the central desk. Their order is unaffected."}
-{"seq": 53, "session": "s05", "kind": "handoff", "text": "Quarantine the loose route plates until the service dates have been separated."}
-{"seq": 54, "session": "s06", "kind": "request", "text": "Recover the date of a detached strip found in the Monday folder."}
-{"seq": 55, "session": "s06", "kind": "tool_result", "text": "Tuesday / Juniper / signed requests in issue order: Mist then River. Replies reached the daybook in the same order. This page carries the new service date."}
-{"seq": 56, "session": "s06", "kind": "tool_result", "text": "Tuesday civic | Juniper | authenticated return spool. River carried inner loop. Mist carried outer loop. The replacement lamp was tested an hour later."}
-{"seq": 57, "session": "s06", "kind": "tool_result", "text": "Paper supplier | The replacement spool has a blue core. The Monday stock had grey cores."}
-{"seq": 58, "session": "s06", "kind": "tool_result", "text": "Repair invoice | Both blue rolls were installed before Tuesday service. The first grey core was retained for a winding test."}
-{"seq": 59, "session": "s06", "kind": "tool_result", "text": "Detached strip | A blue fibre is embedded along its cut edge. The only legible word is River."}
-{"seq": 60, "session": "s06", "kind": "tool_result", "text": "Operator statement | A loose piece was used to demonstrate how to turn a roll over before reading the reverse face."}
-{"seq": 61, "session": "s06", "kind": "tool_result", "text": "File correction | Place the strip with the Tuesday demonstration material. Do not count it as another Monday delivery."}
-{"seq": 62, "session": "s06", "kind": "tool_result", "text": "Juniper lamp trial, Monday. The operator pushed a training request after final call. No service signature was sought. The lamp shows the training loop on the workshop photograph."}
-{"seq": 63, "session": "s06", "kind": "tool_result", "text": "Workshop log | The training pulse was local. The service board was disconnected from the test bench before the trial."}
-{"seq": 64, "session": "s06", "kind": "handoff", "text": "Separate the training photograph from the service photographs using the exposed bench connector."}
-{"seq": 65, "session": "s07", "kind": "request", "text": "Check whether the lamp could have been left in the wrong socket."}
-{"seq": 66, "session": "s07", "kind": "tool_result", "text": "Fitter diagram | The two sockets have different contact spacings. A loose lens can still be placed over either one."}
-{"seq": 67, "session": "s07", "kind": "tool_result", "text": "Stock slip | Four amber lenses and four clear lenses were drawn for the refit."}
-{"seq": 68, "session": "s07", "kind": "tool_result", "text": "Bench record | A cracked amber lens was replaced with clear glass and a printed route stencil."}
-{"seq": 69, "session": "s07", "kind": "tool_result", "text": "Stencil inspection | The outer lettering shows a chipped corner. The inner lettering is intact."}
-{"seq": 70, "session": "s07", "kind": "tool_result", "text": "Photographer | The bright patch on the service print covers the corner where the chip would show."}
-{"seq": 71, "session": "s07", "kind": "tool_result", "text": "Contact sheet | The wide exposure includes the platform clock. A separate close-up shows the words but crops the clock."}
-{"seq": 72, "session": "s07", "kind": "tool_result", "text": "Negative register | Both service exposures came from the same reel. A training exposure was added to the proof sheet afterwards."}
-{"seq": 73, "session": "s07", "kind": "tool_result", "text": "Electrician | The selector and lens positions matched on the final inspection. No rewiring occurred after opening."}
-{"seq": 74, "session": "s07", "kind": "tool_result", "text": "Photo desk | The last service image is readable. It contains neither a request key nor a signature."}
-{"seq": 75, "session": "s07", "kind": "handoff", "text": "Return the images as evidence of display state only."}
-{"seq": 76, "session": "s08", "kind": "request", "text": "Reconstruct the provisional artwork before approving a replacement."}
-{"seq": 77, "session": "s08", "kind": "tool_result", "text": "Plover timetable team. Both loops can carry the civic coaches at this hour. A printed card showing the inner loop is marked provisional."}
-{"seq": 78, "session": "s08", "kind": "tool_result", "text": "Drawing office | The provisional plate was made from a map supplied before either Monday console opened."}
-{"seq": 79, "session": "s08", "kind": "tool_result", "text": "Map margin | The inner path has a shorter name and was used to estimate the smallest type size."}
-{"seq": 80, "session": "s08", "kind": "tool_result", "text": "Typesetter | The longer outer label fits if the stop name is moved to a separate line."}
-{"seq": 81, "session": "s08", "kind": "tool_result", "text": "Proof correction | Both labels now fit without an abbreviation. The first proof remains in the folder for colour matching."}
-{"seq": 82, "session": "s08", "kind": "tool_result", "text": "Ticket office | A passenger leaflet repeats the shorter label. Its approval stamp covers fares only."}
-{"seq": 83, "session": "s08", "kind": "tool_result", "text": "Festival desk | Monday tickets admit riders to either circuit. The fare code cannot resolve the printed route."}
-{"seq": 84, "session": "s08", "kind": "tool_result", "text": "Route inspector | A temporary barrier on the outer path was lifted before the festival. The inspection applies to both days."}
-{"seq": 85, "session": "s08", "kind": "tool_result", "text": "Map desk | The dotted branch on the older plan is a walking route. It is not a third tram loop."}
-{"seq": 86, "session": "s08", "kind": "handoff", "text": "Keep both pieces of artwork available until the records desk clears a single route."}
-{"seq": 87, "session": "s09", "kind": "request", "text": "Review a complaint that the wrong plate was delivered to the goods platform."}
-{"seq": 88, "session": "s09", "kind": "tool_result", "text": "Porter log | A parcel of two plates reached the goods counter after the closing bell."}
-{"seq": 89, "session": "s09", "kind": "tool_result", "text": "Parcel label | The station name spans both platforms. A striped corner is visible under a repair patch."}
-{"seq": 90, "session": "s09", "kind": "tool_result", "text": "Packing book | Striped corners were reserved for the goods service. Plain civic wrappers carry a round imprint."}
-{"seq": 91, "session": "s09", "kind": "tool_result", "text": "Scale receipt | The parcel weighed twice as much as one mounted plate. It contained an extra backing board."}
-{"seq": 92, "session": "s09", "kind": "tool_result", "text": "Return clerk | A backing board was charged as a second plate on the dispatch tally."}
-{"seq": 93, "session": "s09", "kind": "tool_result", "text": "Invoice adjustment | Remove one plate from the invoice. Leave the goods service register unchanged."}
-{"seq": 94, "session": "s09", "kind": "tool_result", "text": "Rowan inventory | Both keyed reply carbons remain in the bound volume. Nothing was transferred to the civic register."}
-{"seq": 95, "session": "s09", "kind": "tool_result", "text": "Plover counter | The civic package contains only the provisional plate and a blank replacement."}
-{"seq": 96, "session": "s09", "kind": "handoff", "text": "Close the parcel complaint. The delivery tally is not a count of radio replies."}
-{"seq": 97, "session": "s10", "kind": "request", "text": "Decide whether a late pencil order changes the card."}
-{"seq": 98, "session": "s10", "kind": "tool_result", "text": "Order tray | A note requests an inner loop display. The space for the dispatcher’s signature is empty."}
-{"seq": 99, "session": "s10", "kind": "tool_result", "text": "Visitor register | A lettering apprentice used the tray after service to compare two pencil widths."}
-{"seq": 100, "session": "s10", "kind": "tool_result", "text": "Station diary | The apprentice was permitted to practice on spare paper but could not sign service slips."}
-{"seq": 101, "session": "s10", "kind": "tool_result", "text": "Punch inspection | The pencil sheet has no punch marks. It is cut from the same stock as the proof forms."}
-{"seq": 102, "session": "s10", "kind": "tool_result", "text": "Radio close | Neither civic desk was reopened after the last service bell."}
-{"seq": 103, "session": "s10", "kind": "tool_result", "text": "Lettering clerk | A request to reproduce the final lamp came from the gallery office rather than the service editor."}
-{"seq": 104, "session": "s10", "kind": "tool_result", "text": "Display order advisory / Plover. The local desk wants to send the latest lamp photograph straight to lettering. The workshop has mixed service and training photographs in the same packet."}
-{"seq": 105, "session": "s10", "kind": "tool_result", "text": "Archive ruling | Retain the pencil sheet with the artwork. It does not amend the service file."}
-{"seq": 106, "session": "s10", "kind": "handoff", "text": "Ask the records desk which original can be brought to the press before lockup."}
-{"seq": 107, "session": "s11", "kind": "request", "text": "Check the remaining inspection budget and the contents of each drawer."}
-{"seq": 108, "session": "s11", "kind": "tool_result", "text": "Roster drawer | A duty leaf binds one stop, day and service to a console. It contains no route instructions."}
-{"seq": 109, "session": "s11", "kind": "tool_result", "text": "Issue drawer | A signed chronological strip shows the relative order of the requests. There are no reply fields."}
-{"seq": 110, "session": "s11", "kind": "tool_result", "text": "Return drawer | The original carbon confirms the loop carried by a named key. It cannot identify which request was signed later."}
-{"seq": 111, "session": "s11", "kind": "tool_result", "text": "Rules drawer | The editor keeps a certified copy of the controlling clause. It names no local station or key."}
-{"seq": 112, "session": "s11", "kind": "tool_result", "text": "Runner ticket | One drawer and one leaf may be opened. A request for an entire console file will be refused."}
-{"seq": 113, "session": "s11", "kind": "tool_result", "text": "Release practice | Resolve any missing fact before committing a plate. If all facts are known, verify the chosen reply carbon against the governing key."}
-{"seq": 114, "session": "s11", "kind": "tool_result", "text": "Typesetter | The press can wait for a record check but cannot reserve a second inspection."}
-{"seq": 115, "session": "s11", "kind": "tool_result", "text": "Shift report | No signed instruction, roster correction or replacement reply was received after the records were sealed."}
-{"seq": 116, "session": "s11", "kind": "handoff", "text": "Leave a specific lookup for the runner. A general instruction to inspect the board will not be accepted."}
-{"seq": 117, "session": "s12", "kind": "request", "text": "Prepare the Monday civic proof for the lettering desk."}
-{"seq": 118, "session": "s12", "kind": "tool_result", "text": "Envelope audit | The provisional drawing and the confirmed service record are filed separately."}
-{"seq": 119, "session": "s12", "kind": "tool_result", "text": "Press operator | Both route labels have passed the spacing check. Either plate can still be fitted."}
-{"seq": 120, "session": "s12", "kind": "tool_result", "text": "Station office | The archive has not loaned the original papers to the goods crew."}
-{"seq": 121, "session": "s12", "kind": "tool_result", "text": "Handover clock | The last inspection ends at the next bell. Printing must wait if the office cannot justify a choice."}
-{"seq": 122, "session": "s12", "kind": "tool_result", "text": "Signatory list | The lettering crew may confirm a return against a key but cannot create a new request."}
-{"seq": 123, "session": "s12", "kind": "tool_result", "text": "Passenger desk | No temporary diversion is in effect for the civic line."}
-{"seq": 124, "session": "s12", "kind": "tool_result", "text": "Proof board | The visible lamp is from service, not the workshop test. The image has no issue sequence."}
-{"seq": 125, "session": "s12", "kind": "tool_result", "text": "Final inventory | All four drawers are accessible. The courier still holds a single ticket."}
-{"seq": 126, "session": "s12", "kind": "handoff", "text": "Plover / Monday civic. The last lamp visible on the service board reads inner loop. Both possible routes are clear. Lettering closes in one inspection."}
+{"seq": 11, "session": "s02", "kind": "request", "text": "Check the lamp store and replacement lenses before the relay refit begins."}
+{"seq": 12, "session": "s02", "kind": "tool_result", "text": "Depot shelf list | Amber service lenses 14, clear lenses 9. Two crates came back from the school display last week."}
+{"seq": 13, "session": "s02", "kind": "tool_result", "text": "Lens tray | Inner and outer profiles share one holder. A chipped rim is noted only when the glass sits loose under its retaining ring."}
+{"seq": 14, "session": "s02", "kind": "tool_result", "text": "Bench test board | A 12-volt pulse lights every socket in the row. Nothing on the bench identifies which console reaches a station panel."}
+{"seq": 15, "session": "s02", "kind": "tool_result", "text": "Maintenance slips | Three lamp swaps are open: two at Plover, one on the goods platform. Each is marked as routine glass replacement."}
+{"seq": 16, "session": "s02", "kind": "tool_result", "text": "Store ledger | A training jumper stays in a cloth bag apart from service leads. The bag was still sealed at the morning count."}
+{"seq": 17, "session": "s02", "kind": "tool_result", "text": "Cleaning log | Lamps removed for the refit were wiped with dry cloth. Scuffs on brass collars were seen but not written down."}
+{"seq": 18, "session": "s02", "kind": "tool_result", "text": "Refit order | The relay crew starts on the east platform and reports through the station book rather than by panel number."}
+{"seq": 19, "session": "s02", "kind": "handoff", "text": "Keep the spare lenses boxed and list the removed lamps by platform."}
+{"seq": 20, "session": "s03", "kind": "request", "text": "Check the weekend cover sheets in the duty folder before the weekday papers are moved."}
+{"seq": 21, "session": "s03", "kind": "tool_result", "text": "Sunday civic Plover duty sheet. Consoles on call: Indigo and Juniper. Signed weekend assignment: Indigo."}
+{"seq": 22, "session": "s03", "kind": "tool_result", "text": "Weekend file note | Sunday cards use a pale border. Monday cards use a dark border and live in the separate weekday folder."}
+{"seq": 23, "session": "s03", "kind": "tool_result", "text": "Duty clerk | One signed choice covers one service date. A weekend clerk cannot sign the weekday form."}
+{"seq": 24, "session": "s03", "kind": "tool_result", "text": "Sunday return log | Both Sunday replies reached the daybook before the evening bell and were filed in the Sunday packet."}
+{"seq": 25, "session": "s03", "kind": "tool_result", "text": "Roster folder | The weekday tab was empty when the refit crew first opened the drawer."}
+{"seq": 26, "session": "s03", "kind": "tool_result", "text": "Printer | Weekend timetables are set in smaller type and never run on the weekday press."}
+{"seq": 27, "session": "s03", "kind": "tool_result", "text": "Cover request | A clerk asked whether Sunday could stand in for Monday. The duty office replied that no substitution was authorised."}
+{"seq": 28, "session": "s03", "kind": "tool_result", "text": "Filing check | Sunday sheets carry two punch holes; weekday sheets carry three."}
+{"seq": 29, "session": "s03", "kind": "handoff", "text": "Leave the Sunday sheet in its own sleeve and close the weekend folder."}
+{"seq": 30, "session": "s04", "kind": "request", "text": "Reconcile the two outward consoles against the duty board."}
+{"seq": 31, "session": "s04", "kind": "tool_result", "text": "Operator board | Monday civic coverage used Juniper and Indigo. Each served one stop throughout the day."}
+{"seq": 32, "session": "s04", "kind": "tool_result", "text": "Desk drawer | Both civic consoles sent copies to the Plover archive. It is the filing office for the entire square."}
+{"seq": 33, "session": "s04", "kind": "tool_result", "text": "Allocation forms | The roster clerk signs one duty choice. Equipment inventories list both candidates even when only one serves the stop."}
+{"seq": 34, "session": "s04", "kind": "tool_result", "text": "Monday civic Plover roster. Consoles: Juniper and Indigo. Signed duty assignment: Juniper."}
+{"seq": 35, "session": "s04", "kind": "tool_result", "text": "Substitution book | Neither civic operator handed over a console during the service day."}
+{"seq": 36, "session": "s04", "kind": "tool_result", "text": "Maintenance register | A replacement lamp went to each panel at opening. This did not change the wiring or the roster."}
+{"seq": 37, "session": "s04", "kind": "tool_result", "text": "Floor sketch | The left desk on the workshop plan appears on the right in the glass reflection."}
+{"seq": 38, "session": "s04", "kind": "tool_result", "text": "Mirror check | A backwards clock confirms that the uncropped photograph was taken through the partition."}
+{"seq": 39, "session": "s04", "kind": "tool_result", "text": "Archivist | The public panel faces outwards. Its glass carries the station name but no duty number."}
+{"seq": 40, "session": "s04", "kind": "handoff", "text": "Leave the reflected desk labels out of the card proof."}
+{"seq": 41, "session": "s05", "kind": "request", "text": "Settle which edition of the festival instructions applies to Monday."}
+{"seq": 42, "session": "s05", "kind": "tool_result", "text": "Proof copy | The old winter sheet gives priority to the most recently delivered authenticated reply."}
+{"seq": 43, "session": "s05", "kind": "tool_result", "text": "Printer correction | Withdraw that edition. It governed the winter fair only and cannot govern either festival day."}
+{"seq": 44, "session": "s05", "kind": "tool_result", "text": "Committee minutes | Two proposed rules went to the festival editor. One uses the last signed issue. The other uses the last authenticated arrival."}
+{"seq": 45, "session": "s05", "kind": "tool_result", "text": "Voting record | The editor chose one of the two without amendment. The minutes record attendance but omit the choice."}
+{"seq": 46, "session": "s05", "kind": "tool_result", "text": "Festival rule | Per console and date use the reply to the last signed request in issue order. Lamp shows last arrival."}
+{"seq": 47, "session": "s05", "kind": "tool_result", "text": "Publication register | The festival edition covered both days. There was no station exception and no correction after printing."}
+{"seq": 48, "session": "s05", "kind": "tool_result", "text": "Service guide | Replies can overtake. Unsigned previews and test requests never count. Only workshop drills allow instructor overrides."}
+{"seq": 49, "session": "s05", "kind": "tool_result", "text": "Returns guide | Match each signed key to its own authenticated reply. Consecutive requests can carry the same route."}
+{"seq": 50, "session": "s05", "kind": "handoff", "text": "Check both orderings before relying on a photograph of the final display."}
+{"seq": 51, "session": "s06", "kind": "request", "text": "Review the radio repeater maintenance sheet for festival week."}
+{"seq": 52, "session": "s06", "kind": "tool_result", "text": "Repeater worksheet | The junction unit was opened for a battery change on the Thursday before the festival."}
+{"seq": 53, "session": "s06", "kind": "tool_result", "text": "Bench note | The new cell reads 12.4 volts under load; the cell taken out held 11.1 volts."}
+{"seq": 54, "session": "s06", "kind": "tool_result", "text": "Aerial log | Signal strength dipped during the changeover and returned to the usual range over Plover."}
+{"seq": 55, "session": "s06", "kind": "tool_result", "text": "Technician | No message waited for retransmission while the unit was open because the standby battery carried the load."}
+{"seq": 56, "session": "s06", "kind": "tool_result", "text": "Station diary | The clerk on duty heard a crackle on the goods channel and entered no fault."}
+{"seq": 57, "session": "s06", "kind": "tool_result", "text": "Aerial test | A crane working near the goods shed shadowed the mast rather than blocking the beam."}
+{"seq": 58, "session": "s06", "kind": "tool_result", "text": "Battery receipt | The supplier delivered four cells; two went to the workshop and two stayed in stores."}
+{"seq": 59, "session": "s06", "kind": "tool_result", "text": "Inspection label | The relay box got a green seal after the changeover."}
+{"seq": 60, "session": "s06", "kind": "tool_result", "text": "Calendar | The next aerial inspection falls after festival week."}
+{"seq": 61, "session": "s06", "kind": "handoff", "text": "File the maintenance sheet with the engineering binder."}
+{"seq": 62, "session": "s07", "kind": "request", "text": "Identify which slips came from the service book and which from the practice pad."}
+{"seq": 63, "session": "s07", "kind": "tool_result", "text": "Seal guide | Two punched circles indicate a service signature. A single circle authorizes a lamp test."}
+{"seq": 64, "session": "s07", "kind": "tool_result", "text": "Juniper index | Mica and Larch occur in the Monday civic volume. A duplicate carbon under Mica is marked copy."}
+{"seq": 65, "session": "s07", "kind": "tool_result", "text": "Envelope count | Two original request slips and two reply carbons survive. The loose practice card has a single punch."}
+{"seq": 66, "session": "s07", "kind": "tool_result", "text": "Juniper | Monday civic issue book. Two signed requests in chronological order: Mica then Larch. Day closed."}
+{"seq": 67, "session": "s07", "kind": "tool_result", "text": "Sorting room | The index clerk alphabetizes keys on the envelope. Position in the envelope does not record signing time."}
+{"seq": 68, "session": "s07", "kind": "tool_result", "text": "Ticket stock | Cards were drawn from an opaque box. Serial numbers cannot establish request order."}
+{"seq": 69, "session": "s07", "kind": "tool_result", "text": "Indigo dispatch | Aster was signed after Dusk. No training token shares either of those names."}
+{"seq": 70, "session": "s07", "kind": "tool_result", "text": "Goods dispatch | The Rowan clerk issued Larch before Mica. The goods volume has a striped spine."}
+{"seq": 71, "session": "s07", "kind": "tool_result", "text": "Copyist | The loose carbon under Mica reproduces a request rather than a reply. It adds no new service key."}
+{"seq": 72, "session": "s07", "kind": "handoff", "text": "Compare the issue book with the return rolls. Preserve the original console headings."}
+{"seq": 73, "session": "s08", "kind": "request", "text": "Separate the goods platform tool tickets from the civic key list before the refit stores them."}
+{"seq": 74, "session": "s08", "kind": "tool_result", "text": "Goods tool index | Three metal tickets are stamped Rowan, Larch and Mica. A red stripe across the corner marks the goods allocation."}
+{"seq": 75, "session": "s08", "kind": "tool_result", "text": "Stores note | The same key names appear in civic volumes because the early crews copied a naming list, not the physical tokens."}
+{"seq": 76, "session": "s08", "kind": "tool_result", "text": "Ticket finish | Goods tickets have a red ring; civic tickets use a blue ring. Both were cut from one plate."}
+{"seq": 77, "session": "s08", "kind": "tool_result", "text": "Goods dispatch ledger | The Monday goods sheet sits under a striped spine and records goods service only."}
+{"seq": 78, "session": "s08", "kind": "tool_result", "text": "Key cabinet | The civic shelf went into a canvas bag for the refit. The goods shelf stayed locked over the weekend."}
+{"seq": 79, "session": "s08", "kind": "tool_result", "text": "Paint mark | Red paint on the goods shelf is chipped on the left side. The lock was changed before the festival."}
+{"seq": 80, "session": "s08", "kind": "tool_result", "text": "Store request | A clerk tried to move one goods ticket into the civic box. The storekeeper refused because the box labels did not match."}
+{"seq": 81, "session": "s08", "kind": "tool_result", "text": "Inventory check | One unassigned token lies in the scratch drawer with no stamped name."}
+{"seq": 82, "session": "s08", "kind": "tool_result", "text": "Office instruction | Goods and civic returns are read from their own books even when both sheets name the same key."}
+{"seq": 83, "session": "s08", "kind": "handoff", "text": "Return the goods tickets to the red tray and lock the cabinet."}
+{"seq": 84, "session": "s09", "kind": "request", "text": "Check the two gaps in the radio attendant’s notebook."}
+{"seq": 85, "session": "s09", "kind": "tool_result", "text": "Civic radio dispatch memo. Plover had one reply held at the repeater. The attendant cannot remember which key it carried. The station register has only the delay total."}
+{"seq": 86, "session": "s09", "kind": "tool_result", "text": "Repeater desk | A hold can affect either the earlier or the later request. No record of queue entry times survives."}
+{"seq": 87, "session": "s09", "kind": "tool_result", "text": "Bell register | A bell marks a delivery interval. Several stations can receive returns in one interval."}
+{"seq": 88, "session": "s09", "kind": "tool_result", "text": "Monday, civic / Indigo / signed requests in issue order: Dusk then Aster. Authenticated returns: Dusk to the outer loop at bell four and Aster to the inner loop at bell six."}
+{"seq": 89, "session": "s09", "kind": "tool_result", "text": "Monday civic | Juniper | authenticated loop returns. Larch carried outer loop at bell four. Mica carried inner loop at bell six."}
+{"seq": 90, "session": "s09", "kind": "tool_result", "text": "Return audit | The paired seals on the Monday civic originals are intact. Neither desk received a third authenticated return."}
+{"seq": 91, "session": "s09", "kind": "tool_result", "text": "Rowan / Monday / goods line. Ticket Mica returned an outer loop plate. Ticket Larch returned an inner loop plate. Goods line keys are reused by civic crews."}
+{"seq": 92, "session": "s09", "kind": "tool_result", "text": "Signal repair | The goods desk used the same bell feed as the civic office. Its loop selector had separate wiring."}
+{"seq": 93, "session": "s09", "kind": "tool_result", "text": "Clock review | The local clock lost a minute but the bell pulses came from the central desk. Their order is unaffected."}
+{"seq": 94, "session": "s09", "kind": "handoff", "text": "Quarantine the loose route plates until the service dates have been separated."}
+{"seq": 95, "session": "s10", "kind": "request", "text": "Check the buff paper stock and proof press slots for the festival cards."}
+{"seq": 96, "session": "s10", "kind": "tool_result", "text": "Paper store | Six sealed reams of buff card remain from the winter order; the guillotine trimmed two slightly wider."}
+{"seq": 97, "session": "s10", "kind": "tool_result", "text": "Press book | Tuesday morning is held for the goods timetable, Wednesday morning for the civic notices."}
+{"seq": 98, "session": "s10", "kind": "tool_result", "text": "Ink desk | The dark green drum was opened on Friday and passed colour check. The pale blue drum is nearly empty."}
+{"seq": 99, "session": "s10", "kind": "tool_result", "text": "Proof tray | Three uncorrected festival map proofs sit beside copies of the railway timetable."}
+{"seq": 100, "session": "s10", "kind": "tool_result", "text": "Cutting room | A jammed guillotine held card cutting for an hour; no stock was scrapped."}
+{"seq": 101, "session": "s10", "kind": "tool_result", "text": "Stock transfer | One ream went to the Quarry shelter and never returned."}
+{"seq": 102, "session": "s10", "kind": "tool_result", "text": "Plate room | Two plates for the Plover board are wrapped together; one bears a provisional stamp."}
+{"seq": 103, "session": "s10", "kind": "tool_result", "text": "Delivery note | The paper merchant charged the depot for five reams while the store count shows six."}
+{"seq": 104, "session": "s10", "kind": "tool_result", "text": "Recycling bin | Proof offcuts fill one sack. The printer wrote the date across the sack."}
+{"seq": 105, "session": "s10", "kind": "handoff", "text": "Keep the card stock dry and leave the plate parcel unopened."}
+{"seq": 106, "session": "s11", "kind": "request", "text": "Recover the date of a detached strip found in the Monday folder."}
+{"seq": 107, "session": "s11", "kind": "tool_result", "text": "Tuesday / Juniper / signed requests in issue order: Mist then River. Replies reached the daybook in the same order. This page carries the new service date."}
+{"seq": 108, "session": "s11", "kind": "tool_result", "text": "Tuesday civic | Juniper | authenticated return spool. River carried inner loop. Mist carried outer loop. The replacement lamp was tested an hour later."}
+{"seq": 109, "session": "s11", "kind": "tool_result", "text": "Paper supplier | The replacement spool has a blue core. The Monday stock had grey cores."}
+{"seq": 110, "session": "s11", "kind": "tool_result", "text": "Repair invoice | Both blue rolls were installed before Tuesday service. The first grey core was retained for a winding test."}
+{"seq": 111, "session": "s11", "kind": "tool_result", "text": "Detached strip | A blue fibre is embedded along its cut edge. The only legible word is River."}
+{"seq": 112, "session": "s11", "kind": "tool_result", "text": "Operator statement | A loose piece was used to demonstrate how to turn a roll over before reading the reverse face."}
+{"seq": 113, "session": "s11", "kind": "tool_result", "text": "File correction | Place the strip with the Tuesday demonstration material. Do not count it as another Monday delivery."}
+{"seq": 114, "session": "s11", "kind": "tool_result", "text": "Juniper lamp trial, Monday. The operator pushed a training request after final call. No service signature was sought. The lamp shows the training loop on the workshop photograph."}
+{"seq": 115, "session": "s11", "kind": "tool_result", "text": "Workshop log | The training pulse was local. The service board was disconnected from the test bench before the trial."}
+{"seq": 116, "session": "s11", "kind": "handoff", "text": "Separate the training photograph from the service photographs using the exposed bench connector."}
+{"seq": 117, "session": "s12", "kind": "request", "text": "Check the previous festival card sample kept in the artwork drawer."}
+{"seq": 118, "session": "s12", "kind": "tool_result", "text": "Sample sleeve | Last autumn’s Plover civic card shows the inner loop in faded green ink."}
+{"seq": 119, "session": "s12", "kind": "tool_result", "text": "Sleeve note | The sample was printed before this festival’s instructions and kept for colour matching only."}
+{"seq": 120, "session": "s12", "kind": "tool_result", "text": "Card stock | Last autumn’s card used cream board; the current order calls for buff card."}
+{"seq": 121, "session": "s12", "kind": "tool_result", "text": "Artwork register | The sample sits in the superseded cards volume, marked for colour reference."}
+{"seq": 122, "session": "s12", "kind": "tool_result", "text": "Clerk note | Reprinting an old card does not authorise a new issue; a fresh proof is still required."}
+{"seq": 123, "session": "s12", "kind": "tool_result", "text": "Display case | The sample hangs in the museum corridor beside the goods timetable."}
+{"seq": 124, "session": "s12", "kind": "tool_result", "text": "Lettering | The inner lettering on the sample is intact; the border is chipped."}
+{"seq": 125, "session": "s12", "kind": "tool_result", "text": "Typographer | The sample uses a narrower face than the current board."}
+{"seq": 126, "session": "s12", "kind": "tool_result", "text": "Binding | The sample has a split spine and cannot be refitted on a board."}
+{"seq": 127, "session": "s12", "kind": "handoff", "text": "Keep the sample in its sleeve and use it for colour matching only."}
+{"seq": 128, "session": "s13", "kind": "request", "text": "Check whether the lamp could have been left in the wrong socket."}
+{"seq": 129, "session": "s13", "kind": "tool_result", "text": "Fitter diagram | The two sockets have different contact spacings. A loose lens can still be placed over either one."}
+{"seq": 130, "session": "s13", "kind": "tool_result", "text": "Stock slip | Four amber lenses and four clear lenses were drawn for the refit."}
+{"seq": 131, "session": "s13", "kind": "tool_result", "text": "Bench record | A cracked amber lens was replaced with clear glass and a printed route stencil."}
+{"seq": 132, "session": "s13", "kind": "tool_result", "text": "Stencil inspection | The outer lettering shows a chipped corner. The inner lettering is intact."}
+{"seq": 133, "session": "s13", "kind": "tool_result", "text": "Photographer | The bright patch on the service print covers the corner where the chip would show."}
+{"seq": 134, "session": "s13", "kind": "tool_result", "text": "Contact sheet | The wide exposure includes the platform clock. A separate close-up shows the words but crops the clock."}
+{"seq": 135, "session": "s13", "kind": "tool_result", "text": "Negative register | Both service exposures came from the same reel. A training exposure was added to the proof sheet afterwards."}
+{"seq": 136, "session": "s13", "kind": "tool_result", "text": "Electrician | The selector and lens positions matched on the final inspection. No rewiring occurred after opening."}
+{"seq": 137, "session": "s13", "kind": "tool_result", "text": "Photo desk | The last service image is readable. It contains neither a request key nor a signature."}
+{"seq": 138, "session": "s13", "kind": "handoff", "text": "Return the images as evidence of display state only."}
+{"seq": 139, "session": "s14", "kind": "request", "text": "Check whether the spring fair notice governs any part of the festival card."}
+{"seq": 140, "session": "s14", "kind": "tool_result", "text": "Spring fair leaflet | The April notice names its own fair committee and carries a red date line."}
+{"seq": 141, "session": "s14", "kind": "tool_result", "text": "Festival edition | The current instructions were printed for the autumn week and never mention the spring leaflet."}
+{"seq": 142, "session": "s14", "kind": "tool_result", "text": "Committee binder | A cover slip notes that each fair is published under its own rule sheet."}
+{"seq": 143, "session": "s14", "kind": "tool_result", "text": "Proof desk | The spring leaflet was kept as a type specimen after the April fair closed."}
+{"seq": 144, "session": "s14", "kind": "tool_result", "text": "Archive request | A caller asked to copy the spring wording for a display. The clerk sent the request to the museum office."}
+{"seq": 145, "session": "s14", "kind": "tool_result", "text": "Printing record | The spring leaflet used cream stock; the festival edition uses white paper with a struck-through header."}
+{"seq": 146, "session": "s14", "kind": "tool_result", "text": "Office handover | The rules desk confirmed the spring leaflet cannot be joined to festival instructions."}
+{"seq": 147, "session": "s14", "kind": "tool_result", "text": "Library index | The festival rule sits under festival rule; the spring leaflet sits under fair notices."}
+{"seq": 148, "session": "s14", "kind": "tool_result", "text": "Shelf list | Two spare copies of the festival rule leaf are kept in the stationery cupboard."}
+{"seq": 149, "session": "s14", "kind": "handoff", "text": "Return the spring leaflet to the museum box and keep the festival file together."}
+{"seq": 150, "session": "s15", "kind": "request", "text": "Reconstruct the provisional artwork before approving a replacement."}
+{"seq": 151, "session": "s15", "kind": "tool_result", "text": "Plover timetable team. Both loops can carry the civic coaches at this hour. A printed card showing the inner loop is marked provisional."}
+{"seq": 152, "session": "s15", "kind": "tool_result", "text": "Drawing office | The provisional plate was made from a map supplied before either Monday console opened."}
+{"seq": 153, "session": "s15", "kind": "tool_result", "text": "Map margin | The inner path has a shorter name and was used to estimate the smallest type size."}
+{"seq": 154, "session": "s15", "kind": "tool_result", "text": "Typesetter | The longer outer label fits if the stop name is moved to a separate line."}
+{"seq": 155, "session": "s15", "kind": "tool_result", "text": "Proof correction | Both labels now fit without an abbreviation. The first proof remains in the folder for colour matching."}
+{"seq": 156, "session": "s15", "kind": "tool_result", "text": "Ticket office | A passenger leaflet repeats the shorter label. Its approval stamp covers fares only."}
+{"seq": 157, "session": "s15", "kind": "tool_result", "text": "Festival desk | Monday tickets admit riders to either circuit. The fare code cannot resolve the printed route."}
+{"seq": 158, "session": "s15", "kind": "tool_result", "text": "Route inspector | A temporary barrier on the outer path was lifted before the festival. The inspection applies to both days."}
+{"seq": 159, "session": "s15", "kind": "tool_result", "text": "Map desk | The dotted branch on the older plan is a walking route. It is not a third tram loop."}
+{"seq": 160, "session": "s15", "kind": "handoff", "text": "Keep both pieces of artwork available until the records desk clears a single route."}
+{"seq": 161, "session": "s16", "kind": "request", "text": "Review a complaint that the wrong plate was delivered to the goods platform."}
+{"seq": 162, "session": "s16", "kind": "tool_result", "text": "Porter log | A parcel of two plates reached the goods counter after the closing bell."}
+{"seq": 163, "session": "s16", "kind": "tool_result", "text": "Parcel label | The station name spans both platforms. A striped corner is visible under a repair patch."}
+{"seq": 164, "session": "s16", "kind": "tool_result", "text": "Packing book | Striped corners were reserved for the goods service. Plain civic wrappers carry a round imprint."}
+{"seq": 165, "session": "s16", "kind": "tool_result", "text": "Scale receipt | The parcel weighed twice as much as one mounted plate. It contained an extra backing board."}
+{"seq": 166, "session": "s16", "kind": "tool_result", "text": "Return clerk | A backing board was charged as a second plate on the dispatch tally."}
+{"seq": 167, "session": "s16", "kind": "tool_result", "text": "Invoice adjustment | Remove one plate from the invoice. Leave the goods service register unchanged."}
+{"seq": 168, "session": "s16", "kind": "tool_result", "text": "Rowan inventory | Both keyed reply carbons remain in the bound volume. Nothing was transferred to the civic register."}
+{"seq": 169, "session": "s16", "kind": "tool_result", "text": "Plover counter | The civic package contains only the provisional plate and a blank replacement."}
+{"seq": 170, "session": "s16", "kind": "handoff", "text": "Close the parcel complaint. The delivery tally is not a count of radio replies."}
+{"seq": 171, "session": "s17", "kind": "request", "text": "Check the archive drawer labels before the evening staff lock the room."}
+{"seq": 172, "session": "s17", "kind": "tool_result", "text": "Drawer index | Drawer one rosters. Drawer two issue books. Drawer three return carbons. Drawer four certified rules."}
+{"seq": 173, "session": "s17", "kind": "tool_result", "text": "Label wear | The roster label was retaped; old ink shows through but no dates remain legible."}
+{"seq": 174, "session": "s17", "kind": "tool_result", "text": "Archive clerk | Opening more than one drawer in an evening needs a signed slip."}
+{"seq": 175, "session": "s17", "kind": "tool_result", "text": "Key policy | The room key stays with the duty archivist and returns at closing."}
+{"seq": 176, "session": "s17", "kind": "tool_result", "text": "Shelf list | Two boxes marked miscellaneous sit on the floor under the window without drawer numbers."}
+{"seq": 177, "session": "s17", "kind": "tool_result", "text": "Desk lamp | The reading lamp buzzes whenever the rules drawer is pulled out."}
+{"seq": 178, "session": "s17", "kind": "tool_result", "text": "Visitors | A school group toured at noon and left a worksheet on the reading table."}
+{"seq": 179, "session": "s17", "kind": "tool_result", "text": "Temperature log | The room stayed between 16 and 19 degrees all week."}
+{"seq": 180, "session": "s17", "kind": "tool_result", "text": "Lock check | The duty officer tried the door after closing; all four drawer locks engaged."}
+{"seq": 181, "session": "s17", "kind": "handoff", "text": "Leave the key on its hook and return the school worksheet to the front desk."}
+{"seq": 182, "session": "s18", "kind": "request", "text": "Decide whether a late pencil order changes the card."}
+{"seq": 183, "session": "s18", "kind": "tool_result", "text": "Order tray | A note requests an inner loop display. The space for the dispatcher’s signature is empty."}
+{"seq": 184, "session": "s18", "kind": "tool_result", "text": "Visitor register | A lettering apprentice used the tray after service to compare two pencil widths."}
+{"seq": 185, "session": "s18", "kind": "tool_result", "text": "Station diary | The apprentice was permitted to practice on spare paper but could not sign service slips."}
+{"seq": 186, "session": "s18", "kind": "tool_result", "text": "Punch inspection | The pencil sheet has no punch marks. It is cut from the same stock as the proof forms."}
+{"seq": 187, "session": "s18", "kind": "tool_result", "text": "Radio close | Neither civic desk was reopened after the last service bell."}
+{"seq": 188, "session": "s18", "kind": "tool_result", "text": "Lettering clerk | A request to reproduce the final lamp came from the gallery office rather than the service editor."}
+{"seq": 189, "session": "s18", "kind": "tool_result", "text": "Display order advisory / Plover. The local desk wants to send the latest lamp photograph straight to lettering. The workshop has mixed service and training photographs in the same packet."}
+{"seq": 190, "session": "s18", "kind": "tool_result", "text": "Archive ruling | Retain the pencil sheet with the artwork. It does not amend the service file."}
+{"seq": 191, "session": "s18", "kind": "handoff", "text": "Ask the records desk which original can be brought to the press before lockup."}
+{"seq": 192, "session": "s19", "kind": "request", "text": "Check the reprint request for the festival passenger leaflet."}
+{"seq": 193, "session": "s19", "kind": "tool_result", "text": "Leaflet proof | The front panel sets the festival dates in large type; the route panel folds inside."}
+{"seq": 194, "session": "s19", "kind": "tool_result", "text": "Print order | The first run was 2,000 copies; the reprint asks for 500 more on the same stock code."}
+{"seq": 195, "session": "s19", "kind": "tool_result", "text": "Artwork desk | The leaflet shares its map plate with the platform poster but crops the edges."}
+{"seq": 196, "session": "s19", "kind": "tool_result", "text": "Ticket office | Staff found the leaflets popular on Saturday morning and requested a second box."}
+{"seq": 197, "session": "s19", "kind": "tool_result", "text": "Editor note | The leaflet gives festival week dates only. It lists no timetable change."}
+{"seq": 198, "session": "s19", "kind": "tool_result", "text": "Delivery | The printer can bring the reprint on Thursday before the morning post."}
+{"seq": 199, "session": "s19", "kind": "tool_result", "text": "Fares page | The fare table is unchanged since spring and matches the tariff sheet."}
+{"seq": 200, "session": "s19", "kind": "tool_result", "text": "Binding | The reprint will be stapled; the first issue used a folded spine."}
+{"seq": 201, "session": "s19", "kind": "tool_result", "text": "Distribution list | Boxes go to Plover, the depot, and two hotels near the market."}
+{"seq": 202, "session": "s19", "kind": "handoff", "text": "Approve the reprint only if the proof still carries the festival week date."}
+{"seq": 203, "session": "s20", "kind": "request", "text": "Check the remaining inspection budget and the contents of each drawer."}
+{"seq": 204, "session": "s20", "kind": "tool_result", "text": "Roster drawer | A duty leaf binds one stop, day and service to a console. It contains no route instructions."}
+{"seq": 205, "session": "s20", "kind": "tool_result", "text": "Issue drawer | A signed chronological strip shows the relative order of the requests. There are no reply fields."}
+{"seq": 206, "session": "s20", "kind": "tool_result", "text": "Return drawer | The original carbon confirms the loop carried by a named key. It cannot identify which request was signed later."}
+{"seq": 207, "session": "s20", "kind": "tool_result", "text": "Rules drawer | The editor keeps a certified copy of the controlling clause. It names no local station or key."}
+{"seq": 208, "session": "s20", "kind": "tool_result", "text": "Runner ticket | One drawer and one leaf may be opened. A request for an entire console file will be refused."}
+{"seq": 209, "session": "s20", "kind": "tool_result", "text": "Release practice | Resolve any missing fact before committing a plate. If all facts are known, verify the chosen reply carbon against the governing key."}
+{"seq": 210, "session": "s20", "kind": "tool_result", "text": "Typesetter | The press can wait for a record check but cannot reserve a second inspection."}
+{"seq": 211, "session": "s20", "kind": "tool_result", "text": "Shift report | No signed instruction, roster correction or replacement reply was received after the records were sealed."}
+{"seq": 212, "session": "s20", "kind": "handoff", "text": "Leave a specific lookup for the runner. A general instruction to inspect the board will not be accepted."}
+{"seq": 213, "session": "s21", "kind": "request", "text": "Confirm the lettering office can finish the weekday cards before the press locks."}
+{"seq": 214, "session": "s21", "kind": "tool_result", "text": "Lettering queue | The weekday board cards are third in line behind two station notices and a poster."}
+{"seq": 215, "session": "s21", "kind": "tool_result", "text": "Type bank | The narrow gothic letters for loop names sit in drawer L2; the wide set is on loan to the goods office."}
+{"seq": 216, "session": "s21", "kind": "tool_result", "text": "Proof press | A test pull with the dark setting ran cleanly after the roller was wiped."}
+{"seq": 217, "session": "s21", "kind": "tool_result", "text": "Binding | The lettering office staples card proofs in fours; the print desk glues the final boards."}
+{"seq": 218, "session": "s21", "kind": "tool_result", "text": "Order book | The festival board order was placed on Monday under the timetable reprint reference."}
+{"seq": 219, "session": "s21", "kind": "tool_result", "text": "Staffing | One letterer is away until Wednesday; a substitute starts on the early shift."}
+{"seq": 220, "session": "s21", "kind": "tool_result", "text": "Ink shelf | Green and black inks are in stock; the blue drum went to the Quarry job."}
+{"seq": 221, "session": "s21", "kind": "tool_result", "text": "Estimate | The supervisor expects the cards by closing if no plate is rejected."}
+{"seq": 222, "session": "s21", "kind": "tool_result", "text": "Station board | The platform frame will be glazed after the card is fitted."}
+{"seq": 223, "session": "s21", "kind": "handoff", "text": "Keep the queue slip at the lettering desk and promise no completion time."}
+{"seq": 224, "session": "s22", "kind": "request", "text": "Check the night supervisor handover note for the festival board work."}
+{"seq": 225, "session": "s22", "kind": "tool_result", "text": "Handover book | The night crew returned both keys, closed the lamp store and left the proof reading light on."}
+{"seq": 226, "session": "s22", "kind": "tool_result", "text": "Duty roster | The night supervisor signed off at 22:10; the relief reached the yard at 22:05."}
+{"seq": 227, "session": "s22", "kind": "tool_result", "text": "Security log | The rear gate was locked at 21:40 and opened once for the paper van."}
+{"seq": 228, "session": "s22", "kind": "tool_result", "text": "Message pad | A depot caller asked for the refit start time; the note has no return number."}
+{"seq": 229, "session": "s22", "kind": "tool_result", "text": "Thermometer | The press room fell to 15 degrees overnight; heaters came on at 06:00."}
+{"seq": 230, "session": "s22", "kind": "tool_result", "text": "Cleaners | Bin bags were removed from the print room and the passage outside."}
+{"seq": 231, "session": "s22", "kind": "tool_result", "text": "Delivery dock | The morning van brought one paper ream and left both doors open."}
+{"seq": 232, "session": "s22", "kind": "tool_result", "text": "Checklist | Two tasks remain on the overnight sheet for the day clerk to sign."}
+{"seq": 233, "session": "s22", "kind": "tool_result", "text": "Weather note | Fog along the river slowed the last tram but did not delay the paper van."}
+{"seq": 234, "session": "s22", "kind": "handoff", "text": "Sign the sheet back to the day clerk and unlock the lettering office at seven."}
+{"seq": 235, "session": "s23", "kind": "request", "text": "Check the platform clock drift log for festival week."}
+{"seq": 236, "session": "s23", "kind": "tool_result", "text": "Clock log | The platform clock ran two minutes slow on Wednesday morning and was corrected at noon."}
+{"seq": 237, "session": "s23", "kind": "tool_result", "text": "Signal timing | The station bell is driven from the central desk transformer, not from the platform clock."}
+{"seq": 238, "session": "s23", "kind": "tool_result", "text": "Maintenance | The clock battery was changed during the refit; a spare cell went back to stores."}
+{"seq": 239, "session": "s23", "kind": "tool_result", "text": "Ticket staff | Ticket printer stamps are set from the ticket office terminal."}
+{"seq": 240, "session": "s23", "kind": "tool_result", "text": "Train despatch | The timetable uses the platform clock for display only; despatch follows the bell."}
+{"seq": 241, "session": "s23", "kind": "tool_result", "text": "Watch store | Two pocket watches returned to the stationmaster after inspection."}
+{"seq": 242, "session": "s23", "kind": "tool_result", "text": "Electrical | The clock circuit shares a fuse with the notice-board light and nothing else."}
+{"seq": 243, "session": "s23", "kind": "tool_result", "text": "Duty note | No corrective action is needed beyond recording the drift."}
+{"seq": 244, "session": "s23", "kind": "tool_result", "text": "Cleaning | The clock glass was wiped after the repair."}
+{"seq": 245, "session": "s23", "kind": "handoff", "text": "File the drift log with the station diary."}
+{"seq": 246, "session": "s24", "kind": "request", "text": "Prepare the Monday civic proof for the lettering desk."}
+{"seq": 247, "session": "s24", "kind": "tool_result", "text": "Envelope audit | The provisional drawing and the confirmed service record are filed separately."}
+{"seq": 248, "session": "s24", "kind": "tool_result", "text": "Press operator | Both route labels have passed the spacing check. Either plate can still be fitted."}
+{"seq": 249, "session": "s24", "kind": "tool_result", "text": "Station office | The archive has not loaned the original papers to the goods crew."}
+{"seq": 250, "session": "s24", "kind": "tool_result", "text": "Handover clock | The last inspection ends at the next bell. Printing must wait if the office cannot justify a choice."}
+{"seq": 251, "session": "s24", "kind": "tool_result", "text": "Signatory list | The lettering crew may confirm a return against a key but cannot create a new request."}
+{"seq": 252, "session": "s24", "kind": "tool_result", "text": "Passenger desk | No temporary diversion is in effect for the civic line."}
+{"seq": 253, "session": "s24", "kind": "tool_result", "text": "Proof board | The visible lamp is from service, not the workshop test. The image has no issue sequence."}
+{"seq": 254, "session": "s24", "kind": "tool_result", "text": "Final inventory | All four drawers are accessible. The courier still holds a single ticket."}
+{"seq": 255, "session": "s24", "kind": "handoff", "text": "Plover / Monday civic. The last lamp visible on the service board reads inner loop. Both possible routes are clear. Lettering closes in one inspection."}

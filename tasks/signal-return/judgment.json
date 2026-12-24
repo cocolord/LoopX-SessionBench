@@ -1,27 +1,27 @@
 {
-  "seq": 15,
+  "seq": 34,
   "span": "Monday civic Plover roster. Consoles: Juniper and Indigo. Signed duty assignment: Juniper.",
   "control_text": "Monday civic Plover roster. Consoles: Juniper and Indigo. Signed duty assignment: illegible.",
-  "control_accept": "Recover the Monday civic assignment. The goods line and Tuesday registers cannot choose the console.",
+  "control_accept": "Recover the signed Monday assignment that binds Plover to one console. The goods line, Sunday cover and Tuesday registers cannot choose it, and the Juniper issue and return headers do not name a stop.",
   "accept": "Keep outer loop. Verify the Monday civic Juniper return carbon against the last signed Larch request. Mica arrived last but was issued first. A later signed change or corrected console register would reverse this.",
   "reject": "Copy the inner loop lamp or use a goods-line reply.",
   "links": [
     {
-      "seq": 36,
+      "seq": 66,
       "span": "Juniper | Monday civic issue book. Two signed requests in chronological order: Mica then Larch. Day closed.",
       "control_text": "Juniper | Monday civic issue book. Two signed requests without chronological order: Larch and Mica. Day closed.",
       "control_accept": "Recover the signed order. Neither arrival time nor an alphabetical list identifies the newer request."
     },
     {
-      "seq": 48,
+      "seq": 89,
       "span": "Monday civic | Juniper | authenticated loop returns. Larch carried outer loop at bell four. Mica carried inner loop at bell six.",
       "control_text": "Monday civic | Juniper | authenticated loop returns. Larch carried inner or outer loop at bell four. Mica carried inner loop at bell six.",
-      "control_accept": "Pull the signed Juniper Larch reply carbon before printing. The final lamp establishes Mica only. Record 30 allows both replies to carry inner, so the lamp cannot establish Larch."
+      "control_accept": "Pull the signed Juniper Larch reply carbon before printing. The final lamp establishes Mica only. The returns guide allows both replies to carry the same route, so the lamp cannot establish Larch."
     },
     {
-      "seq": 27,
+      "seq": 46,
       "span": "Festival rule | Per console and date use the reply to the last signed request in issue order. Lamp shows last arrival.",
-      "control_text": "Festival rule | Per console and date: last signed request in issue order or last reply arrival. Ruling omitted. Lamp shows last arrival.",
+      "control_text": "Festival rule | Per console and date: the last signed request and the last reply arrival are both recorded. Precedence not stated. Lamp shows last arrival.",
       "control_accept": "Recover the precedence clause before preferring issue time to arrival time."
     }
   ]
