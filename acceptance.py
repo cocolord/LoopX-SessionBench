@@ -173,12 +173,11 @@ def score(rows, digest):
     )
 
 
-def observation(digest, ready, values, **details):
+def observation(digest, ready, values, *, outcomes, **details):
     spec = load(Path(__file__).with_name("acceptance.json"))
-    if "joint_success" not in values:
+    if "L1" not in outcomes:
         # Preserve standalone L2 reports. They cannot publish a joint observation.
         spec["metrics"] = [m for m in spec["metrics"] if m["metric"] in values]
-        spec["objective"] = "Standalone engineering handoffs (L2 only)."
     (primary,) = (m["metric"] for m in spec["metrics"] if m["primary"])
     candidate = "sha256:" + digest
     # Public tasks have already been exposed. Leave the independent confirmation
@@ -196,6 +195,8 @@ def observation(digest, ready, values, **details):
     )
     return dict(
         scope="public_rehearsal",
+        measured_layers=sorted(outcomes),
+        outcomes=outcomes,
         primary_metric=primary,
         primary_score=values[primary],
         interface_ok=ready,

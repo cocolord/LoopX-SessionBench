@@ -1,5 +1,5 @@
 {
-  "objective": "Maximize verified engineering pairs under matched budgets. Report evidence recovery independently.",
+  "objective": "Build a tool that helps a fresh agent explore long engineering histories, understand what changed and why, and carry the work forward without repeating past mistakes.",
   "gates": [
     {"id":"gate.panel","title":"Frozen submission, matched histories, complete independent verifier receipts"},
     {"id":"gate.interface","title":"The product supplies usable help on repeated invocation"},

@@ -4,7 +4,11 @@ Use this sequence to revise the [public pilot](AGENTIC_RETRIEVAL_RFC.md).
 Keep old receipts immutable. Record the task version, scoring contract and
 budget with each result. Publish a new comparison when any of them changes.
 
-1. **Decide what wins.** Compare L2 paired success under fixed budgets.
+1. **Keep the handoff goal visible.** Start with the decision a new agent
+   needs to make from history. Record what a failure would cost and which
+   parts the verifier can observe. Keep the same objective when scoring
+   L2 alone. Read `measured_layers` for coverage. Compare L2 paired success
+   under fixed budgets.
    Retain L1 evidence completeness and joint overlap. Swap only the L1
    rounds in a regression fixture. The primary score must remain unchanged.
    Public rehearsals cannot satisfy independent confirmation.
@@ -17,9 +21,14 @@ budget with each result. Publish a new comparison when any of them changes.
 3. **Repair existing cases.** Inventory Core, Long and Native. Start with
    the three executable families. Run prefix-only, event-type, recency,
    code-only, evidence-removal and universal-patch probes. Report evidence
-   shortcuts separately from actual verifier passes. Preserve the original
-   order of changed requirements, failed attempts, rollback and revalidation
-   in sanitized reconstructions. Include plausible stale alternatives.
+   shortcuts separately from actual verifier passes. For example, give a
+   selector the first five tool results without the query. If it retrieves
+   every marked event, test a version with plausible earlier distractors
+   while keeping the decision and causal order fixed. A drop in recall
+   exposes a positional shortcut. A correct action still needs a separate
+   check against the changed history.
+   Preserve the original order of changed requirements, failed attempts,
+   rollback and revalidation in sanitized reconstructions. Include plausible stale alternatives.
    Reject a claimed history-dependent patch if one identical solution passes
    both worlds. Swap the reference solutions and require the relevant check
    to fail. If only a CI choice depends on history, label it accordingly.

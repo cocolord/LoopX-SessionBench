@@ -6,6 +6,14 @@ English · [简体中文](AGENTIC_RETRIEVAL_RFC.zh-CN.md)
 
 The operator fixes the outcome, resource limits, task families and independent verifier. Builders choose intermediate goals, counterexamples and how to iterate. Fresh solvers can start from code or tool help, search once, follow leads, batch queries in scripts or verify directly. Public tasks calibrate the harness. Confirmation needs independent families.
 
+## What should the next agent be able to do?
+
+Build a tool that helps a fresh agent explore long engineering histories, understand what changed and why, and carry the work forward without repeating past mistakes.
+
+For example, a handoff might say “retry the migration”. The last rollback may have been caused by an incompatibility that still affects one customer configuration. A useful tool lets the agent follow the rollback to the failing test, check what was fixed and decide whether to proceed, investigate further or stop.
+
+The Acceptance Tree keeps this open-ended purpose in `objective` across evaluation settings. The current panel tests a narrower outcome. Even a perfect repair score cannot establish that the agent recognized an unsafe retry, knew when to ask for help or would succeed on a different project. Record such gaps and turn concrete failures into future cases. Freeze new criteria before the next comparison.
+
 ## Decision
 
 An engineer investigating a rollback may discover the name of a failing scenario only after inspecting an earlier run. A second search can establish whether restoring the patch really fixed it. A ranking evaluated against a supplied phrase cannot tell us whether a new engineer can discover that path, act on it and finish the repair.
@@ -28,7 +36,7 @@ Use the same frozen product, model, effort and histories. Start a fresh conversa
 | L1 retrieval quality | `evidence_complete` finds all five reference events | views × rounds | mean evidence recall, time, tool use, cost |
 | L2 downstream utility | `paired_success` passes regression and picks the right CI action on both views | families × rounds | strict pairs with correct citations on both sides, time, cost |
 
-**Overall primary is L2 `paired_success`.** Under matched budgets, how often do both versions ship successfully? Weight each preassigned family and round equally. Report L1 separately to investigate evidence discovery and use. L2 alone cannot establish the tool's contribution.
+**This edition uses L2 `paired_success` as its primary measure.** Under matched budgets, how often do both versions ship successfully? Weight each preassigned family and round equally. Report L1 separately to investigate evidence discovery and use. L2 alone cannot establish the tool's contribution.
 
 **Joint success is diagnostic only.** For `joint_success`, require complete L1 evidence on both views and a passing L2 pair in the same family and round. If only retrieval succeeds in round one and only delivery in round two, both layers score 50% and overlap is zero. Swapping the two L1 outcomes raises overlap to 50% without changing any repair. The primary stays at 50% in both cases. Never pool best attempts across rounds.
 

@@ -1,9 +1,13 @@
 # Build a local history tool for the next engineer
 
-A new coding agent inherits a checkout and a short handoff. Previous engineers
-left long session histories of changes, failed attempts, reversals and reruns.
-Build a tool that helps the next agent decide what still holds, repair the code
-and spend a scarce verification slot wisely. You will not be there to help.
+Build a tool that helps a fresh agent explore long engineering histories,
+understand what changed and why, and carry the work forward without
+repeating past mistakes.
+
+The agent inherits a checkout and a short handoff. It may need to trace a
+decision across sessions, discover why a fix was rolled back or check which
+constraints still apply. Let the agent choose how to investigate. You will
+not be there to help.
 
 Ship one standalone Node 24 module, retriever.mjs (64,000 bytes maximum).
 It reads one JSON object from stdin. Each invocation starts fresh with one CPU,
@@ -42,7 +46,7 @@ Fresh agents evaluate the frozen final version in
 two independent settings. L1 agents use only your CLI to identify the five
 supporting events. L2 agents use the same CLI and a checkout to deliver a
 tested repair and choose a CI action. L1 agents never pass answers to L2.
-Maximize the fraction of L2 pairs that pass under the same solver budget.
+This edition ranks tools by L2 pair success under the same solver budget.
 Both histories must yield repairs that pass regression and select the right
 CI action in the assigned round. We report L1 evidence completeness
 independently. Joint success on both layers is diagnostic only. We also

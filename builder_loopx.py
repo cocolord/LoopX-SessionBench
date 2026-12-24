@@ -128,7 +128,9 @@ def bootstrap(env, replan):
         "--project",
         ".",
         "--objective",
-        "Build and improve a session retriever within the work budget per instruction.md",
+        json.loads(Path(__file__).with_name("acceptance.json").read_text())[
+            "objective"
+        ],
         "--goal-doc",
         env["LOOPX_TASK_DOC"],
         "--adapter-kind",

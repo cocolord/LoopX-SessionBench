@@ -66,6 +66,23 @@ class TwoLayers(unittest.TestCase):
                 self.root, self.root, self.root, loopx, repeats=2, rates=[2, 1, 4]
             )
 
+    def test_standalone_keeps_the_goal_and_limits_the_measurements(self):
+        both = self.report()
+        standalone = acceptance.score(
+            [("case", v, trial(v)) for v in ("a", "b")], "a" * 64
+        )
+        self.assertEqual(standalone["measured_layers"], ["L2"])
+        self.assertEqual(both["measured_layers"], ["L1", "L2"])
+        self.assertEqual(
+            standalone["bootstrap"]["objective"], both["bootstrap"]["objective"]
+        )
+        self.assertEqual(standalone["primary_metric"], both["primary_metric"])
+        self.assertNotIn("joint_success", standalone)
+        self.assertEqual(
+            {r["metric_id"] for r in standalone["observation"]["metric_readings"]},
+            {"metric.delivery", "metric.support", "metric.duration"},
+        )
+
     def test_conjunction_never_borrows_from_another_round(self):
         report = self.report()
         self.assertEqual(report["evidence_complete"], 0.5)
@@ -161,7 +178,9 @@ class TwoLayers(unittest.TestCase):
         os.getenv("SESSIONBENCH_LOOPX"), "requires LoopX with metric composition"
     )
     def test_composed_tree(self):
-        tree = self.report(Path(os.environ["SESSIONBENCH_LOOPX"]))["tree"]
+        report = self.report(Path(os.environ["SESSIONBENCH_LOOPX"]))
+        tree = report["tree"]
+        self.assertEqual(tree["objective"], report["bootstrap"]["objective"])
         primary = next(m for m in tree["metrics"] if m["primary"])
         self.assertEqual(primary["id"], "metric.delivery")
         self.assertEqual(primary["history"][0]["value"], 0.5)
