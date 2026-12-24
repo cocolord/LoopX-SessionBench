@@ -1,4 +1,5 @@
 // Run with Node 24 --experimental-transform-types and a trusted LoopX source tree.
+import { createServer } from 'node:net';
 import { registerHooks } from 'node:module';
 import { existsSync, readFileSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -18,7 +19,8 @@ const load = (file) =>
   import(pathToFileURL(join(process.argv[2], 'apps/workbench/packages/daemon/src', file)));
 const { Store } = await load('store.ts');
 const wsr = await load('worker-session-retrieval.ts');
-const { history, queries } = JSON.parse(readFileSync(0, 'utf8'));
+const serve = process.argv[3] === '--serve';
+const { history, queries } = JSON.parse(readFileSync(serve ? process.argv[4] : 0, 'utf8'));
 const root = mkdtempSync(join(tmpdir(), 'sb-wsr-'));
 try {
   const store = new Store(root);
@@ -79,10 +81,13 @@ try {
     request_id: 'bench',
     todo_id: 'replay',
   };
-  const invoke = (input) => {
+  const request = (input) => {
     const parsed = wsr.parseSessionRetrievalInput({ ...input, execute: true });
     const resolved = wsr.resolveScopedSessionTargets(targets, parsed, () => false);
-    const result = engine.execute({ ...parsed, scope }, resolved);
+    return engine.execute({ ...parsed, scope }, resolved);
+  };
+  const invoke = (input) => {
+    const result = request(input);
     const { receipt, context } = result;
     // The provider marks a capped result degraded even if it delivers a full page.
     const capped =
@@ -109,14 +114,35 @@ try {
         turn.ts !== stamp(2 * row.seq))
       throw Error('changed turn projection at ' + row.seq);
   }
-  const output = queries.map((query) =>
-    invoke({ operation: 'search', query, limit: 5 }).hits.map((h) => {
-      const id = Number(h.turn_id.slice(1));
-      if (!history[id - 1]) throw Error('unknown event');
-      return id;
-    }),
-  );
-  console.log(JSON.stringify(output));
+  if (serve) {
+    // Container loopback only. Expose the provider's own receipts, redactions
+    // and limits, including degraded/empty results. Never hydrate from history.
+    const server = createServer({ allowHalfOpen: true }, (socket) => {
+      let data = '';
+      socket.setEncoding('utf8');
+      socket.on('error', () => {});
+      socket.on('data', (chunk) => { data += chunk; });
+      socket.on('end', () => {
+        try {
+          const { receipt, context } = request(JSON.parse(data));
+          socket.end(JSON.stringify({ receipt, context }));
+        } catch {
+          socket.end(JSON.stringify({ error: 'invalid request' }));
+        }
+      });
+    });
+    server.listen(7411, '127.0.0.1');
+    await new Promise((resolve) => server.on('close', resolve));
+  } else {
+    const output = queries.map((query) =>
+      invoke({ operation: 'search', query, limit: 5 }).hits.map((h) => {
+        const id = Number(h.turn_id.slice(1));
+        if (!history[id - 1]) throw Error('unknown event');
+        return id;
+      }),
+    );
+    console.log(JSON.stringify(output));
+  }
   store.db.close();
 } finally {
   rmSync(root, { recursive: true, force: true });

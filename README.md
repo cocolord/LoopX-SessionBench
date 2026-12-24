@@ -14,6 +14,8 @@ This GitHub repository is the source for tasks, submissions and reviews. Standar
 
 [Run the executable Native pilot](docs/EXECUTION.md) to repair a pinned LoopX checkout and choose a CI regression from history. Three pairs include isolated verification and a code-only control.
 
+[Compare agent workflows](docs/EXPERIMENTS.md) across code-only, free history, native LoopX sess and native Obelisk. Keep fixed-query and controlled search scores separate.
+
 ## Try the pilot
 
 ```bash
@@ -48,6 +50,8 @@ The literal baseline takes case-insensitive substring matches newest first. Thes
 **中文**　从一次真实工作提炼出需要旧证据才能判断的决策。先提合成选题，再与 Agent 一起写题、跑基线、请独立读者挑战，最后提交 PR。未脱敏的原件与私有盲题留在本机。
 
 ## Research and scope
+
+[Build a session retriever](docs/BUILD_RETRIEVER.md) is a multi-stage engineering challenge. One agent builds a scriptable CLI. Fresh agents use it to repair unfamiliar code. Score [verified handoffs](docs/AGENTIC_RETRIEVAL_RFC.md), with top-five retrieval as a development check. [中文 RFC](docs/AGENTIC_RETRIEVAL_RFC.zh-CN.md) Choose fixed phases or let the agent decide when to request feedback under [one time budget](docs/BUILD_RETRIEVER.md#autonomous). [Compare plain Codex, LoopX Turn and heartbeat](docs/BUILD_RETRIEVER.md#compare-loopx-builder-harnesses).
 
 [Case design](docs/METHODS.md) · [Long-history diagnostics](docs/LONG_HISTORY.md) · [Privacy and holdouts](docs/OPEN_EVALUATION.md) · [LoopX study protocol](https://github.com/loopx-project/loopx/blob/main/docs/architecture/rfcs/session-retrieval-benchmark-study-v0.md)
 
