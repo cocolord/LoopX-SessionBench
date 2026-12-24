@@ -79,6 +79,9 @@ def run_module(source, data):
             "--pull=never",
             "--network=none",
             "--read-only",
+            # Match check.mjs and preserve Node file entrypoint semantics.
+            "--tmpfs=/work:rw,nosuid,nodev,noexec,size=128k,mode=1777",
+            "--workdir=/work",
             "--cpus=1",
             "--memory=512m",
             "--pids-limit=48",
@@ -90,7 +93,8 @@ def run_module(source, data):
             "-o",
             "pipefail",
             "-c",
-            'timeout -k 1 5 node --input-type=module -e "$1" 2>/dev/null | head -c 4097',
+            'printf "%s" "$1" > retriever.mjs && '
+            "timeout -k 1 5 node retriever.mjs 2>/dev/null | head -c 4097",
             "evaluate",
             source,
         ],
@@ -185,10 +189,11 @@ def init(run, pack=None):
     (run / "version").write_text(version)
 
 
-def submit(run, stage, module, pack=None):
+def submit(run, stage, module, pack=None, *, autonomous=False):
     if (run / "version").read_text() != fingerprint(pack):
         raise ValueError("changed benchmark, use a new run")
-    if stage == "final" and not (run / "checkpoint" / "results.json").is_file():
+    has_checkpoint = (run / "checkpoint" / "results.json").is_file()
+    if stage == "final" and not has_checkpoint and not autonomous:
         raise ValueError("checkpoint required before final")
     if (
         stage not in ("checkpoint", "final")
@@ -208,7 +213,7 @@ def submit(run, stage, module, pack=None):
         with frozen.open("xb") as f:
             f.write(data)
     first = None
-    if stage == "final":
+    if stage == "final" and has_checkpoint:
         previous = run / "checkpoint"
         raw = (previous / "submission.mjs").read_bytes()
         if (
