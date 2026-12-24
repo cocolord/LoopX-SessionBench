@@ -1,0 +1,13 @@
+{
+  "objective": "Help fresh agents complete both engineering handoffs under a common budget.",
+  "gates": [
+    {"id":"gate.panel","title":"Frozen submission, matched histories, complete independent verifier receipts"},
+    {"id":"gate.interface","title":"The product supplies usable help on repeated invocation"},
+    {"id":"gate.confirmation","title":"Independent operator confirms isolation, comparable budgets and new held-out families"}
+  ],
+  "metrics": [
+    {"id":"metric.delivery","title":"Verified engineering pairs","metric":"paired_success","unit":"fraction","higher_is_better":true,"primary":true},
+    {"id":"metric.support","title":"Verified pairs including reference evidence IDs","metric":"paired_strict","unit":"fraction","higher_is_better":true,"primary":false},
+    {"id":"metric.duration","title":"Mean solver wall time including failures","metric":"solver_seconds","unit":"seconds","higher_is_better":false,"primary":false}
+  ]
+}
