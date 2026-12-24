@@ -29,8 +29,8 @@ def prepare(run, work, seconds, pack=None, *, fixed_window=False):
     shutil.copytree(run / "workspace", work)
     shutil.copyfile(CLIENT, work / CLIENT.name)
     brief = work / "instruction.md"
-    intro, rest = brief.read_text().split("1. Run ")
-    _, scoring = rest.split("The operator freezes both submissions. ")
+    intro, rest = brief.read_text().split("## Submission steps\n")
+    _, scoring = rest.split("## Evaluation\n")
     delivery = (
         """Run node submit.mjs save to submit a working candidate early. Save again
 whenever you have a better version. Each save replaces the previous candidate

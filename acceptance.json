@@ -1,13 +1,20 @@
 {
-  "objective": "Help fresh agents complete both engineering handoffs under a common budget.",
+  "objective": "Find the historical evidence and deliver both repairs on the same matched cases.",
   "gates": [
     {"id":"gate.panel","title":"Frozen submission, matched histories, complete independent verifier receipts"},
     {"id":"gate.interface","title":"The product supplies usable help on repeated invocation"},
     {"id":"gate.confirmation","title":"Independent operator confirms isolation, comparable budgets and new held-out families"}
   ],
   "metrics": [
-    {"id":"metric.delivery","title":"Verified engineering pairs","metric":"paired_success","unit":"fraction","higher_is_better":true,"primary":true},
-    {"id":"metric.support","title":"Verified pairs including reference evidence IDs","metric":"paired_strict","unit":"fraction","higher_is_better":true,"primary":false},
-    {"id":"metric.duration","title":"Mean solver wall time including failures","metric":"solver_seconds","unit":"seconds","higher_is_better":false,"primary":false}
+    {
+      "id":"metric.joint","title":"Joint success on matched pairs","metric":"joint_success","unit":"fraction","higher_is_better":true,"primary":true,
+      "composition":{"kind":"external","metric_ids":["metric.retrieval","metric.delivery"],"rule":"For each (repeat, family), require exact L1 evidence and L2 delivery on both views. Average the conjunctions."}
+    },
+    {"id":"metric.retrieval","title":"L1 complete evidence per view","metric":"evidence_complete","unit":"fraction","higher_is_better":true,"primary":false},
+    {"id":"metric.delivery","title":"L2 verified engineering pairs","metric":"paired_success","unit":"fraction","higher_is_better":true,"primary":false},
+    {"id":"metric.recall","title":"L1 mean evidence recall","metric":"evidence_recall","unit":"fraction","higher_is_better":true,"primary":false},
+    {"id":"metric.lookup","title":"L1 mean solver time including failures","metric":"retrieval_seconds","unit":"seconds","higher_is_better":false,"primary":false},
+    {"id":"metric.support","title":"L2 pairs including reference evidence IDs","metric":"paired_strict","unit":"fraction","higher_is_better":true,"primary":false},
+    {"id":"metric.duration","title":"L2 mean solver time including failures","metric":"solver_seconds","unit":"seconds","higher_is_better":false,"primary":false}
   ]
 }

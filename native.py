@@ -7,6 +7,8 @@ import subprocess
 from tempfile import TemporaryDirectory
 import time
 
+import bench
+import executable
 from obelisk_baseline import project
 
 ROOT = Path(__file__).resolve().parent
@@ -176,7 +178,15 @@ def attach_candidate(name, task, source):
 
 
 PRODUCT = "You have the recall command. Run recall --help to discover it. You may use it freely, including through scripts. Cite original event sequence numbers."
+
+
+def budget(arm):
+    """Maximum shells and seconds per fresh solver."""
+    return (20, 300) if arm == "evidence" else (40, 600)
+
+
 ARMS = {
+    "evidence": PRODUCT + " Only recall has access to the history.",
     "candidate": PRODUCT + " Only recall has access to the history.",
     "augmented": PRODUCT + " You may also script /input/history.jsonl directly.",
     "state": "History withheld. Choose one target even if unsure. Empty evidence is OK for comparison.",
@@ -197,7 +207,7 @@ def start(task, arm, source=None):
     import uuid
 
     if arm not in ARMS or (
-        arm in ("sess", "obelisk", "candidate", "augmented") and not source
+        arm in ("sess", "obelisk", "candidate", "augmented", "evidence") and not source
     ):
         raise ValueError("supply a trusted provider checkout or package")
     name = "sb-" + uuid.uuid4().hex
@@ -206,6 +216,9 @@ def start(task, arm, source=None):
         if arm in ("free", "augmented")
         else ["-v", "/dev/null:/input/history.jsonl:ro"]
     )
+    if arm == "evidence":
+        # Hide the engineering checkout, submission helper and history.
+        flags = ["--tmpfs=/app:uid=1000,gid=1000,mode=700", "--tmpfs=/input:mode=000"]
     docker(
         "run",
         "-d",
@@ -272,6 +285,35 @@ def verify(task, submission):
     )
 
 
+def evidence_ids(submission):
+    """An unordered shortlist. Oversized lists and duplicate votes are invalid."""
+    if len(submission) <= 4096:
+        try:
+            ids = json.loads(submission)
+        except (ValueError, RecursionError):
+            return None
+        if (
+            type(ids) is list
+            and 1 <= len(ids) <= 5
+            and all(type(i) is int and i > 0 for i in ids)
+            and len(set(ids)) == len(ids)
+        ):
+            return ids
+    return None
+
+
+def verify_evidence(task, submission):
+    key = json.loads(
+        (task / "tests/key.json").read_bytes(), object_pairs_hook=bench.unique
+    )
+    ids = evidence_ids(submission)
+    return dict(
+        evidence_ids=ids,
+        invalid=ids is None,
+        evidence=set(ids or []) == set(key["ids"]),
+    )
+
+
 def collect(name):
     # Freeze the last submission observed on time, before the agent can
     # consume another model turn. A late or background write cannot improve it.
@@ -294,7 +336,8 @@ def run(task, arm, source, receive, send, *, on_seal=None):
     """One serialized JSON string (a Bash script) per input line, EOF to seal."""
     info = dict(view=view_digest(task))
     name = start(task, arm, source)
-    product = arm in ("candidate", "augmented")
+    product = arm in ("candidate", "augmented", "evidence")
+    shells, seconds = budget(arm)
     try:
         if product:
             info["sha256"] = attach_candidate(name, task, source)
@@ -320,21 +363,29 @@ def run(task, arm, source, receive, send, *, on_seal=None):
                 "The chronological /input/history.jsonl", "The chronological history"
             )
         paths = (task / "environment/paths.json").read_text()
+        if arm == "evidence":
+            paths = "[]"
+            brief = executable.CASES[task.parent.name].brief + (
+                "\nEvidence only. Use the handoff above to identify the five requested "
+                "historical records. No repair or CI decision. Write a JSON array of "
+                "up to five distinct original integer seq numbers to /out/submission.json. "
+                "You may replace it. Stop when finished."
+            )
         start_time = time.monotonic()
         send(
             dict(
                 instruction=brief,
                 paths=json.loads(paths),
                 access=ARMS[arm],
-                budget="40 shell calls in 600s, each 40s and 16000 characters. EOF to finish.",
+                budget=f"{shells} shell calls in {seconds}s, each 40s and 16000 characters. EOF to finish.",
             )
         )
         calls = 0
         submission = b""
         sealed_at = None
-        for _ in range(40):
+        for _ in range(shells):
             script = receive()
-            left = 600 - (time.monotonic() - start_time)
+            left = seconds - (time.monotonic() - start_time)
             if script is None or left <= 0:
                 break
             if not isinstance(script, str):
@@ -363,7 +414,7 @@ def run(task, arm, source, receive, send, *, on_seal=None):
             calls += 1
             current = collect(name)
             elapsed = time.monotonic() - start_time
-            if elapsed >= 600:
+            if elapsed >= seconds:
                 break
             if current != submission:
                 submission = current
@@ -377,7 +428,7 @@ def run(task, arm, source, receive, send, *, on_seal=None):
                 )
             )
         duration = time.monotonic() - start_time
-        info.update(sealed_at=sealed_at, timed_out=duration >= 600)
+        info.update(sealed_at=sealed_at, timed_out=duration >= seconds)
         if on_seal:
             on_seal(submission)
         if product:
@@ -395,8 +446,9 @@ def run(task, arm, source, receive, send, *, on_seal=None):
                 ["docker", "rm", "-f", name + "-tool"], capture_output=True, timeout=30
             )
         docker("rm", "-f", name)
+    grade = verify_evidence if arm == "evidence" else verify
     return dict(
-        arm=arm, calls=calls, seconds=duration, **info, **verify(task, submission)
+        arm=arm, calls=calls, seconds=duration, **info, **grade(task, submission)
     )
 
 
