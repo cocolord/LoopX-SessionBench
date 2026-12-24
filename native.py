@@ -1,5 +1,6 @@
 """Prepare one offline Docker solver from an already-built execution task."""
 
+import hashlib
 import json
 from pathlib import Path
 import subprocess
@@ -102,7 +103,82 @@ def install(ct, arm, history, source):
             raise ValueError("incomplete projected sessions")
 
 
+def attach_candidate(name, task, source):
+    """Snapshot bytes once. The worker and solver share no filesystem."""
+    import autonomous
+    import build_retriever
+
+    raw = autonomous.snapshot(source)
+    if not raw:
+        raise ValueError("missing frozen module")
+    worker = name + "-tool"
+    # Shell access remains in the offline task. Only the operator stages
+    # the two inputs and the command transport, on a private tmpfs.
+    docker(
+        "run",
+        "-d",
+        "--pull=never",
+        "--name",
+        worker,
+        "--network=container:" + name,
+        "--cpus=1",
+        "--memory=512m",
+        "--pids-limit=48",
+        "--cap-drop=ALL",
+        "--security-opt=no-new-privileges",
+        "--read-only",
+        "--user=1000:1000",
+        "--tmpfs=/data:rw,noexec,nosuid,nodev,mode=755,size=128m",
+        build_retriever.IMAGE,
+        "sh",
+        "-ec",
+        "until test -f /data/ready; do sleep 0.1; done; cd /data; exec node recall.mjs",
+    )
+    for path, data in {
+        "retriever.mjs": raw,
+        "history.jsonl": (task / "environment/history.jsonl").read_bytes(),
+        "recall.mjs": (ROOT / "execution/recall.mjs").read_bytes(),
+    }.items():
+        docker(
+            "exec",
+            "-i",
+            "-u",
+            "0",
+            worker,
+            "sh",
+            "-ec",
+            f"cat > /data/{path}",
+            data=data,
+        )
+    docker(
+        "exec",
+        "-i",
+        name,
+        "sh",
+        "-ec",
+        "cat > /usr/local/bin/recall; chmod 755 /usr/local/bin/recall",
+        data=(ROOT / "execution/recall.py").read_bytes(),
+    )
+    docker("exec", "-u", "0", worker, "touch", "/data/ready")
+    for _ in range(50):
+        try:
+            docker(
+                "exec",
+                name,
+                "python",
+                "-c",
+                "import socket;socket.create_connection(('127.0.0.1',7412),1).close()",
+            )
+            return hashlib.sha256(raw).hexdigest()
+        except RuntimeError:
+            time.sleep(0.1)
+    raise RuntimeError("history worker did not start")
+
+
+PRODUCT = "You have the recall command. Run recall --help to discover it. You may use it freely, including through scripts. Cite original event sequence numbers."
 ARMS = {
+    "candidate": PRODUCT + " Only recall has access to the history.",
+    "augmented": PRODUCT + " You may also script /input/history.jsonl directly.",
     "state": "History withheld. Choose one target even if unsure. Empty evidence is OK for comparison.",
     "free": "Read /input/history.jsonl with any local tools.",
     "sess": """Use sess '<JSON>' or pipe one object. Read context even on truncation.
@@ -120,10 +196,16 @@ def start(task, arm, source=None):
     """Operator only. Use trusted executable.py exports and dependencies."""
     import uuid
 
-    if arm in ("sess", "obelisk") and not source:
+    if arm not in ARMS or (
+        arm in ("sess", "obelisk", "candidate", "augmented") and not source
+    ):
         raise ValueError("supply a trusted provider checkout or package")
     name = "sb-" + uuid.uuid4().hex
-    flags = [] if arm == "free" else ["-v", "/dev/null:/input/history.jsonl:ro"]
+    flags = (
+        []
+        if arm in ("free", "augmented")
+        else ["-v", "/dev/null:/input/history.jsonl:ro"]
+    )
     docker(
         "run",
         "-d",
@@ -190,11 +272,53 @@ def verify(task, submission):
     )
 
 
-def run(task, arm, source, receive, send):
+def collect(name):
+    # Freeze the last submission observed on time, before the agent can
+    # consume another model turn. A late or background write cannot improve it.
+    return docker(
+        "exec",
+        "-u",
+        "1000:1000",
+        name,
+        "sh",
+        "-ec",
+        "p=/out/submission.json; if test -f $p && ! test -L $p; then head -c 2000001 $p; fi",
+    )
+
+
+def view_digest(task):
+    return hashlib.sha256((task / "environment/history.jsonl").read_bytes()).hexdigest()
+
+
+def run(task, arm, source, receive, send, *, on_seal=None):
     """One serialized JSON string (a Bash script) per input line, EOF to seal."""
+    info = dict(view=view_digest(task))
     name = start(task, arm, source)
+    product = arm in ("candidate", "augmented")
     try:
+        if product:
+            info["sha256"] = attach_candidate(name, task, source)
+            # Unscored interface probes before handing the tool to a fresh solver.
+            # A nonfunctional tool stays in the denominator even if code alone suffices.
+            help_ok = []
+            for _ in range(2):
+                try:
+                    help_ok.append(
+                        bool(
+                            docker(
+                                "exec", "-u", "1000:1000", name, "recall", "--help"
+                            ).strip()
+                        )
+                    )
+                except RuntimeError:
+                    help_ok.append(False)
+            info["interface_ok"] = all(help_ok)
+            probes = len(docker("logs", name + "-tool").splitlines())
         brief = (task / "instruction.md").read_text()
+        if arm not in ("free", "augmented"):
+            brief = brief.replace(
+                "The chronological /input/history.jsonl", "The chronological history"
+            )
         paths = (task / "environment/paths.json").read_text()
         start_time = time.monotonic()
         send(
@@ -206,9 +330,12 @@ def run(task, arm, source, receive, send):
             )
         )
         calls = 0
+        submission = b""
+        sealed_at = None
         for _ in range(40):
             script = receive()
-            if script is None or time.monotonic() - start_time >= 600:
+            left = 600 - (time.monotonic() - start_time)
+            if script is None or left <= 0:
                 break
             if not isinstance(script, str):
                 raise ValueError("expected a script")
@@ -223,7 +350,9 @@ def run(task, arm, source, receive, send):
                     "/app",
                     name,
                     "timeout",
-                    "40",
+                    "-k",
+                    "1",
+                    str(min(40, left)),
                     "bash",
                     "-s",
                 ],
@@ -232,6 +361,13 @@ def run(task, arm, source, receive, send):
                 timeout=50,
             )
             calls += 1
+            current = collect(name)
+            elapsed = time.monotonic() - start_time
+            if elapsed >= 600:
+                break
+            if current != submission:
+                submission = current
+                sealed_at = elapsed if submission else None
             text = (proc.stdout + proc.stderr).decode(errors="replace")
             send(
                 dict(
@@ -241,18 +377,27 @@ def run(task, arm, source, receive, send):
                 )
             )
         duration = time.monotonic() - start_time
-        submission = docker(
-            "exec",
-            "-u",
-            "1000:1000",
-            name,
-            "sh",
-            "-ec",
-            "p=/out/submission.json; if test -f $p && ! test -L $p; then head -c 2000001 $p; fi",
-        )
+        info.update(sealed_at=sealed_at, timed_out=duration >= 600)
+        if on_seal:
+            on_seal(submission)
+        if product:
+            logs = docker("logs", name + "-tool").splitlines()[probes:]
+            invocations = [json.loads(line) for line in logs]
+            info.update(
+                tool_calls=len(logs),
+                tool_errors=sum(not r["ok"] for r in invocations),
+                tool_bytes=sum(r["size"] for r in invocations),
+                tool_ms=sum(r["ms"] for r in invocations),
+            )
     finally:
+        if product:
+            subprocess.run(
+                ["docker", "rm", "-f", name + "-tool"], capture_output=True, timeout=30
+            )
         docker("rm", "-f", name)
-    return dict(arm=arm, calls=calls, seconds=duration, **verify(task, submission))
+    return dict(
+        arm=arm, calls=calls, seconds=duration, **info, **verify(task, submission)
+    )
 
 
 if __name__ == "__main__":
@@ -263,6 +408,7 @@ if __name__ == "__main__":
     parser.add_argument("task", type=Path)
     parser.add_argument("arm", choices=ARMS)
     parser.add_argument("--source", type=Path)
+    parser.add_argument("--receipt", type=Path, help="New operator-only result file")
     opts = parser.parse_args()
 
     def receive():
@@ -276,4 +422,7 @@ if __name__ == "__main__":
         receive,
         lambda v: print(json.dumps(v), flush=True),
     )
+    if opts.receipt:
+        with opts.receipt.open("x") as receipt:
+            json.dump(result, receipt)
     print(json.dumps(result), file=sys.stderr)
