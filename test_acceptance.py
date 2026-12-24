@@ -285,3 +285,25 @@ class Solver(unittest.TestCase):
             self.assertTrue(result["timed_out"])
             self.assertEqual(sealed, [b"ok"])
             self.assertEqual(result["sealed_at"], 20)
+
+
+class BilingualRFC(unittest.TestCase):
+    def test_same_operator_commands_and_references(self):
+        import re
+
+        docs = Path(__file__).parent / "docs"
+        en, zh = ("AGENTIC_RETRIEVAL_RFC.md", "AGENTIC_RETRIEVAL_RFC.zh-CN.md")
+
+        def contract(name, peer):
+            text = (docs / name).read_text()
+            self.assertIn(f"]({peer})", text)
+            commands = [
+                line
+                for line in text.split("```bash")[1].split("```")[0].splitlines()
+                if line and not line.startswith("#")
+            ]
+            refs = set(re.findall(r"\]\(([^)]+)\)", text)) - {peer}
+            self.assertTrue(any("acceptance.py" in line for line in commands))
+            return commands, refs
+
+        self.assertEqual(contract(en, zh), contract(zh, en))

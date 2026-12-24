@@ -1,6 +1,6 @@
 # Build a session history tool
 
-**母题**　一位 Agent 开发工具，另一位 Agent 在全新会话中自由使用它完成工程任务。每个题族有两份历史，只有一条关键观测不同。两边都修好代码并选对验证项才算一对成功。Top‑5 只用于开发和诊断。[设计、验收树和运行步骤](AGENTIC_RETRIEVAL_RFC.md)。
+**母题**　一位 Agent 开发工具，另一位 Agent 在全新会话中自由使用它完成工程任务。每个题族有两份历史，只有一条关键观测不同。两边都修好代码并选对验证项才算一对成功。Top‑5 只用于开发和诊断。[设计、验收树和运行步骤](AGENTIC_RETRIEVAL_RFC.zh-CN.md)。
 
 ## Assign whole families
 

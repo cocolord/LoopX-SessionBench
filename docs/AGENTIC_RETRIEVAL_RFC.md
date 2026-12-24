@@ -1,8 +1,10 @@
 # RFC · Build a tool another agent can use
 
+English · [简体中文](AGENTIC_RETRIEVAL_RFC.zh-CN.md)
+
 **Proposed, with an executable public pilot.** Extends [#87](https://github.com/loopx-project/LoopX-SessionBench/pull/87) using the [isolated solver](EXPERIMENTS.md) from [#82](https://github.com/loopx-project/LoopX-SessionBench/pull/82).
 
-**中文**　出题人固定最终成果、资源上限、题族和独立验收。开发 Agent 自己定义中间指标、反例和迭代方法。接手 Agent 可以先读代码，也可以从工具帮助开始，查一次、反复追问、写脚本批处理，或放弃检索重新验证。公开题只做校准，正式结论需要新的独立题族。
+The operator fixes the outcome, resource limits, task families and independent verifier. Builders choose intermediate goals, counterexamples and how to iterate. Fresh solvers can start from code or tool help, search once, follow leads, batch queries in scripts or verify directly. Public tasks calibrate the harness. Confirmation needs independent families.
 
 ## Decision
 
