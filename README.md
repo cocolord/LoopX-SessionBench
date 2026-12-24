@@ -14,6 +14,8 @@ This GitHub repository is the source for tasks, submissions and reviews. Standar
 
 [Run the executable Native pilot](docs/EXECUTION.md) to repair a pinned LoopX checkout and choose a CI regression from history. Three pairs include isolated verification and a code-only control.
 
+[Compare agent workflows](docs/EXPERIMENTS.md) across code-only, free history, native LoopX sess and native Obelisk. Keep fixed-query and controlled search scores separate.
+
 ## Try the pilot
 
 ```bash
