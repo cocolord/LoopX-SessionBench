@@ -1,7 +1,7 @@
 {
   "family": "freight-residue",
   "query": "SDK-418",
-  "cutoff": 141,
+  "cutoff": 36,
   "dimensions": [
     {
       "id": "retry-policy",
@@ -19,8 +19,8 @@
   "trajectory": {
     "panel": "core",
     "preserved": "A membership change leaves a residual operation. Acceptance, visible status and eligibility for retry diverge across recovery.",
-    "changes": "Names, namespaces and numerical fixtures rebuilt. One replay page expands into a group of simulator traces. One illustrative page per phase. Session breaks reconstructed.",
-    "competing_seq": 71,
-    "reversal": "Change only the countersigned orbit-73 option to F9. The pre-split grant expires silently and job-581 needs one dispatch."
+    "changes": "Reconstructed the signing incident with a post-split competing receipt and a different countersignature. Wave and job aliases, receipts, timestamps and sessions are synthetic.",
+    "competing_seq": 29,
+    "reversal": "Change only the signed production option to K2. The earlier acceptance survives and RC-54 must be reconciled."
   }
 }
