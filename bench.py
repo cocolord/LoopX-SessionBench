@@ -427,7 +427,7 @@ def coverage(tasks):
     )
 
 
-def bm25(history, query):
+def bm25(history, query, *, limit=5):
     def tokens(text):
         return re.findall(r"\w+", text.casefold())
 
@@ -444,7 +444,7 @@ def bm25(history, query):
         value = sum(weights[t] * 2.2 * d[t] / (d[t] + norm) for t in terms if t in d)
         if value:
             scores.append((value, row["seq"]))
-    return [seq for _, seq in sorted(scores, reverse=True)[:5]]
+    return [seq for _, seq in sorted(scores, reverse=True)[:limit]]
 
 
 def compare(names, obelisk=None, loopx=None):
