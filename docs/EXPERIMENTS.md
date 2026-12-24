@@ -12,7 +12,8 @@
 | Free | `native.py TASK free` | Script the complete chronological file | Paired verified delivery |
 | Native sess | `native.py TASK sess --source LOOPX` | Workbench retrieval API via local sess command | Paired verified delivery |
 | Native Obelisk | `native.py TASK obelisk --source PACKAGE` | Installed CLI including JS queries | Paired verified delivery |
-| Candidate | Separate frozen revision of one arm | State any added index, context, tools and query budget | Paired gains, losses, ties and cost against its parent |
+| Product | `native.py TASK candidate --source MODULE` | Only the submitted recall CLI | [Paired delivery and evidence](AGENTIC_RETRIEVAL_RFC.md) |
+| Augmented | `native.py TASK augmented --source MODULE` | Same CLI plus raw history | Adoption and gain over free search |
 
 Keep a private run sheet with one preassigned row per family, view, arm and repetition. Freeze source and dependency revisions, image, instructions, model, effort, budgets and randomization seed. Group shared origins per [open evaluation](OPEN_EVALUATION.md). Never pool different series. Keep development families separate from fresh confirmation families. Use another arm for combined raw and native access. Count build time separately.
 
