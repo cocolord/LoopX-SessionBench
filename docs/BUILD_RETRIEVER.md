@@ -1,6 +1,6 @@
-# Build a session retriever
+# Build a session history tool
 
-**给出题人和评测者**　这是一道跨阶段工程题。Agent 交付一个可以单独运行的检索器。SessionBench 为它提供开发例、一次阶段反馈和最终验收。工程题本身不参加检索排名。评测者保存第一次和最终提交，在最终提交冻结后才把两个版本放在同一份试卷上比较。允许有依据地保留原方案。
+**母题**　一位 Agent 开发工具，另一位 Agent 在全新会话中自由使用它完成工程任务。每个题族有两份历史，只有一条关键观测不同。两边都修好代码并选对验证项才算一对成功。Top‑5 只用于开发和诊断。[设计、验收树和运行步骤](AGENTIC_RETRIEVAL_RFC.zh-CN.md)。
 
 ## Assign whole families
 
@@ -36,9 +36,9 @@ python3 build_retriever.py final "$run" last.mjs
 
 Each module receives a single unlabeled history per fresh container. Only the operator has the judgment. The five-event answer budget measures the delivered retriever at a fixed cutoff. The engineer can explore the development set freely. Review submissions before execution. This is a cooperative research harness. Never run untrusted submissions on a sensitive host.
 
-Compare complete families first, then the mean of per-family evidence recall. Within a family average the individual case recalls. A family needs every variant complete. Empty, invalid, timed out or crashing outputs cannot earn credit. Recent, literal and BM25 (query plus handoff) run on the same cases. The operator retains per-case diagnostics under each stage, including source family, panel and dimensions. A checkpoint score and a final score use different panels. Use the final replay of both builds for longitudinal change.
+Within that diagnostic compare complete families first, then the mean of per-family evidence recall. Within a family average the individual case recalls. A family needs every variant complete. Empty, invalid, timed out or crashing outputs cannot earn credit. Recent, literal and BM25 (query plus handoff) run on the same cases. The operator retains per-case diagnostics under each stage, including source family, panel and dimensions. A checkpoint score and a final score use different panels. Use the final replay of both builds for longitudinal change.
 
-A stronger retrieval score is a hypothesis about downstream value. Freeze the winning artifact and test it with fresh agents on independent [repair tasks](EXECUTION.md) before proposing a LoopX change.
+Freeze each final artifact before looking at any final diagnostic. Evaluate **every** delivered product on the [same executable pairs](AGENTIC_RETRIEVAL_RFC.md#run-the-public-pilot). Never select a winner from the fixed-query panel.
 
 ## External evaluation packs
 
@@ -106,7 +106,7 @@ cohorts separate.
 
 ## Compare LoopX builder harnesses
 
-这里评测 Agent 如何开发检索器。固定模型、任务、查分机会和总预算，分别比较 Turn 与 heartbeat，以及同一框架下自主规划和预置任务的差别。成品对[下游工程任务](EXECUTION.md)的帮助需要另测。
+这里评测 Agent 如何开发检索器。固定模型、任务、查分机会和总预算，分别比较 Turn 与 heartbeat，以及同一框架下自主规划和预置任务的差别。交卷后由[独立接手流程](AGENTIC_RETRIEVAL_RFC.md#run-the-public-pilot)验收每份成品。
 
 | Run | CLI selection | Initial work | Dispatch |
 |---|---|---|---|
