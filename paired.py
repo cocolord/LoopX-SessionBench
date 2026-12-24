@@ -1,0 +1,289 @@
+"""Operator-side matched L2 comparisons. No model calls or promotion."""
+
+import argparse
+from collections import Counter, defaultdict
+import hashlib
+import json
+from pathlib import Path
+import secrets
+from statistics import mean
+import subprocess
+
+import acceptance
+import autonomous
+import native
+
+CONTROLS = ("state", "free", "oracle", "bm25", "sess", "obelisk")
+ARMS = (*CONTROLS, "candidate")
+
+
+def digest(root, paths):
+    manifest = {}
+    for path in sorted(paths):
+        with path.open("rb") as stream:
+            manifest[str(path.relative_to(root))] = hashlib.file_digest(
+                stream, "sha256"
+            ).hexdigest()
+    return hashlib.sha256(json.dumps(manifest, sort_keys=True).encode()).hexdigest()
+
+
+def fixture(task):
+    return digest(
+        task,
+        [
+            task / "instruction.md",
+            *(
+                p
+                for folder in ("environment", "tests")
+                for p in (task / folder).rglob("*")
+                if p.is_file()
+            ),
+        ],
+    )
+
+
+def provider(arm, source):
+    if arm == "sess":
+        return subprocess.check_output(
+            ["git", "-C", source, "rev-parse", "HEAD"], text=True
+        ).strip()
+    if arm == "obelisk":
+        return digest(source, (p for p in source.rglob("*") if p.is_file()))
+    if arm == "candidate":
+        return hashlib.sha256(autonomous.snapshot(source)).hexdigest()
+    return None
+
+
+def runtime():
+    paths = (
+        "native.py",
+        "paired.py",
+        "acceptance.py",
+        "build_retriever.py",
+        "flash_solver.py",
+        "bench.py",
+        "execution/query.py",
+        "execution/recall.mjs",
+        "execution/recall.py",
+        "loopx_session.mjs",
+        "obelisk_baseline.py",
+    )
+    return digest(native.ROOT, [native.ROOT / p for p in paths])
+
+
+def freeze(exports, run, lineages, repeats, model, effort, rates, sources):
+    views = {}
+    for family, name, view in acceptance.panel(exports):
+        views[f"{family}/{name}"] = dict(
+            view=view, fixture=fixture(exports / family / name)
+        )
+    if (
+        set(lineages) != {k.split("/")[0] for k in views}
+        or not all(isinstance(v, str) and v.strip() for v in lineages.values())
+        or type(repeats) is not int
+        or repeats < 1
+    ):
+        raise ValueError(
+            "assign every family to a source lineage and set positive repeats"
+        )
+    acceptance.metering([], rates)
+    return dict(
+        id=secrets.token_hex(16),
+        protocol=native.PROTOCOL,
+        runtime=runtime(),
+        views=views,
+        lineages=lineages,
+        repeats=repeats,
+        model=model,
+        effort=effort,
+        rates=rates,
+        providers={
+            "candidate": acceptance.frozen(run),
+            **{
+                arm: provider(arm, path)
+                for arm, path in sources.items()
+                if path is not None
+            },
+        },
+    )
+
+
+def binding(plan, number):
+    if type(number) is not int or not 1 <= number <= plan["repeats"]:
+        raise ValueError("unassigned round")
+    return dict(
+        study=hashlib.sha256(json.dumps(plan, sort_keys=True).encode()).hexdigest(),
+        round=number,
+    )
+
+
+def admit(root, number, task, arm, source, dest, model, effort):
+    plan = acceptance.load(root / "study.json")
+    key = f"{task.parent.name}/{task.name}"
+    if (
+        arm not in ARMS
+        or plan["protocol"] != native.PROTOCOL
+        or runtime() != plan["runtime"]
+        or (model, effort) != (plan["model"], plan["effort"])
+        or dest.resolve() != (root / arm / str(number) / key).resolve()
+        or key not in plan["views"]
+        or fixture(task) != plan["views"][key]["fixture"]
+        or (
+            arm in ("candidate", "sess", "obelisk")
+            and (not source or provider(arm, source) != plan["providers"].get(arm))
+        )
+    ):
+        raise ValueError("trial does not match frozen study")
+    return binding(plan, number)
+
+
+def difference(scores, control, lineages):
+    """Keep paired family-round weights. Drop entire source groups together."""
+    delta = {key: int(value) - int(control[key]) for key, value in scores.items()}
+    sources = set(lineages.values())
+    per_source = {
+        s: [d for (f, _), d in delta.items() if lineages[f] == s]
+        for s in sorted(sources)
+    }
+    sensitivity = (
+        [
+            mean(d for (f, _), d in delta.items() if lineages[f] != source)
+            for source in sources
+        ]
+        if len(sources) > 1
+        else []
+    )
+    counts = Counter(delta.values())
+    return dict(
+        lift=mean(delta.values()),
+        wins=counts[1],
+        ties=counts[0],
+        losses=counts[-1],
+        lineage_lift={s: mean(v) for s, v in per_source.items()},
+        leave_one_lineage_out=[min(sensitivity), max(sensitivity)]
+        if sensitivity
+        else None,
+    )
+
+
+def report(root, plan):
+    """Absent controls stay unknown. Partial panels cannot yield a point estimate."""
+    if plan["protocol"] != native.PROTOCOL or plan["runtime"] != runtime():
+        raise ValueError("score with the frozen protocol and checkout")
+    expected = {
+        root / arm / str(n) / key / "result": (arm, n, key)
+        for arm in ARMS
+        for n in range(1, plan["repeats"] + 1)
+        for key in plan["views"]
+    }
+    if set(root.rglob("result")) - expected.keys():
+        raise ValueError("unassigned receipt")
+    results = {}
+    scores = {}
+    seen = set()
+    for arm in ARMS:
+        groups = defaultdict(list)
+        rows = []
+        for path, (lane, n, key) in expected.items():
+            if lane != arm or not path.exists():
+                continue
+            row = acceptance.load(path)
+            if (
+                row["arm"] != arm
+                or row["view"] != plan["views"][key]["view"]
+                or row["protocol"] != plan["protocol"]
+                or row["model"] != plan["model"]
+                or row["effort"] != plan["effort"]
+                or type(row["round"]) is not int
+                or any(row[k] != v for k, v in binding(plan, n).items())
+                or (arm == "candidate" and row["sha256"] != plan["providers"][arm])
+                or (arm in ("sess", "obelisk") and arm not in plan["providers"])
+                or (
+                    arm in ("candidate", "bm25")
+                    and type(row["interface_ok"]) is not bool
+                )
+            ):
+                raise ValueError("mismatched trial")
+            signature = json.dumps(
+                {k: v for k, v in row.items() if k not in ("round", "study")},
+                sort_keys=True,
+            )
+            if signature in seen:
+                raise ValueError("replayed trial")
+            seen.add(signature)
+            groups[key.split("/")[0], n].append(acceptance.outcome(row)[0])
+            rows.append(row)
+        complete = len(rows) == len(plan["views"]) * plan["repeats"]
+        results[arm] = dict(
+            available=complete,
+            observed=len(rows),
+            expected=len(plan["views"]) * plan["repeats"],
+            outcomes=dict(Counter(map(acceptance.diagnosis, rows))),
+            solver_seconds=sum(r["seconds"] for r in rows),
+            cost=acceptance.metering(rows, plan["rates"]) if rows else None,
+            interface_failures=sum(r.get("interface_ok") is False for r in rows),
+        )
+        if complete:
+            if any(len(v) != 2 for v in groups.values()):
+                raise ValueError("expected two views per family")
+            scores[arm] = {k: all(v) for k, v in groups.items()}
+            results[arm]["paired_success"] = mean(scores[arm].values())
+            results[arm]["pairs"] = [
+                dict(family=f, round=n, success=v) for (f, n), v in scores[arm].items()
+            ]
+    contrasts = {
+        arm: difference(scores["candidate"], scores[arm], plan["lineages"])
+        if arm in scores and "candidate" in scores
+        else None
+        for arm in CONTROLS
+    }
+    return dict(
+        scope="public_rehearsal",
+        study=plan["id"],
+        protocol=plan["protocol"],
+        rates=plan["rates"],
+        lineages=len(set(plan["lineages"].values())),
+        repeats=plan["repeats"],
+        arms=results,
+        candidate_minus_control=contrasts,
+    )
+
+
+def main():
+    import flash_solver
+
+    p = argparse.ArgumentParser(description=__doc__)
+    p.add_argument("root", type=Path)
+    p.add_argument("--freeze", metavar="LINEAGES", type=Path)
+    p.add_argument("--exports", type=Path)
+    p.add_argument("--run", type=Path)
+    p.add_argument("--rounds", type=int)
+    p.add_argument("--rates", type=float, nargs=3)
+    p.add_argument("--sess", type=Path)
+    p.add_argument("--obelisk", type=Path)
+    args = p.parse_args()
+    file = args.root / "study.json"
+    if args.freeze:
+        if not args.exports or not args.run or not args.rounds:
+            p.error("freeze requires --exports --run --rounds")
+        plan = freeze(
+            args.exports,
+            args.run,
+            acceptance.load(args.freeze),
+            args.rounds,
+            flash_solver.MODEL,
+            "high",
+            args.rates,
+            dict(sess=args.sess, obelisk=args.obelisk),
+        )
+        args.root.mkdir(mode=0o700, parents=True, exist_ok=False)
+        with file.open("x") as stream:
+            json.dump(plan, stream, indent=2)
+    else:
+        if any(v is not None for k, v in vars(args).items() if k != "root"):
+            p.error("report takes only the study root")
+        print(json.dumps(report(args.root, acceptance.load(file)), indent=2))
+
+
+if __name__ == "__main__":
+    main()

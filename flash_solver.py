@@ -162,7 +162,25 @@ def main():
         "destination", type=Path, help="New private operator directory for one view"
     )
     parser.add_argument("--source", type=Path)
+    parser.add_argument("--study", type=Path)
+    parser.add_argument("--round", type=int)
     args = parser.parse_args()
+    if (args.study is None) != (args.round is None):
+        parser.error("--study and --round must be specified together")
+    assignment = {}
+    if args.study:
+        import paired
+
+        assignment = paired.admit(
+            args.study,
+            args.round,
+            args.task,
+            args.arm,
+            args.source,
+            args.destination,
+            MODEL,
+            "high",
+        )
     key = os.environ.pop("DEEPSEEK_API_KEY")
     args.destination.mkdir(parents=True, exist_ok=False, mode=0o700)
 
@@ -171,7 +189,7 @@ def main():
             print(json.dumps(data), file=log)
 
     result = solve(args.task, args.arm, args.source, key, record)
-    (args.destination / "result").write_text(json.dumps(result))
+    (args.destination / "result").write_text(json.dumps(result | assignment))
 
 
 if __name__ == "__main__":
