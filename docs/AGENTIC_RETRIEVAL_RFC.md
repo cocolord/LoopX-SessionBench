@@ -27,9 +27,12 @@ Use the same frozen product, model, effort and histories. Start a fresh conversa
 | --- | --- | --- | --- |
 | L1 retrieval quality | `evidence_complete` finds all five reference events | views × rounds | mean evidence recall, time, tool use, cost |
 | L2 downstream utility | `paired_success` passes regression and picks the right CI action on both views | families × rounds | strict pairs with correct citations on both sides, time, cost |
-| Overall | `joint_success` requires both L1 views and the L2 pair to succeed together | families × rounds | per-pair outcomes for both layers |
 
-If only retrieval succeeds in round one and only delivery in round two, both layers can score 50% while joint success is zero. Weight every pair equally. Never pool best attempts across rounds or substitute a sum or product of marginal rates. The joint result measures two independent uses. It cannot establish a causal effect of L1 on L2.
+**Overall primary is L2 `paired_success`.** Under matched budgets, how often do both versions ship successfully? Weight each preassigned family and round equally. Report L1 separately to investigate evidence discovery and use. L2 alone cannot establish the tool's contribution.
+
+**Joint success is diagnostic only.** For `joint_success`, require complete L1 evidence on both views and a passing L2 pair in the same family and round. If only retrieval succeeds in round one and only delivery in round two, both layers score 50% and overlap is zero. Swapping the two L1 outcomes raises overlap to 50% without changing any repair. The primary stays at 50% in both cases. Never pool best attempts across rounds.
+
+Freeze families, model, budgets, repeats and tariffs in advance. Report paired L2 differences against no history and free search and the gap to an evidence-supplied oracle. Match by family and round. Mark absent comparisons unavailable. Break out build, retrieval and downstream costs. See the [quality plan](QUALITY_PLAN.md).
 
 L1 hides the checkout, engineering submit helper and raw history. The agent starts with the handoff and `recall --help`, with 20 shells in 300 seconds for adaptive queries and scripts. Write a JSON array of up to five unique positive integer sequence numbers to `/out/submission.json`. The last timely array wins, in any order. Missing, malformed and oversized lists score zero. Recall is reference hits divided by five. Keep fixed-query Top-5 as a separate development diagnostic. L1 still depends on the tool user. Event numbers may survive a change in content across views. Inspect L2 decisions to assess understanding of the change.
 
@@ -59,7 +62,7 @@ python3 acceptance.py "$exports" "$receipts" "$run" --repeats 3
 
 Only the operator holds DEEPSEEK_API_KEY. V4.1 Flash high receives the prompt and shell outputs. Use cleared public tasks only. Other models can use the [JSON-lines protocol](EXPERIMENTS.md#operate-a-single-trial) with `evidence` and `candidate`. Record actual `model` and `effort` in the operator receipt. Scoring needs no model. Missing receipts, exact replay and solver mismatches block scoring.
 
-Optionally append `--rates MISS HIT OUTPUT` for per-layer estimates in one currency per million uncached input, cache-hit and output tokens. Account for changing tariffs separately per request. Add `--loopx "$SESSIONBENCH_LOOPX"` for in-memory evaluation with a [composition-aware checkout](https://github.com/loopx-project/loopx/pull/12303). The parent uses `external`. SessionBench verifies matched pairs. LoopX aligns child readings with the candidate and enforces gates. Omitting `--repeats` retains the old single-round L2 directory layout and produces no joint score.
+Optionally append `--rates MISS HIT OUTPUT` for per-layer estimates in one currency per million uncached input, cache-hit and output tokens. Account for changing tariffs separately per request. Add `--loopx "$SESSIONBENCH_LOOPX"` for in-memory evaluation with a [composition-aware checkout](https://github.com/loopx-project/loopx/pull/12303). The joint diagnostic uses `external`. SessionBench verifies matched pairs. LoopX aligns child readings with the candidate and enforces gates. Omitting `--repeats` retains the old single-round L2 directory layout and produces no joint score.
 
 ### Outcomes and comparisons
 

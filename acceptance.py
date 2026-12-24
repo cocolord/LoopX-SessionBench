@@ -138,12 +138,9 @@ def observation(digest, ready, values, **details):
     spec = load(Path(__file__).with_name("acceptance.json"))
     if "joint_success" not in values:
         # Preserve standalone L2 reports. They cannot publish a joint observation.
-        spec["metrics"] = [
-            dict(m, primary=m["id"] == "metric.delivery")
-            for m in spec["metrics"]
-            if m["metric"] in values
-        ]
+        spec["metrics"] = [m for m in spec["metrics"] if m["metric"] in values]
         spec["objective"] = "Standalone engineering handoffs (L2 only)."
+    (primary,) = (m["metric"] for m in spec["metrics"] if m["primary"])
     candidate = "sha256:" + digest
     # Public tasks have already been exposed. Leave the independent confirmation
     # gate unverified even at 100%. Only LoopX owns ratchet state and promotion.
@@ -160,6 +157,8 @@ def observation(digest, ready, values, **details):
     )
     return dict(
         scope="public_rehearsal",
+        primary_metric=primary,
+        primary_score=values[primary],
         interface_ok=ready,
         **details,
         **values,

@@ -42,7 +42,8 @@ Fresh agents evaluate the frozen final version in
 two independent settings. L1 agents use only your CLI to identify the five
 supporting events. L2 agents use the same CLI and a checkout to deliver a
 tested repair and choose a CI action. L1 agents never pass answers to L2.
-Maximize joint success on matched history pairs. In the same round, both
-histories must yield complete L1 evidence and both L2 repairs must pass
-regression and select the right action. We also report each layer separately,
-including failures and costs. More calls, checks or saves earn no points.
+Maximize the fraction of L2 pairs that pass under the same solver budget.
+Both histories must yield repairs that pass regression and select the right
+CI action in the assigned round. We report L1 evidence completeness
+independently. Joint success on both layers is diagnostic only. We also
+report failures and costs. More calls, checks or saves earn no points.

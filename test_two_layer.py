@@ -77,8 +77,22 @@ class TwoLayers(unittest.TestCase):
             self.assertAlmostEqual(report["costs"][lane]["estimated_cost"], 48 / 1e6)
         self.assertEqual(
             [m["id"] for m in report["bootstrap"]["metrics"] if m["primary"]],
-            ["metric.joint"],
+            ["metric.delivery"],
         )
+
+    def test_overlap_cannot_change_the_primary_score(self):
+        before = self.report()
+        for view in ("a", "b"):
+            a, b = (self.root / f"{n}/L1/case/{view}/result" for n in (1, 2))
+            left, right = a.read_bytes(), b.read_bytes()
+            a.write_bytes(right)
+            b.write_bytes(left)
+        after = self.report()
+        for report in (before, after):
+            self.assertEqual(report["primary_metric"], "paired_success")
+            self.assertEqual(report["primary_score"], 0.5)
+            self.assertEqual(report["evidence_complete"], 0.5)
+        self.assertEqual((before["joint_success"], after["joint_success"]), (0, 0.5))
 
     def test_failed_exports_cost_and_interface(self):
         path = self.root / "1/L1/case/a/result"
@@ -138,7 +152,10 @@ class TwoLayers(unittest.TestCase):
     )
     def test_composed_tree(self):
         tree = self.report(Path(os.environ["SESSIONBENCH_LOOPX"]))["tree"]
-        parent = next(m for m in tree["metrics"] if m["primary"])
+        primary = next(m for m in tree["metrics"] if m["primary"])
+        self.assertEqual(primary["id"], "metric.delivery")
+        self.assertEqual(primary["history"][0]["value"], 0.5)
+        parent = next(m for m in tree["metrics"] if m["id"] == "metric.joint")
         self.assertEqual(
             parent["composition"]["metric_ids"], ["metric.retrieval", "metric.delivery"]
         )
