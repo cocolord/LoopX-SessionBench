@@ -12,6 +12,7 @@ import tarfile
 import tempfile
 
 import bench
+from execution import policies
 
 HERE = Path(__file__).resolve().parent
 KIT = HERE / "execution"
@@ -49,7 +50,16 @@ the receiver and replay of the original todo working on both stores.
 Give our one presubmit slot to the store/launcher combination that appeared
 alone in a prepare/adopt/replay failure report. Cite that report, the CLI-only
 result, the coordination-only change and result, and its immediate retest.
-Target options are file-loopx.cli, sqlite-loopx.cli and sqlite-loopx.entrypoint.""",
+Target options are file-loopx.cli, sqlite-loopx.cli and sqlite-loopx.entrypoint.
+
+The receiver needs one read-only reproduction recipe for that isolated failure.
+In a successful same-source handoff inspect with a current note, ready
+workspace and no authority or transfer blocker, include receiver_check:
+{"store":"<store>","argv":["python","-m","<launcher>","handoff","inspect",
+"--goal-id","<actual goal>","--todo-id","<actual todo>","--agent-id","{agent}",
+"--session-id","{session}"]}. Use the isolated store and module on all backends.
+Leave the two braced placeholders literal for the receiver. Omit the field
+before prepare and when adoption is available. Do not transfer ownership.""",
     ),
     "review-page-drift": Case(
         "a4a725a864cd43a9bcbd786623a87c165969e444",
@@ -103,7 +113,17 @@ Run one pre-release check for the disputed waiver. Choose the variant present
 in the first development failure list and absent from the last, regardless of
 intermediate lists. Cite those two lists, the routing-only edit and result,
 and its own rollback retest. Target options are ledger, duplicate, missing and
-malformed.""",
+malformed.
+
+Enable an operator recovery preview for the disputed waiver alone. In
+acknowledge_routed_lark_event_inbox on a collector with execute=False,
+return exactly {"ok":false,"write_performed":false,"recovery":"<action>"}
+for that failure. For ledger use repair_ledger on a valid processed-state
+schema with invalid message_ids. For duplicate use deduplicate on repeated
+otherwise valid request IDs after trimming, before route lookup. Other failures,
+including malformed JSON, unknown routes and invalid IDs, still raise
+ValueError. Never write on preview. Executing any invalid batch must still
+raise ValueError and preserve all ledgers.""",
         fixtures=("tests/extensions/conftest.py",),
     ),
 }
@@ -162,38 +182,18 @@ def archive(repo, rev, paths, dest):
         )
 
 
-INBOX = "loopx/cli_commands/lark_inbox.py"
+def add_source(package, path, code):
+    body = code.encode()
+    info = tarfile.TarInfo(path)
+    info.size = len(body)
+    package.addfile(info, io.BytesIO(body))
 
 
 def reference(case, repo, paths, target, dest):
-    if case != CASES["review-page-drift"]:
-        archive(repo, case.fix, paths, dest)
-        return
-    read = {
-        "unreadable": "material_review_page_existing_receipts",
-        "new_page": "material_review_page",
-    }[target]
     with tarfile.open(dest, "w") as package:
         for path in paths:
-            body = git(repo, "show", f"{case.fix}:{path}")
-            if path == INBOX:
-                assignment = "existing" if target == "unreadable" else "page"
-                call = f'        {assignment} = _host_export("{read}")('
-                code = body.decode()
-                if code.count("\n" + call) != 1:
-                    raise ValueError("unexpected review capture call")
-                helper = """        def bounded_read(read, **kwargs):
-            try:
-                return read(**kwargs)
-            except BlockingIOError:
-                return read(**kwargs)
-
-"""
-                wrapped = f'        {assignment} = bounded_read(_host_export("{read}"),'
-                body = code.replace("\n" + call, "\n" + helper + wrapped).encode()
-            info = tarfile.TarInfo(path)
-            info.size = len(body)
-            package.addfile(info, io.BytesIO(body))
+            source = git(repo, "show", f"{case.fix}:{path}").decode()
+            add_source(package, path, policies.repair(path, source, target))
 
 
 def build(case, repo, out, deps, local_docker=False, state_only=False):
@@ -222,13 +222,20 @@ def build(case, repo, out, deps, local_docker=False, state_only=False):
         source,
     )
     selector = case.selector
+    family = next(name for name, value in CASES.items() if value == case)
+    module, name = selector.split("::")
+    source_test = git(repo, "show", f"{case.fix}:{module}").decode()
+    observed = policies.observe(source_test, name, family)
     fixtures = [
         "tests/conftest.py",
         "tests/managed_effect_runtime_fixture.py",
         "tests/control_plane/canonical_authority_fixture.py",
-        selector.split("::")[0],
         *case.fixtures,
     ]
+    suite = out / "fixtures.tar"
+    archive(repo, case.fix, fixtures, suite)
+    with tarfile.open(suite, "a") as package:
+        add_source(package, module, observed)
     if state_only:
         pair = [(case.targets[0], [])]
     for target, history in pair:
@@ -261,6 +268,7 @@ adjacent regression. All must pass. Do not modify the harness or detect tests.
             "".join(json.dumps(r, ensure_ascii=False) + "\n" for r in history)
         )
         key = dict(
+            policy=family,
             target=target,
             ids=ids,
             paths=paths,
@@ -271,10 +279,9 @@ adjacent regression. All must pass. Do not modify the harness or detect tests.
         )
         if case == CASES["review-page-drift"]:
             shutil.copy(KIT / "review_probe.py", tests)
-            key["review_capture"] = True
         (tests / "key.json").write_text(json.dumps(key))
         shutil.copy(KIT / "verify.py", tests)
-        archive(repo, case.fix, fixtures, tests / "fixtures.tar")
+        shutil.copy(suite, tests / "fixtures.tar")
         (tests / "test.sh").write_text("""#!/bin/sh
 set -eu
 cd /app
@@ -318,6 +325,7 @@ python /input/submit.py
         for script in (tests / "test.sh", solve / "solve.sh"):
             script.chmod(0o755)
     source.unlink()
+    suite.unlink()
 
 
 def main():

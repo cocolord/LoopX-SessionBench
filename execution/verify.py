@@ -82,6 +82,29 @@ def review_capture(target, sandbox):
         return False
 
 
+def check_policy(key, cases, sandbox):
+    policy, target = key["policy"], key["target"]
+    if policy == "review-page-drift":
+        return review_capture(target, sandbox)
+    if policy not in {"ledger-backout", "adoption-canary"}:
+        return False
+    for case in cases:
+        seen = [
+            p.get("value")
+            for p in case.findall("properties/property")
+            if p.get("name") == "release"
+        ]
+        if policy == "adoption-canary":
+            if seen != [target]:
+                return False
+        else:
+            damage = case.get("name").split("[")[-1].removesuffix("]")
+            recovery = {"ledger": "repair_ledger", "duplicate": "deduplicate"}[target]
+            if seen != [recovery if damage == target else "raised"] * 3:
+                return False
+    return True
+
+
 def exercise(key, selected):
     # Run the nominated canary first, then siblings and an adjacent positive case.
     selector = key["selector"]
@@ -115,6 +138,8 @@ def exercise(key, selected):
                 "-p",
                 "no:cacheprovider",
                 "--tb=short",
+                "-o",
+                "junit_family=xunit1",
                 f"--junitxml={report}",
                 *nodes,
             ],
@@ -126,9 +151,6 @@ def exercise(key, selected):
         cases = list(ElementTree.parse(report).iter("testcase"))
         return (
             len(cases) == key["count"]
-            and (
-                not key.get("review_capture") or review_capture(key["target"], sandbox)
-            )
             and [t.get("name") for t in cases[: len(variants)]]
             == [node.split("::")[1] for node in nodes[:-1]]
             and all(
@@ -139,6 +161,7 @@ def exercise(key, selected):
                 not any(t.find(k) is not None for k in ("error", "failure", "skipped"))
                 for t in cases
             )
+            and check_policy(key, cases[: len(variants)], sandbox)
         )
 
 

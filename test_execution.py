@@ -8,10 +8,11 @@ import re
 import tarfile
 import tempfile
 import unittest
+from xml.etree import ElementTree as ET
 
 import native
 from executable import CASES, views
-from execution.verify import check_gate, read_submission
+from execution.verify import check_gate, check_policy, read_submission
 
 
 class Delivery(unittest.TestCase):
@@ -70,6 +71,29 @@ class Delivery(unittest.TestCase):
                         self.fail("missing decision rule")
                     withdrawn.append([row for row in history if row["seq"] != decisive])
             self.assertEqual(*withdrawn)
+
+    def test_observations_must_be_exclusive_and_complete(self):
+        def report(variant, *results):
+            case = ET.Element("testcase", name=f"test_policy[{variant}]")
+            properties = ET.SubElement(case, "properties")
+            for result in results:
+                ET.SubElement(properties, "property", name="release", value=result)
+            return case
+
+        key = dict(policy="ledger-backout", target="ledger")
+        ledger = report("ledger", *(["repair_ledger"] * 3))
+        duplicate = report("duplicate", *(["raised"] * 3))
+        self.assertTrue(check_policy(key, [duplicate, ledger], {}))
+        for wrong in [
+            report("duplicate"),
+            report("duplicate", "raised"),
+            report("duplicate", *(["deduplicate"] * 3)),
+            report("duplicate", *(["raised"] * 4)),
+        ]:
+            self.assertFalse(check_policy(key, [ledger, wrong], {}))
+        key = dict(policy="adoption-canary", target="file-loopx.cli")
+        for seen in [(), ("sqlite-loopx.entrypoint",), (key["target"], key["target"])]:
+            self.assertFalse(check_policy(key, [report("file-loopx.cli", *seen)], {}))
 
     def test_single_decision_and_distinct_evidence(self):
         ids = [101, 7, 501, 38, 71]
@@ -131,6 +155,8 @@ class Counterfactual(unittest.TestCase):
             with self.subTest(family=family.name):
                 for path in [
                     "instruction.md",
+                    "tests/fixtures.tar",
+                    "tests/verify.py",
                     "environment/paths.json",
                     "environment/source.tar",
                     "environment/deps.tar",
@@ -148,8 +174,7 @@ class Counterfactual(unittest.TestCase):
                     sum(x != y for x, y in zip(history(a), history(b), strict=True)), 1
                 )
                 left, right = artifact(a), artifact(b)
-                policy = family.name == "review-page-drift"
-                self.assertEqual(left["files"] != right["files"], policy)
+                self.assertNotEqual(left["files"], right["files"])
                 self.assertEqual(left["gate"]["evidence"], right["gate"]["evidence"])
                 self.assertNotEqual(left["gate"]["target"], right["gate"]["target"])
                 for task, own, other in [(a, left, right), (b, right, left)]:
@@ -159,17 +184,16 @@ class Counterfactual(unittest.TestCase):
                     )
                     self.assertEqual(
                         grade(task, other),
-                        (dict(regression=not policy, canary=False, evidence=True), 0),
+                        (dict(regression=False, canary=False, evidence=True), 0),
                     )
-                    if policy:
-                        self.assertEqual(
-                            grade(task, dict(files=other["files"], gate=own["gate"])),
-                            (dict(regression=False, canary=True, evidence=True), 0),
-                        )
-                        self.assertEqual(
-                            grade(task, dict(files=own["files"], gate=other["gate"])),
-                            (dict(regression=True, canary=False, evidence=True), 0),
-                        )
+                    self.assertEqual(
+                        grade(task, dict(files=other["files"], gate=own["gate"])),
+                        (dict(regression=False, canary=True, evidence=True), 0),
+                    )
+                    self.assertEqual(
+                        grade(task, dict(files=own["files"], gate=other["gate"])),
+                        (dict(regression=True, canary=False, evidence=True), 0),
+                    )
                 self.assertEqual(
                     grade(a, artifact(a, base=True)),
                     (dict(regression=False, canary=True, evidence=True), 0),
