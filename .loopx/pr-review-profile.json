@@ -21,9 +21,9 @@
   "validation_guidance": [
     {
       "label": "Trusted SessionBench runner against isolated candidate data",
-      "command": "python3 bench.py check --tokens",
+      "command": "python3 bench.py check --tokens --strict-admission",
       "when_areas": ["session_case"],
-      "note": "Use the trusted base in a disposable checkout. Copy only inspected regular task files. Also run compare and challenge for every hop per docs/PANELS.md."
+      "note": "Use the trusted base in a disposable checkout. Copy only inspected regular task files. New long-archive tasks must pass --strict-admission (sessions>=20, events>=250, tools>=200, earliest_gap>=150, chain_windows.100=false, evidence_sessions>=4). Legacy Core seeds stay non-blocking without --strict-admission. Also run compare and challenge for every hop per docs/PANELS.md."
     }
   ]
 }

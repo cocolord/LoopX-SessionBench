@@ -21,6 +21,14 @@ For measured trials, lock independent action and evidence grades for each view b
 
 ## Admission and repairs
 
+For new long-archive submissions, run the hard admission gate before approving:
+
+```bash
+python3 bench.py check --tokens --strict-admission <slug>
+```
+
+A task passes `admission_gate` (or sets `"admission": "long_archive"` in `task.json`) only when it satisfies all six criteria: `sessions >= 20`, `events >= 250`, `tools >= 200`, `earliest_gap >= 150`, `chain_windows.100 == false`, and `evidence_sessions >= 4`. Default `python3 bench.py check` remains non-blocking for legacy Core seeds while still reporting `admission_gate`.
+
 On the proposed head inspect rights, source-family overlap, event order, meaningful history length, equivalent evidence, outcome-independent solvability, control plausibility, privacy and check results. Record decisions separately for retrieval, action discrimination and task outcome. A baseline miss can be useful. An always-pass checker cannot.
 
 Ask whether a [case using multiple histories](docs/OPEN_EVALUATION.md#when-a-case-draws-on-two-histories) connects otherwise separate families across splits. Record unresolved overlap as development only. Reviewers can challenge the grouping without requesting private traces.
