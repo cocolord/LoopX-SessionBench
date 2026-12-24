@@ -79,12 +79,13 @@ def write(path, obj):
     )
 
 
-def location(name):
+def location(name, *, root=None):
+    root = TASKS if root is None else root
     require(
         NAME.fullmatch(name) and len(name) <= 64, "use a lowercase slug with hyphens"
     )
-    require(not TASKS.is_symlink(), "tasks must be a real directory")
-    return TASKS / name
+    require(not root.is_symlink(), "tasks must be a real directory")
+    return root / name
 
 
 def init(name):
@@ -159,8 +160,8 @@ def panel(task):
     return task.get("trajectory", {}).get("panel", "core")
 
 
-def load(name):
-    folder = location(name)
+def load(name, *, root=None):
+    folder = location(name, root=root)
     require(not folder.is_symlink() and folder.is_dir(), "missing or linked task")
     require(
         {p.name for p in folder.iterdir()} == FILES, "expected exactly four task files"

@@ -11,3 +11,12 @@ for (const [index, {input, required}] of JSON.parse(readFileSync('develop.json')
   }
   console.log({index, found: required.filter(id => ids.includes(id)).length, required, ids});
 }
+
+const { input } = JSON.parse(readFileSync('develop.json'))[0];
+for (const argv of [['--help'], [input.query]]) {
+  const output = execFileSync(process.execPath, ['retriever.mjs'], {
+    input: JSON.stringify({ history: input.history, argv }), timeout: 5000, maxBuffer: 32768
+  });
+  if (argv[0] === '--help' && !output.toString().trim()) throw Error('Empty help');
+  console.log('CLI smoke', argv, output.toString().slice(0, 500));
+}

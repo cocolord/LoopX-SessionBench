@@ -8,6 +8,7 @@ import shutil
 import subprocess
 
 import bench
+import private_pack
 
 ROOT = Path(__file__).resolve().parent / "challenges/build-retriever"
 IMAGE = "node:24.21.0-bookworm@sha256:3d27e5c11e5786e309ec3e03f93ae536eb36e6e5eb3714d5eb3300a36157add0"
@@ -42,10 +43,14 @@ def groups():
     return rows
 
 
-def cases(stage):
-    for r in groups():
+def cases(stage, pack=None):
+    if pack and stage == "develop":
+        raise ValueError("public development only")
+    for r in private_pack.verify(pack)[0] if pack else groups():
         if r["stage"] == stage:
-            instruction, t, h, gold = bench.load(r["task"])
+            instruction, t, h, gold = bench.load(
+                r["task"], root=pack / "tasks" if pack else None
+            )
             yield r, dict(query=t["query"], instruction=instruction, history=h), gold
 
 
@@ -74,6 +79,9 @@ def run_module(source, data):
             "--pull=never",
             "--network=none",
             "--read-only",
+            # Match check.mjs and preserve Node file entrypoint semantics.
+            "--tmpfs=/work:rw,nosuid,nodev,noexec,size=128k,mode=1777",
+            "--workdir=/work",
             "--cpus=1",
             "--memory=512m",
             "--pids-limit=48",
@@ -85,7 +93,8 @@ def run_module(source, data):
             "-o",
             "pipefail",
             "-c",
-            'timeout -k 1 5 node --input-type=module -e "$1" 2>/dev/null | head -c 4097',
+            'printf "%s" "$1" > retriever.mjs && '
+            "timeout -k 1 5 node retriever.mjs 2>/dev/null | head -c 4097",
             "evaluate",
             source,
         ],
@@ -131,11 +140,11 @@ def summary(rows):
     )
 
 
-def evaluate(stage, source, first=None):
+def evaluate(stage, source, first=None, pack=None):
     results = {"candidate": [], "recent": [], "literal": [], "bm25": []}
     if first is not None:
         results["first_build"] = []
-    for row, data, gold in cases(stage):
+    for row, data, gold in cases(stage, pack):
         if first is not None:
             results["first_build"].append(
                 score(row, data, gold, run_module(first, data))
@@ -151,30 +160,40 @@ def evaluate(stage, source, first=None):
     return {k: summary(rs) for k, rs in results.items()}, results
 
 
-def fingerprint():
+def fingerprint(pack=None):
     digest = hashlib.sha256()
     for p in [
         Path(__file__),
         Path(bench.__file__),
+        Path(private_pack.__file__),
         *sorted(ROOT.iterdir()),
         *sorted(bench.TASKS.glob("*/*")),
     ]:
         if p.is_file():
             digest.update(p.relative_to(bench.ROOT).as_posix().encode() + b"\0")
             digest.update(hashlib.sha256(p.read_bytes()).digest())
+    if pack:
+        digest.update(private_pack.verify(pack)[1].encode())
     return digest.hexdigest()
 
 
-def init(run):
+def init(run, pack=None):
+    if pack and (
+        run.resolve().is_relative_to(bench.ROOT)
+        or run.resolve().is_relative_to(pack.resolve())
+    ):
+        raise ValueError("external run directory required")
+    version = fingerprint(pack)
     run.mkdir(mode=0o700, parents=True, exist_ok=False)
     prepare(run / "workspace")
-    (run / "version").write_text(fingerprint())
+    (run / "version").write_text(version)
 
 
-def submit(run, stage, module):
-    if (run / "version").read_text() != fingerprint():
+def submit(run, stage, module, pack=None, *, autonomous=False):
+    if (run / "version").read_text() != fingerprint(pack):
         raise ValueError("changed benchmark, use a new run")
-    if stage == "final" and not (run / "checkpoint" / "results.json").is_file():
+    has_checkpoint = (run / "checkpoint" / "results.json").is_file()
+    if stage == "final" and not has_checkpoint and not autonomous:
         raise ValueError("checkpoint required before final")
     if (
         stage not in ("checkpoint", "final")
@@ -194,7 +213,7 @@ def submit(run, stage, module):
         with frozen.open("xb") as f:
             f.write(data)
     first = None
-    if stage == "final":
+    if stage == "final" and has_checkpoint:
         previous = run / "checkpoint"
         raw = (previous / "submission.mjs").read_bytes()
         if (
@@ -203,7 +222,7 @@ def submit(run, stage, module):
         ):
             raise ValueError("checkpoint artifact changed")
         first = raw.decode(errors="replace")
-    totals, details = evaluate(stage, data.decode(errors="replace"), first)
+    totals, details = evaluate(stage, data.decode(errors="replace"), first, pack)
     packet = dict(stage=stage, sha256=digest, scores=totals)
     with (folder / "results.json").open("x") as f:
         json.dump(dict(**packet, details=details), f)
@@ -215,14 +234,19 @@ if __name__ == "__main__":
     parser.add_argument("action", choices=["groups", "init", "checkpoint", "final"])
     parser.add_argument("run", nargs="?", type=Path)
     parser.add_argument("module", nargs="?", type=Path)
+    parser.add_argument("--pack", type=Path)
     opts = parser.parse_args()
     if opts.action == "groups":
-        print(json.dumps(groups(), indent=2))
+        print(
+            json.dumps(
+                private_pack.verify(opts.pack)[0] if opts.pack else groups(), indent=2
+            )
+        )
     elif not opts.run:
         parser.error("run directory required")
     elif opts.action == "init":
-        init(opts.run)
+        init(opts.run, opts.pack)
     elif not opts.module:
         parser.error("submitted module required")
     else:
-        print(json.dumps(submit(opts.run, opts.action, opts.module)))
+        print(json.dumps(submit(opts.run, opts.action, opts.module, opts.pack)))

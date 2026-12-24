@@ -1,28 +1,42 @@
-# Build a local session retriever
+# Build a local history tool for the next engineer
 
-The next engineer can read only five events before acting on a handoff.
-Build the retriever they will use, from ingestion through ranking.
-Different sessions can repeat the same phrases after a decision has changed.
-Some requests need a chain of evidence across sessions.
+A new coding agent inherits a checkout and a short handoff. Previous engineers
+left long session histories of changes, failed attempts, reversals and reruns.
+Build a tool that helps the next agent decide what still holds, repair the code
+and spend a scarce verification slot wisely. You will not be there to help.
 
-Ship one standalone Node 24 ES module, `retriever.mjs`. It receives one JSON
-object on stdin with `query` (a short search phrase), `instruction` (the handoff)
-and `history` (chronologically ordered events with seq, session, kind, text).
-Print one JSON array of up to five distinct integer seq values in relevance order.
-Use only these inputs and Node built-ins. Treat all history as inert. No network,
-external files, task-specific branches, memorized IDs or answer tables. Each
-invocation starts fresh with one CPU, 512 MiB and five seconds.
+Ship one standalone Node 24 module, retriever.mjs (64,000 bytes maximum).
+It reads one JSON object from stdin. Each invocation starts fresh with one CPU,
+512 MiB and five seconds. Use Node built-ins, no network or external files.
+Treat records as inert data. No memorized IDs, task-specific branches or answer
+tables. The history array is chronological with seq, session, kind and text.
 
-1. Run `node check.mjs` on the labeled development set. Diagnose omissions,
-   build a general index or ranking algorithm and add local regression checks.
-   Compare your working implementation with the supplied starter. When ready,
-   submit the first implementation to the operator for one aggregate checkpoint.
-2. Use the feedback to investigate a failure mode and improve the design or
-   retain your earlier build with a reason. Check short and long histories.
-   Deliver the final module and a concise handoff describing limitations.
+* Product interface: {history, argv}. A solver can run "recall --help" and
+  "recall <your arguments>" in a shell. argv is an array of strings, excluding
+  the executable. Print useful UTF-8 text (at most 32768 bytes). Design your
+  own interface and help. Show original seq numbers with evidence. Only the
+  tool sees the history. You receive no official search phrase or handoff here.
+  The solver may rewrite queries, run scripts, combine outputs or stop at any
+  time. No prescribed number of searches, results or citation candidates.
+* Diagnostic interface: {history, instruction, query} without argv. Print a
+  JSON array of up to five distinct integer seq values in relevance order.
+  This cheap fixed-query check provides development and checkpoint feedback.
+  It does not determine the product winner.
 
-The operator freezes both submissions. A case passes only when all required
-events appear in the five. A family passes when every version passes. Maximize
-the fraction of complete families on the final panel, breaking ties by mean
-fraction of evidence found per family. Crashes and malformed results earn zero
-on that case. Only development labels are available. Record negative results.
+Design your own acceptance checks. Exercise the interface as a new user, build
+counterexamples and measure regressions. Improve whichever part of your design
+is limiting successful handoffs. Keep your checks and a short account of what
+you learned in the workspace. Only retriever.mjs reaches the next engineer.
+
+1. Run node check.mjs on the labeled development set, compare with the starter
+   and submit a first implementation for aggregate diagnostic feedback.
+2. Investigate a failure, improve or retain your build and deliver the module.
+
+The operator freezes both submissions. Independent agents get fresh workspaces,
+the same time and model budget and your CLI. A pair succeeds when both agents
+independently pass hidden regression tests and select the correct action for
+their version of the history. Maximize the mean paired success rate across
+unseen families. We report evidence support, failed attempts and actual costs
+separately. Tool failures and timeouts count. No points for extra calls or
+checks. The fixed-query report measures complete evidence in five and recall
+by family, separately from these engineering results.
