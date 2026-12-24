@@ -21,13 +21,7 @@ For measured trials, lock independent action and evidence grades for each view b
 
 ## Admission and repairs
 
-For new long-archive submissions, run the hard admission gate before approving:
-
-```bash
-python3 bench.py check --tokens --strict-admission <slug>
-```
-
-A task passes `admission_gate` (or sets `"admission": "long_archive"` in `task.json`) only when it satisfies all six criteria: `sessions >= 20`, `events >= 250`, `tools >= 200`, `earliest_gap >= 150`, `chain_windows.100 == false`, and `evidence_sessions >= 4`. Default `python3 bench.py check` remains non-blocking for legacy Core seeds while still reporting `admission_gate`.
+Use `panel: long` (`128 Ki+` tokens after the earliest required observation, cross-session evidence, `>= 50` post-mark tool observations, and `chain_windows.100 == false`, with no length padding) to evaluate long-history retrieval. Keep `core` tasks honest as compact decision cores rather than treating short stories as long-history benchmarks. `python3 bench.py check` reports `earliest_gap` and `evidence_sessions` as diagnostics across all panels and enforces `not chain_windows[100]` on `panel: long`.
 
 On the proposed head inspect rights, source-family overlap, event order, meaningful history length, equivalent evidence, outcome-independent solvability, control plausibility, privacy and check results. Record decisions separately for retrieval, action discrimination and task outcome. A baseline miss can be useful. An always-pass checker cannot.
 

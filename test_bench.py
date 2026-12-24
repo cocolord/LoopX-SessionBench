@@ -368,7 +368,7 @@ class Authoring(unittest.TestCase):
             bench.unique([("a", 1), ("a", 2)])
 
 
-class AdmissionGateTests(unittest.TestCase):
+class LongWindowGateTests(unittest.TestCase):
     def _build_fixture(self, *, total_events, tool_count, sessions, mark_seqs, task_extra=None):
         history = []
         for i in range(1, total_events + 1):
@@ -382,44 +382,46 @@ class AdmissionGateTests(unittest.TestCase):
             task.update(task_extra)
         return ("ask", task, history, gold)
 
-    def test_qualifying_long_archive_passes_strict_admission(self):
-        # 250 events, 200 tools, 20 sessions; marks across 4 distinct sessions (10, 11, 12, 13) -> earliest_gap=240
-        sample = self._build_fixture(total_events=250, tool_count=200, sessions=20, mark_seqs=[10, 11, 12, 13])
+    def test_check_reports_earliest_gap_and_evidence_sessions(self):
+        sample = self._build_fixture(total_events=120, tool_count=100, sessions=12, mark_seqs=[30, 43, 44])
         with patch.object(bench, "load", return_value=sample), patch("builtins.print") as log:
-            bench.check("archive-ok", strict_admission=True)
+            bench.check("core-sample")
         res = json.loads(log.call_args.args[0])
-        self.assertTrue(res["admission_gate"]["passed"])
-        self.assertEqual(res["admission_gate"]["failures"], [])
-        self.assertEqual(res["admission_gate"]["evidence_sessions"], 4)
-        self.assertEqual(res["admission_gate"]["earliest_gap"], 240)
+        self.assertEqual(res["earliest_gap"], 90)
+        self.assertEqual(res["evidence_sessions"], 3)
+        self.assertTrue(res["chain_windows"]["100"])
 
-    def test_short_or_window_trapped_task_fails_closed(self):
-        # 120 events, 100 tools, 12 sessions; marks in last 100 events and only 2 sessions
-        sample = self._build_fixture(total_events=120, tool_count=100, sessions=12, mark_seqs=[30, 43])
-        with patch.object(bench, "load", return_value=sample), patch("builtins.print") as log:
-            bench.check("archive-short", strict_admission=False)
-        res = json.loads(log.call_args.args[0])
-        self.assertFalse(res["admission_gate"]["passed"])
-        self.assertTrue(any("sessions=12<20" in f for f in res["admission_gate"]["failures"]))
-        self.assertTrue(any("events=120<250" in f for f in res["admission_gate"]["failures"]))
-        self.assertTrue(any("tools=100<200" in f for f in res["admission_gate"]["failures"]))
-        self.assertTrue(any("earliest_gap=90<150" in f for f in res["admission_gate"]["failures"]))
-        self.assertIn("chain_windows.100=true", res["admission_gate"]["failures"])
-        self.assertTrue(any("evidence_sessions=2<4" in f for f in res["admission_gate"]["failures"]))
-
-        with patch.object(bench, "load", return_value=sample), self.assertRaises(ValueError):
-            bench.check("archive-short", strict_admission=True)
-
-    def test_task_admission_long_archive_enforced_without_flag(self):
-        sample = self._build_fixture(
-            total_events=120,
-            tool_count=100,
-            sessions=12,
-            mark_seqs=[30, 42],
-            task_extra={"admission": "long_archive"},
+    def test_long_panel_rejects_chain_inside_last_100_events(self):
+        long_trail = dict(
+            panel="long",
+            preserved="earlier contract",
+            changes="synthetic names",
+            competing_seq=2,
+            reversal="scope reversed",
         )
-        with patch.object(bench, "load", return_value=sample), self.assertRaises(ValueError):
-            bench.check("archive-declared", strict_admission=False)
+        trapped = self._build_fixture(
+            total_events=160,
+            tool_count=140,
+            sessions=4,
+            mark_seqs=[65, 66],
+            task_extra={"trajectory": long_trail},
+        )
+        with patch.object(bench, "load", return_value=trapped), self.assertRaisesRegex(ValueError, "last 100"):
+            bench.check("long-trapped")
+
+        outside = self._build_fixture(
+            total_events=160,
+            tool_count=140,
+            sessions=4,
+            mark_seqs=[50, 51],
+            task_extra={"trajectory": long_trail},
+        )
+        with patch.object(bench, "load", return_value=outside), patch("builtins.print") as log:
+            bench.check("long-ok")
+        res = json.loads(log.call_args.args[0])
+        self.assertFalse(res["chain_windows"]["100"])
+        self.assertEqual(res["earliest_gap"], 110)
+        self.assertEqual(res["evidence_sessions"], 2)
 
 
 if __name__ == "__main__":

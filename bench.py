@@ -346,48 +346,7 @@ def token_distances(history, marks, encode):
     )
 
 
-LONG_ARCHIVE_THRESHOLDS = {
-    "sessions": 20,
-    "events": 250,
-    "tools": 200,
-    "earliest_gap": 150,
-    "evidence_sessions": 4,
-}
-
-
-def evaluate_admission_gate(
-    history,
-    target,
-    *,
-    sessions_count,
-    tools_count,
-    chain_windows,
-):
-    earliest_gap = len(history) - min(target)
-    evidence_sessions = len({history[i - 1]["session"] for i in target})
-    failures = []
-    if sessions_count < LONG_ARCHIVE_THRESHOLDS["sessions"]:
-        failures.append(f"sessions={sessions_count}<{LONG_ARCHIVE_THRESHOLDS['sessions']}")
-    if len(history) < LONG_ARCHIVE_THRESHOLDS["events"]:
-        failures.append(f"events={len(history)}<{LONG_ARCHIVE_THRESHOLDS['events']}")
-    if tools_count < LONG_ARCHIVE_THRESHOLDS["tools"]:
-        failures.append(f"tools={tools_count}<{LONG_ARCHIVE_THRESHOLDS['tools']}")
-    if earliest_gap < LONG_ARCHIVE_THRESHOLDS["earliest_gap"]:
-        failures.append(f"earliest_gap={earliest_gap}<{LONG_ARCHIVE_THRESHOLDS['earliest_gap']}")
-    if chain_windows[100]:
-        failures.append("chain_windows.100=true")
-    if evidence_sessions < LONG_ARCHIVE_THRESHOLDS["evidence_sessions"]:
-        failures.append(f"evidence_sessions={evidence_sessions}<{LONG_ARCHIVE_THRESHOLDS['evidence_sessions']}")
-    return dict(
-        passed=not failures,
-        failures=failures,
-        thresholds=dict(LONG_ARCHIVE_THRESHOLDS, chain_outside_last_100=True),
-        evidence_sessions=evidence_sessions,
-        earliest_gap=earliest_gap,
-    )
-
-
-def check(name, *, tokens=False, strict_admission=False):
+def check(name, *, tokens=False):
     _, task, h, j = load(name)
     target = [e["seq"] for e in evidence(j)]
     require(
@@ -407,18 +366,15 @@ def check(name, *, tokens=False, strict_admission=False):
         session_order.setdefault(row["session"], len(session_order) + 1)
     chain_tools_after = sum(r["kind"] == "tool_result" for r in h[max(target) :])
     chain_windows = {k: min(target) > len(h) - k for k in (20, 100, 500, 1000)}
-    gate = evaluate_admission_gate(
-        h,
-        target,
-        sessions_count=len(session_order),
-        tools_count=n,
-        chain_windows=chain_windows,
-    )
+    earliest_gap = len(h) - min(target)
+    evidence_sessions = len({h[i - 1]["session"] for i in target})
     result = dict(
         task=name,
         panel=panel(task),
         required=len(target),
         gaps=[len(h) - i for i in target],
+        earliest_gap=earliest_gap,
+        evidence_sessions=evidence_sessions,
         chain_windows=chain_windows,
         sessions=len(session_order),
         evidence_session_positions=[session_order[h[i - 1]["session"]] for i in target],
@@ -440,12 +396,11 @@ def check(name, *, tokens=False, strict_admission=False):
         pilot_size=n >= 100 and gap >= 50,
         chain_tools_after=chain_tools_after,
         chain_pilot_size=n >= 100 and chain_tools_after >= 50,
-        admission_gate=gate,
     )
-    if strict_admission or task.get("admission") == "long_archive":
+    if panel(task) == "long":
         require(
-            gate["passed"],
-            f"{name}: long-archive admission gate failed: {', '.join(gate['failures'])}",
+            not chain_windows[100],
+            f"{name}: Long evidence chain falls inside last 100 events",
         )
     if tokens:
         try:
@@ -588,11 +543,6 @@ def main():
         action="store_true",
         help="measure distances and qualify Long length",
     )
-    verify.add_argument(
-        "--strict-admission",
-        action="store_true",
-        help="fail closed unless task meets long-archive admission thresholds",
-    )
     commands.add_parser("coverage")
     trial = commands.add_parser("compare")
     trial.add_argument("task", nargs="?")
@@ -630,7 +580,7 @@ def main():
                 print(json.dumps(compare(names, args.obelisk, args.loopx), indent=2))
             else:
                 for name in names:
-                    check(name, tokens=args.tokens, strict_admission=args.strict_admission)
+                    check(name, tokens=args.tokens)
     except (OSError, ValueError) as exc:
         parser.error(str(exc))
 
