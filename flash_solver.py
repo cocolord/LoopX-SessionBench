@@ -9,6 +9,7 @@ import time
 import urllib.error
 import urllib.request
 
+import bench
 import native
 
 
@@ -29,11 +30,11 @@ SHELL = {
 }
 
 
-def request(key, messages, deadline):
+def request(key, messages, deadline, *, final=False):
     body = dict(
         model=MODEL,
         messages=messages,
-        tools=[SHELL],
+        **({} if final else {"tools": [SHELL]}),
         thinking={"type": "enabled"},
         reasoning_effort="high",
     )
@@ -61,10 +62,15 @@ def solve(task, arm, source, key, record, *, on_seal=None):
     """Fresh conversation per view. No task paths or judge messages in the client."""
     shells, seconds = native.budget(arm)
     policy = EVIDENCE_POLICY if arm == "evidence" else POLICY
+    policy += (
+        " At the shell limit follow the final_only instruction. Answer in raw JSON"
+        " without calling tools. This last decision counts toward the same deadline."
+    )
     messages = [dict(role="system", content=policy)]
     pending = deque()
     deadline = None
     used = 0
+    final = None
     tokens = dict.fromkeys(
         (
             "prompt_tokens",
@@ -76,12 +82,13 @@ def solve(task, arm, source, key, record, *, on_seal=None):
     )
 
     def send(msg):
-        nonlocal deadline, used
+        nonlocal deadline, used, final
         if deadline is None:
             deadline = time.monotonic() + seconds
             messages.append(dict(role="user", content=json.dumps(msg)))
             return
         used += 1
+        final = msg.get("final_only")
         identifier, _ = pending.popleft()
         remaining = max(0, int(deadline - time.monotonic()))
         record(
@@ -102,7 +109,11 @@ def solve(task, arm, source, key, record, *, on_seal=None):
     def receive():
         if pending:
             return pending[0][1]
-        response = request(key, messages, deadline)
+        if final:
+            messages.append(dict(role="user", content=final))
+            response = request(key, messages, deadline, final=True)
+        else:
+            response = request(key, messages, deadline)
         if response is None:
             return None
         if response["model"] != MODEL:
@@ -118,6 +129,15 @@ def solve(task, arm, source, key, record, *, on_seal=None):
         record("usage", dict(model=MODEL, usage=usage))
         choice = response["choices"][0]
         message = choice["message"]
+        if final:
+            if message.get("tool_calls"):
+                return "invalid"
+            try:
+                return json.loads(message["content"], object_pairs_hook=bench.unique)
+            except (KeyError, ValueError, TypeError, RecursionError):
+                return "invalid"
+        if message.get("tool_calls"):
+            message["tool_calls"] = message["tool_calls"][: shells - used]
         messages.append(message)
         for item in message.get("tool_calls") or []:
             function = item["function"]

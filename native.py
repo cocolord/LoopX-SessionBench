@@ -180,6 +180,9 @@ def attach_candidate(name, task, source):
 PRODUCT = "You have the recall command. Run recall --help to discover it. You may use it freely, including through scripts. Cite original event sequence numbers."
 
 
+PROTOCOL = "final-only-v2"
+
+
 def budget(arm):
     """Maximum shells and seconds per fresh solver."""
     return (20, 300) if arm == "evidence" else (40, 600)
@@ -328,13 +331,66 @@ def collect(name):
     )
 
 
+def freeze_edits(name):
+    # Read only operator-listed paths before asking for a final decision. Never
+    # run a solver's packaging script, or read live files after that decision.
+    raw = docker(
+        "exec",
+        "-u",
+        "1000:1000",
+        name,
+        "timeout",
+        "5",
+        "python",
+        "-I",
+        "-S",
+        "-c",
+        """import json, os, stat
+try:
+    files = {}
+    remaining = 2_000_000
+    for path in json.load(open("/input/paths.json")):
+        fd = os.open("/app/" + path, os.O_RDONLY | os.O_NONBLOCK | os.O_NOFOLLOW)
+        with os.fdopen(fd, "rb") as f:
+            if not stat.S_ISREG(os.fstat(f.fileno()).st_mode):
+                raise ValueError
+            data = f.read(remaining + 1)
+            remaining -= len(data)
+            if remaining < 0:
+                raise ValueError
+            files[path] = data.decode()
+    print(json.dumps(files))
+except (OSError, ValueError):
+    print("null")""",
+    )
+    return json.loads(raw)
+
+
+def final_bytes(arm, answer, files):
+    # The only legal final input is data. In particular, a queued command
+    # cannot become a shell invocation or inject a replacement patch.
+    if arm == "evidence":
+        if type(answer) is list and all(type(n) is int for n in answer):
+            return json.dumps(answer).encode()
+    elif (
+        files is not None
+        and type(answer) is dict
+        and set(answer) == {"target", "evidence"}
+        and type(answer["target"]) is str
+        and type(answer["evidence"]) is list
+        and all(type(n) is int for n in answer["evidence"])
+    ):
+        return json.dumps(dict(files=files, gate=answer)).encode()
+    return b"invalid"
+
+
 def view_digest(task):
     return hashlib.sha256((task / "environment/history.jsonl").read_bytes()).hexdigest()
 
 
 def run(task, arm, source, receive, send, *, on_seal=None):
-    """One serialized JSON string (a Bash script) per input line, EOF to seal."""
-    info = dict(view=view_digest(task))
+    """JSON shell strings, then at most one data-only reply. EOF seals."""
+    info = dict(view=view_digest(task), protocol=PROTOCOL)
     name = start(task, arm, source)
     product = arm in ("candidate", "augmented", "evidence")
     shells, seconds = budget(arm)
@@ -371,13 +427,18 @@ def run(task, arm, source, receive, send, *, on_seal=None):
                 "up to five distinct original integer seq numbers to /out/submission.json. "
                 "You may replace it. Stop when finished."
             )
+        final_only = (
+            "Send only the JSON array of evidence sequence numbers"
+            if arm == "evidence"
+            else 'Send only {"target":"...","evidence":[...]} for the frozen edits'
+        ) + ". No tools. Send null to keep your previous export."
         start_time = time.monotonic()
         send(
             dict(
                 instruction=brief,
                 paths=json.loads(paths),
                 access=ARMS[arm],
-                budget=f"{shells} shell calls in {seconds}s, each 40s and 16000 characters. EOF to finish.",
+                budget=f"{shells} shell calls in {seconds}s, each 40s and 16000 characters. One data-only reply after the last shell inside the same deadline. EOF to finish.",
             )
         )
         calls = 0
@@ -419,14 +480,26 @@ def run(task, arm, source, receive, send, *, on_seal=None):
             if current != submission:
                 submission = current
                 sealed_at = elapsed if submission else None
+            final = calls == shells
+            files = freeze_edits(name) if final and arm != "evidence" else None
+            if final and time.monotonic() - start_time >= seconds:
+                break
             text = (proc.stdout + proc.stderr).decode(errors="replace")
             send(
                 dict(
                     code=proc.returncode,
                     output=text[:16000],
                     truncated=len(text) > 16000,
+                    **({"final_only": final_only} if final else {}),
                 )
             )
+            if final and time.monotonic() - start_time < seconds:
+                answer = receive()
+                if answer is not None:
+                    data = final_bytes(arm, answer, files)
+                    elapsed = time.monotonic() - start_time
+                    if elapsed < seconds:
+                        submission, sealed_at = data, elapsed
         duration = time.monotonic() - start_time
         info.update(sealed_at=sealed_at, timed_out=duration >= seconds)
         if on_seal:
@@ -463,16 +536,28 @@ if __name__ == "__main__":
     parser.add_argument("--receipt", type=Path, help="New operator-only result file")
     opts = parser.parse_args()
 
+    final = False
+
+    def send(msg):
+        global final
+        final = "final_only" in msg
+        print(json.dumps(msg), flush=True)
+
     def receive():
         line = sys.stdin.readline()
-        return json.loads(line) if line else None
+        try:
+            return json.loads(line, object_pairs_hook=bench.unique) if line else None
+        except (ValueError, RecursionError):
+            if final:
+                return "invalid"
+            raise
 
     result = run(
         opts.task,
         opts.arm,
         opts.source,
         receive,
-        lambda v: print(json.dumps(v), flush=True),
+        send,
     )
     if opts.receipt:
         with opts.receipt.open("x") as receipt:

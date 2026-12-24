@@ -1,6 +1,7 @@
 """Score a frozen product on the public executable panel, outside the solver."""
 
 import argparse
+from collections import Counter
 import hashlib
 import json
 import math
@@ -78,6 +79,8 @@ def validate_budget(row):
         or row["seconds"] < 0
     ):
         raise ValueError("invalid budget receipt")
+    if "timed_out" in row and row["timed_out"] is not (row["seconds"] >= seconds):
+        raise ValueError("inconsistent timeout")
     if row.get("invalid") is True and row.get("sealed_at") is None:
         return
     sealed = row["sealed_at"]
@@ -85,6 +88,32 @@ def validate_budget(row):
         0 <= sealed <= row["seconds"] and sealed < seconds
     ):
         raise ValueError("unverified submission time")
+
+
+def protocol(rows):
+    versions = [row.get("protocol", "shell-v1") for row in rows]
+    if (
+        not versions
+        or versions[0] not in ("shell-v1", native.PROTOCOL)
+        or any(v != versions[0] for v in versions)
+    ):
+        raise ValueError("unknown or mixed submission protocols")
+    return versions[0]
+
+
+def diagnosis(row):
+    """One result per validated view. A late stop never voids a timely seal."""
+    if row.get("sealed_at") is None:
+        return (
+            "timeout" if row["seconds"] >= native.budget(row["arm"])[1] else "missing"
+        )
+    if row.get("invalid"):
+        return "invalid"
+    if row["arm"] == "evidence":
+        return "complete" if row["evidence"] else "incomplete"
+    if not row["regression"]:
+        return "repair_failed" if row["canary"] else "repair_and_action_failed"
+    return "passed" if row["canary"] else "wrong_action"
 
 
 def outcome(row):
@@ -108,7 +137,9 @@ def score(rows, digest):
     arms = set()
     seen = set()
     ready = True
+    trials = []
     for family, view, row in rows:
+        trials.append(row)
         arms.add(row["arm"])
         if row["arm"] not in ("candidate", "augmented") or row["sha256"] != digest:
             raise ValueError("wrong product")
@@ -131,7 +162,15 @@ def score(rows, digest):
         paired_strict=mean(int(r["strict"]) for r in results.values()),
         solver_seconds=mean(r[2] for pair in families.values() for r in pair),
     )
-    return observation(digest, ready, values, arm=arms.pop(), families=results)
+    return observation(
+        digest,
+        ready,
+        values,
+        arm=arms.pop(),
+        families=results,
+        protocol=protocol(trials),
+        outcomes={"L2": dict(Counter(map(diagnosis, trials)))},
+    )
 
 
 def observation(digest, ready, values, **details):
@@ -298,6 +337,10 @@ def combined(exports, receipts, digest, entries, repeats, rates=None):
         values,
         arm="candidate",
         rounds=rounds,
+        protocol=protocol(lanes["L1"] + lanes["L2"]),
+        outcomes={
+            lane: dict(Counter(map(diagnosis, rows))) for lane, rows in lanes.items()
+        },
         rates_per_million=rates,
         costs={k: metering(v, rates) for k, v in lanes.items()},
         model=model,

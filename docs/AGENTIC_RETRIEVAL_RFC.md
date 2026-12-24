@@ -36,6 +36,12 @@ Freeze families, model, budgets, repeats and tariffs in advance. Report paired L
 
 L1 hides the checkout, engineering submit helper and raw history. The agent starts with the handoff and `recall --help`, with 20 shells in 300 seconds for adaptive queries and scripts. Write a JSON array of up to five unique positive integer sequence numbers to `/out/submission.json`. The last timely array wins, in any order. Missing, malformed and oversized lists score zero. Recall is reference hits divided by five. Keep fixed-query Top-5 as a separate development diagnostic. L1 still depends on the tool user. Event numbers may survive a change in content across views. Inspect L2 decisions to assess understanding of the change.
 
+### Submission after the shell limit
+
+Under `final-only-v2`, every arm gets one data-only reply when the last shell returns with time remaining. On `final_only`, L1 can reply with an array of event numbers. L2 can only supply an object with `target` and `evidence`. The operator freezes permitted files before requesting that decision. No further search, scripts or code changes are possible. Charge the last model request inside the original deadline. A JSON `null`, EOF or late answer keeps the previous timely export. A timely invalid replacement scores zero.
+
+The scorer treats unversioned receipts as `shell-v1` and rejects mixed protocols. Inspect per-layer `outcomes` to distinguish missing submissions, timeouts without submission, invalid exports, incomplete evidence, failed repairs and incorrect actions. A later timeout leaves an on-time export eligible. Missing infrastructure receipts block scoring. Replaying old misses cannot establish how many the new protocol recovers. Compare protocols only in new paired trials.
+
 ### Product and agent boundary
 
 The L2 solver sees the checkout, handoff, permitted edits and access instructions. No reference query, answer key, sibling, artifact name, author session or verifier. It can use shell pipelines and batch calls. One solution can succeed with no search. The solver gets 40 shells within 600 seconds, at most 40 seconds and 16,000 returned characters per shell. Record calls into the product separately. Snapshot the export after each action. Only bytes observed within the window qualify.

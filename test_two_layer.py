@@ -94,6 +94,16 @@ class TwoLayers(unittest.TestCase):
             self.assertEqual(report["evidence_complete"], 0.5)
         self.assertEqual((before["joint_success"], after["joint_success"]), (0, 0.5))
 
+    def test_protocol_must_match_across_layers(self):
+        report = self.report()
+        self.assertEqual(report["protocol"], "shell-v1")
+        self.assertEqual(report["outcomes"]["L1"], {"complete": 2, "incomplete": 2})
+        for path in self.root.glob("*/L1/*/*/result"):
+            row = json.loads(path.read_text())
+            path.write_text(json.dumps(dict(row, protocol=native.PROTOCOL)))
+        with self.assertRaisesRegex(ValueError, "protocol"):
+            self.report()
+
     def test_failed_exports_cost_and_interface(self):
         path = self.root / "1/L1/case/a/result"
         row = json.loads(path.read_text())
