@@ -4,16 +4,73 @@ import filecmp
 import json
 import os
 from pathlib import Path
-import subprocess
+import re
 import tarfile
 import tempfile
 import unittest
 
-from executable import CASES
+import native
+from executable import CASES, views
 from execution.verify import check_gate, read_submission
 
 
 class Delivery(unittest.TestCase):
+    def test_drill_reports_share_format_with_other_tool_outputs(self):
+        for family, case in CASES.items():
+            pair, ids = views(case)
+            for target, history in pair:
+                with self.subTest(family=family, target=target):
+                    excerpts = [history[i - 1]["text"] for i in ids]
+                    self.assertTrue(any("FAILED" in text for text in excerpts))
+                    self.assertFalse(
+                        any(
+                            row["text"].startswith(('{"scope":', '{"pytest":'))
+                            for row in history
+                        )
+                    )
+                    # Even with the evidence prefixes in hand, they should also
+                    # match ordinary results outside the drill.
+                    for text in excerpts:
+                        self.assertTrue(
+                            any(
+                                row["seq"] not in ids
+                                and row["text"].startswith(text[:8])
+                                for row in history
+                            )
+                        )
+
+    def test_recover_decision_and_withdraw_decisive_report(self):
+        for family, case in CASES.items():
+            pair, ids = views(case)
+            decisive = ids[case.change]
+            withdrawn = []
+            for target, history in pair:
+                with self.subTest(family=family, target=target):
+                    reports = {}
+                    for row in history:
+                        # The native sess projection must preserve every observation.
+                        self.assertLessEqual(len(row["text"]), 400)
+                        if not row["text"].startswith(case.selector + "\n"):
+                            continue
+                        failures = set(re.findall(r"\[([^\]]+)\] FAILED", row["text"]))
+                        if failures:
+                            reports[row["seq"]] = failures
+                    self.assertIn(decisive, reports)
+                    groups = list(reports.values())
+                    if family == "adoption-canary":
+                        self.assertEqual([g for g in groups if len(g) == 1], [{target}])
+                    elif family == "review-page-drift":
+                        before, after = groups
+                        self.assertEqual(
+                            after - before, {f"{target}-file", f"{target}-sqlite"}
+                        )
+                    elif family == "ledger-backout":
+                        self.assertEqual(groups[0] - groups[-1], {target})
+                    else:
+                        self.fail("missing decision rule")
+                    withdrawn.append([row for row in history if row["seq"] != decisive])
+            self.assertEqual(*withdrawn)
+
     def test_single_decision_and_distinct_evidence(self):
         ids = [101, 7, 501, 38, 71]
         for case in CASES.values():
@@ -58,39 +115,16 @@ def artifact(task, base=False):
 
 
 def grade(task, submission):
-    result = subprocess.run(
-        [
-            "docker",
-            "run",
-            "--rm",
-            "--pull=never",
-            "--network=none",
-            "--cpus=2",
-            "--memory=3g",
-            "-i",
-            "-v",
-            f"{task.resolve()}/tests:/fixed:ro",
-            "sessionbench-local:" + task.name,
-            "sh",
-            "-ec",
-            "cat >/out/submission.json; cp -r /fixed /tests; sh /tests/test.sh; "
-            "cat /logs/verifier/checks.json; echo; cat /logs/verifier/reward.txt",
-        ],
-        input=json.dumps(submission),
-        text=True,
-        capture_output=True,
-        timeout=360,
-        check=True,
-    )
-    checks, reward = result.stdout.splitlines()[-2:]
-    return json.loads(checks), int(reward)
+    result = native.verify(task, json.dumps(submission).encode())
+    checks = {k: result[k] for k in ("regression", "canary", "evidence")}
+    return checks, int(result["full"])
 
 
 @unittest.skipUnless(
     os.getenv("SESSIONBENCH_DOCKER_TASKS"), "requires a trusted Docker export"
 )
 class Counterfactual(unittest.TestCase):
-    def test_same_code_different_canary(self):
+    def test_same_start_different_canary(self):
         root = Path(os.environ["SESSIONBENCH_DOCKER_TASKS"])
         for family in root.iterdir():
             a, b = sorted(family.iterdir())
@@ -114,7 +148,8 @@ class Counterfactual(unittest.TestCase):
                     sum(x != y for x, y in zip(history(a), history(b), strict=True)), 1
                 )
                 left, right = artifact(a), artifact(b)
-                self.assertEqual(left["files"], right["files"])
+                policy = family.name == "review-page-drift"
+                self.assertEqual(left["files"] != right["files"], policy)
                 self.assertEqual(left["gate"]["evidence"], right["gate"]["evidence"])
                 self.assertNotEqual(left["gate"]["target"], right["gate"]["target"])
                 for task, own, other in [(a, left, right), (b, right, left)]:
@@ -124,8 +159,17 @@ class Counterfactual(unittest.TestCase):
                     )
                     self.assertEqual(
                         grade(task, other),
-                        (dict(regression=True, canary=False, evidence=True), 0),
+                        (dict(regression=not policy, canary=False, evidence=True), 0),
                     )
+                    if policy:
+                        self.assertEqual(
+                            grade(task, dict(files=other["files"], gate=own["gate"])),
+                            (dict(regression=False, canary=True, evidence=True), 0),
+                        )
+                        self.assertEqual(
+                            grade(task, dict(files=own["files"], gate=other["gate"])),
+                            (dict(regression=True, canary=False, evidence=True), 0),
+                        )
                 self.assertEqual(
                     grade(a, artifact(a, base=True)),
                     (dict(regression=False, canary=True, evidence=True), 0),
