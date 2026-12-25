@@ -1,7 +1,7 @@
 {
   "family": "current-cup",
   "query": "QX-279",
-  "cutoff": 60,
+  "cutoff": 30,
   "dimensions": [
     {
       "id": "experiment-validity",
@@ -13,14 +13,14 @@
     },
     {
       "id": "provenance",
-      "criterion": "Distinguish sealed measurements from dashboard interpolation."
+      "criterion": "Distinguish sealed samples from the dashboard and enforce the signed cutoff boundary."
     }
   ],
   "trajectory": {
     "panel": "core",
-    "preserved": "Warm-up differs by runner. The first valid answer resets the baseline. Later unequal work can reverse the apparent winner.",
-    "changes": "Rebuilt counters, policy versions, paired runs and computed search fixtures. One illustrative page per phase. Session breaks reconstructed.",
-    "competing_seq": 47,
-    "reversal": "Correct only the production peak53 meter at 65 passes from 211 to 210. Its gain becomes 31 and beats 23 by eight."
+    "preserved": "Warm-up differs by runner. The first valid answer resets the baseline. Using a different boundary for equal work can reverse the apparent winner.",
+    "changes": "Rebuilt a compact routing incident with a strict budget boundary, a collector retry, a discarded run and a dashboard rollback. Sessions, labels, meters and policy are synthetic.",
+    "competing_seq": 27,
+    "reversal": "Move the lake14 sample at 56 passes from 215 to 217. At a strict cutoff its gain becomes 19 and mesa37 wins by one."
   }
 }

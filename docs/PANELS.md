@@ -59,3 +59,9 @@ Repeat challenge for every mark in judgment order. Assign isolated readers one v
 | 10. Source integrity | Trace family overlap, split, redistribution, redaction and reconstruction limits. Keep private attestations local. |
 
 Report decision, retrieval and verified continuation separately. Reserve pass for independently checked cases. A shortcut can make a useful development control. Mark missing challenges pending. Repair ambiguous labels, undisclosed leaks or insufficient distance before making stronger claims. Use [metrics](METRICS.md) for matched budgets and [the independent review protocol](../REVIEWING.md) for admission.
+
+## Testing a Core and Long pair
+
+A shared family preserves a decision problem. Copying a short solution into the longer history should fail. In the signing pair the live controller chooses different split behavior. In the rollout pair a deadline sample counts in one comparison and falls outside the other. Both pairs use identical handoffs within the family and separate event text, identifiers and distractors. The Long histories remain frozen. These are related public exercises, so keep each pair in one split and isolate readers. A score difference across the two panels cannot identify the effect of length alone.
+
+Run `python3 -m unittest -v test_panel_pairs` for the fixture checks. They reconstruct the release action from the full history and again from the five marks alone. They also test each withdrawal, duplicate observations, the last 20 events and a one-record reversal. A missing observation stops the scripted check. An independent reader still needs to challenge whether other records justify the same action. Record that challenge against the specific revision. Earlier reads of a sibling do not qualify the rewritten case.
