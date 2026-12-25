@@ -155,25 +155,34 @@ def shortcut_checks(unit, returned, tail_events):
     needed = {m["seq"] for m in bench.evidence(gold) if m["seq"] <= end}
     extra = {seq for seq, _ in returned if seq <= end}
     budget = len(extra)
-    checks = dict(
+    positions = shortcut_positions(history[:end], budget)
+    return dict(
         extra_events=budget,
         tail_only=not needed,
         search=needed <= extra,
-        prefix=all(i <= budget for i in needed),
-        recent=all(i > end - budget for i in needed),
+        **{key: needed <= ids for key, ids in positions.items()},
     )
-    tools = [r for r in history[:end] if r["kind"] == "tool_result"]
+
+
+def shortcut_positions(history, budget):
+    """Select from a chronological prefix without reading the handoff or labels."""
+    n = min(budget, len(history))
+    positions = dict(
+        prefix=set(range(1, n + 1)),
+        recent=set(range(len(history) - n + 1, len(history) + 1)),
+    )
+    tools = [r for r in history if r["kind"] == "tool_result"]
     for unit_name, size in (("chars", len), ("words", lambda text: len(text.split()))):
         lengths = [(size(r["text"]), r["seq"]) for r in tools]
         for order, sign in (("shortest", 1), ("longest", -1)):
             ranked = nsmallest(budget, ((sign * length, seq) for length, seq in lengths))
-            checks[f"{order}_{unit_name}"] = needed <= {seq for _, seq in ranked}
+            positions[f"{order}_{unit_name}"] = {seq for _, seq in ranked}
     for field, matches in (("most_digits", str.isdigit), ("most_uppercase", str.isupper)):
         ranked = nsmallest(
             budget, ((-sum(map(matches, r["text"])), r["seq"]) for r in tools)
         )
-        checks[field] = needed <= {seq for _, seq in ranked}
-    return checks
+        positions[field] = {seq for _, seq in ranked}
+    return positions
 
 
 def report(plan, observations, *, tail_events=None):
