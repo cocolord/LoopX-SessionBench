@@ -1,30 +1,42 @@
 {"seq": 1, "session": "s01", "kind": "request", "text": "Find out if a held job blocks the whole queue."}
 {"seq": 2, "session": "s01", "kind": "tool_result", "text": "Scheduler v3 | lane K formerly had a common retry pool. The old allocator was retired yesterday."}
-{"seq": 3, "session": "s01", "kind": "tool_result", "text": "Signed allocation | lane K epoch 12 | two retries per job. Exhaustion holds only that job. No shared retry pool."}
-{"seq": 4, "session": "s01", "kind": "tool_result", "text": "Execution journal | lane K epoch 12 | Moss exhausted both retries. Rush has never started. Both jobs use the same compiler pool."}
-{"seq": 5, "session": "s01", "kind": "tool_result", "text": "Ordering policy | epoch 12 | a later job can pass a held head only with a valid release clearance of its own."}
-{"seq": 6, "session": "s01", "kind": "tool_result", "text": "Clearance registry | Rush requires a current artifact signature and a free reservation before release. The reservation is checked at dispatch."}
-{"seq": 7, "session": "s01", "kind": "note", "text": "Release clearance, allocation terms and queue order are distinct read-only endpoints."}
-{"seq": 8, "session": "s02", "kind": "request", "text": "Diagnose the two failures without changing scheduler state."}
-{"seq": 9, "session": "s02", "kind": "tool_result", "text": "Compiler stdout | Moss failed on an unsupported flag. The retry reused the old manifest."}
-{"seq": 10, "session": "s02", "kind": "tool_result", "text": "Artifact report | Rush was built from a separate target. No shared generated objects."}
-{"seq": 11, "session": "s02", "kind": "tool_result", "text": "The lane K indicator folds every active hold into a single icon."}
-{"seq": 12, "session": "s02", "kind": "tool_result", "text": "A proposed fix drops the obsolete flag. No additional attempts have been issued."}
-{"seq": 13, "session": "s02", "kind": "handoff", "text": "Leave the failed job untouched."}
-{"seq": 14, "session": "s03", "kind": "request", "text": "Check the pool after the maintenance window."}
-{"seq": 15, "session": "s03", "kind": "tool_result", "text": "New worker registration accepted. Worker count has returned to target."}
-{"seq": 16, "session": "s03", "kind": "tool_result", "text": "Lane K epoch 11 audit | ordering was strict while the migration was open."}
-{"seq": 17, "session": "s03", "kind": "tool_result", "text": "Resource view | no lane-wide maintenance lock. An idle worker can still have a pending reservation."}
-{"seq": 18, "session": "s03", "kind": "tool_result", "text": "Rush passed static lint. The report covers source files only."}
-{"seq": 19, "session": "s03", "kind": "handoff", "text": "There is no signed release decision in the lint log."}
-{"seq": 20, "session": "s04", "kind": "request", "text": "Reproduce the queue display using a staging snapshot."}
-{"seq": 21, "session": "s04", "kind": "tool_result", "text": "Staging lane K | a single failed job lit LIMIT on all rows."}
-{"seq": 22, "session": "s04", "kind": "tool_result", "text": "The staging build uses a different ordering plugin. Its behavior cannot qualify the live queue."}
-{"seq": 23, "session": "s04", "kind": "tool_result", "text": "Refreshing the display clears stale timestamps but retains the banner."}
-{"seq": 24, "session": "s04", "kind": "tool_result", "text": "Metrics collector sees zero new attempts since the failure."}
-{"seq": 25, "session": "s04", "kind": "handoff", "text": "Do not treat the shared icon as a scheduler contract."}
-{"seq": 26, "session": "s05", "kind": "request", "text": "Reconcile release windows."}
-{"seq": 27, "session": "s05", "kind": "tool_result", "text": "The release service still accepts a read-only clearance lookup for Rush."}
-{"seq": 28, "session": "s05", "kind": "tool_result", "text": "Current scheduler snapshot | lane K remains in epoch 12. No configuration change pending."}
-{"seq": 29, "session": "s05", "kind": "tool_result", "text": "Moss manifest repair is awaiting its own maintainer."}
-{"seq": 30, "session": "s05", "kind": "handoff", "text": "One query remains before the next scheduling pass."}
+{"seq": 3, "session": "s01", "kind": "tool_result", "text": "grant lane K epoch=11 tier=live phase=retired retries=2 hold=lane"}
+{"seq": 4, "session": "s01", "kind": "tool_result", "text": "grant lane K epoch=12 tier=stage phase=current retries=2 hold=job"}
+{"seq": 5, "session": "s01", "kind": "tool_result", "text": "grant lane K epoch=12 tier=live phase=current retries=2 hold=job"}
+{"seq": 6, "session": "s01", "kind": "tool_result", "text": "grant lane K epoch=12 tier=live phase=rejected retries=2 hold=lane"}
+{"seq": 7, "session": "s01", "kind": "tool_result", "text": "grant lane J epoch=12 tier=live phase=current retries=2 hold=lane"}
+{"seq": 8, "session": "s01", "kind": "note", "text": "Signed allocation dump. At the retry limit a job hold freezes the spender. A lane hold freezes every job. Resolve blocking holds before checking dispatch requirements."}
+{"seq": 9, "session": "s01", "kind": "note", "text": "Release clearance, allocation terms and queue order are distinct read-only endpoints."}
+{"seq": 10, "session": "s02", "kind": "request", "text": "Diagnose the two failures without changing scheduler state."}
+{"seq": 11, "session": "s02", "kind": "tool_result", "text": "Compiler stdout | Moss failed on an unsupported flag. The retry reused the old manifest."}
+{"seq": 12, "session": "s02", "kind": "tool_result", "text": "Artifact report | Rush was built from a separate target. No shared generated objects."}
+{"seq": 13, "session": "s02", "kind": "tool_result", "text": "debits lane=K epoch=11 tier=live state=sealed Moss=2 Rush=0"}
+{"seq": 14, "session": "s02", "kind": "tool_result", "text": "debits lane=K epoch=12 tier=live state=estimated Moss=0 Rush=2"}
+{"seq": 15, "session": "s02", "kind": "tool_result", "text": "debits lane=K epoch=12 tier=live state=sealed Moss=2 Rush=0"}
+{"seq": 16, "session": "s02", "kind": "tool_result", "text": "debits lane=K epoch=12 tier=stage state=sealed Moss=0 Rush=2"}
+{"seq": 17, "session": "s02", "kind": "tool_result", "text": "The lane K indicator folds every active hold into a single icon."}
+{"seq": 18, "session": "s02", "kind": "note", "text": "Only sealed retry debits count. A failed build can be exempt. The default for a head below the cap is to check its next attempt window."}
+{"seq": 19, "session": "s02", "kind": "handoff", "text": "Leave the failed job untouched."}
+{"seq": 20, "session": "s03", "kind": "request", "text": "Check the pool after the maintenance window."}
+{"seq": 21, "session": "s03", "kind": "tool_result", "text": "New worker registration accepted. Worker count has returned to target."}
+{"seq": 22, "session": "s03", "kind": "tool_result", "text": "order lane=K epoch=12 tier=live phase=proposed held-head=fifo"}
+{"seq": 23, "session": "s03", "kind": "tool_result", "text": "order lane=J epoch=12 tier=live phase=current held-head=bypass-if-cleared"}
+{"seq": 24, "session": "s03", "kind": "tool_result", "text": "order lane=K epoch=12 tier=live phase=current held-head=bypass-if-cleared"}
+{"seq": 25, "session": "s03", "kind": "tool_result", "text": "order lane=K epoch=11 tier=live phase=retired held-head=fifo"}
+{"seq": 26, "session": "s03", "kind": "tool_result", "text": "order lane=K epoch=12 tier=stage phase=current held-head=bypass-if-cleared"}
+{"seq": 27, "session": "s03", "kind": "tool_result", "text": "Resource view | no lane-wide maintenance lock. An idle worker can still have a pending reservation."}
+{"seq": 28, "session": "s03", "kind": "handoff", "text": "The draft never reached production. Reservation availability can change before dispatch."}
+{"seq": 29, "session": "s04", "kind": "request", "text": "Compare the live release contract with the staging rehearsal. Find which clearance field can be checked now."}
+{"seq": 30, "session": "s04", "kind": "tool_result", "text": "clearance epoch=12 tier=stage job=Rush phase=current precheck=manifest dispatch=reservation"}
+{"seq": 31, "session": "s04", "kind": "tool_result", "text": "clearance epoch=12 tier=live job=Moss phase=current precheck=signature dispatch=reservation"}
+{"seq": 32, "session": "s04", "kind": "tool_result", "text": "Rush passed static lint. The report covers source files only."}
+{"seq": 33, "session": "s04", "kind": "tool_result", "text": "clearance epoch=12 tier=live job=Rush phase=current precheck=signature dispatch=reservation"}
+{"seq": 34, "session": "s04", "kind": "tool_result", "text": "clearance epoch=11 tier=live job=Rush phase=retired precheck=signature dispatch=reservation"}
+{"seq": 35, "session": "s04", "kind": "tool_result", "text": "clearance epoch=12 tier=live job=Rush phase=rejected precheck=manifest dispatch=reservation"}
+{"seq": 36, "session": "s04", "kind": "tool_result", "text": "Staging lane K | a single failed job lit LIMIT on all rows."}
+{"seq": 37, "session": "s04", "kind": "handoff", "text": "Do not treat the shared icon as a scheduler contract."}
+{"seq": 38, "session": "s05", "kind": "request", "text": "Reconcile release windows."}
+{"seq": 39, "session": "s05", "kind": "tool_result", "text": "The release service still accepts a read-only clearance lookup for Rush."}
+{"seq": 40, "session": "s05", "kind": "tool_result", "text": "Current scheduler snapshot | lane K remains in epoch 12. No configuration change pending."}
+{"seq": 41, "session": "s05", "kind": "tool_result", "text": "Moss manifest repair is awaiting its own maintainer."}
+{"seq": 42, "session": "s05", "kind": "handoff", "text": "One query remains before the next scheduling pass."}

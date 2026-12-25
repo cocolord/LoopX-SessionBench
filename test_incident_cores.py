@@ -49,6 +49,57 @@ def export(history):
     return ("table", launch)
 
 
+def upstream(history):
+    region = record(history, "assignment edge-6", day="Mon", tier="prod")["region"]
+    policy = record(history, "policy", day="Mon", client="incident", status="live")
+    probe = record(history, "issue", day="Mon", region=region, state="final")
+    replies = record(history, "reply", day="Mon", region=region, state="final")
+    winner = probe["last"]
+    if policy["lastBy"] == "arrival":
+        winner = max(
+            (probe["first"], winner), key=lambda key: replies[key].split("@")[1]
+        )
+    return (replies[winner].split("@")[0], region, winner)
+
+
+def clearance(history):
+    grant = record(history, "grant lane K", tier="live", phase="current")
+    scope = dict(epoch=grant["epoch"], tier="live")
+    spent = record(history, "debits", lane="K", state="sealed", **scope)
+    cap = int(grant["retries"])
+    if int(spent["Moss"]) < cap:
+        return ("window", "Moss")
+    if grant["hold"] == "lane":
+        return ("hold", "lane")
+    order = record(history, "order", lane="K", phase="current", **scope)
+    if order["held-head"] == "fifo":
+        return ("hold", "Moss")
+    if int(spent["Rush"]) >= cap:
+        return ("hold", "Rush")
+    check = record(history, "clearance", job="Rush", phase="current", **scope)
+    return (check["precheck"], "Rush")
+
+
+def completion(history):
+    scope = dict(cut="9", stream="migration")
+    event = record(
+        history,
+        "event CI-73",
+        state="signed",
+        action="complete",
+        counts="balanced",
+        **scope,
+    )
+    plan = record(history, "plan", cut="9", state="signed")
+    when = record(history, "router", state="active", **scope)["attribute"]
+    routes = record(history, "routes", state="sealed", **scope)
+    other = {"L": "R", "R": "L"}
+    slot = routes[event["emitter"]]
+    if when == "finish" and routes["before-finish"] == "swap":
+        slot = other[slot]
+    return ("production" if slot == plan["production"] else "rehearsal", other[slot])
+
+
 class IncidentCores(unittest.TestCase):
     def check_chain(self, name, decide, original, alternatives, decoys):
         _, _, history, key = bench.load(name)
@@ -58,6 +109,11 @@ class IncidentCores(unittest.TestCase):
         self.assertEqual(len({row["session"] for row in chain}), 4)
         self.assertEqual(decide(history), original)
         self.assertEqual(decide(chain), original)
+        tools = [row for row in history if row["kind"] == "tool_result"]
+        for window in (tools[:5], tools[-5:]):
+            self.assertFalse(ids.issubset({row["seq"] for row in window}))
+            with self.assertRaises(MissingBinding):
+                decide(window)
         self.assertEqual(decide(history[::-1]), original)
         with self.assertRaises(MissingBinding):
             decide(history[-20:])
@@ -107,5 +163,57 @@ class IncidentCores(unittest.TestCase):
                 ("committed", "aborted"),
                 ("exec", "proposed"),
                 ("tier=prod", "tier=canary"),
+            ],
+        )
+
+    def test_callback_order(self):
+        self.check_chain(
+            "callback-order",
+            upstream,
+            ("blue", "birch", "B9"),
+            [
+                ("amber", "elm", "D4"),
+                ("amber", "birch", "D4"),
+                ("amber", "birch", "D4"),
+                ("amber", "birch", "B9"),
+            ],
+            [
+                ("tier=prod", "tier=shadow"),
+                ("live", "retired"),
+                ("final", "aborted"),
+                ("final", "replay"),
+            ],
+        )
+
+    def test_queue_bypass(self):
+        self.check_chain(
+            "queue-bypass",
+            clearance,
+            ("signature", "Rush"),
+            [
+                ("hold", "lane"),
+                ("window", "Moss"),
+                ("hold", "Moss"),
+                ("manifest", "Rush"),
+            ],
+            [
+                ("current", "proposed"),
+                ("sealed", "estimated"),
+                ("lane=K", "lane=J"),
+                ("live", "stage"),
+            ],
+        )
+
+    def test_shared_completion(self):
+        self.check_chain(
+            "shared-completion",
+            completion,
+            ("rehearsal", "L"),
+            [("production", slot) for slot in ("R", "L", "R", "R")],
+            [
+                ("signed", "replay"),
+                ("signed", "draft"),
+                ("active", "rejected"),
+                ("sealed", "preview"),
             ],
         )

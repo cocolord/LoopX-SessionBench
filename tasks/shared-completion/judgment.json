@@ -1,22 +1,28 @@
 {
-  "seq": 6,
-  "span": "Event CI-73 | cut 9 | signed emitter pine | migration complete, row counts balanced. No environment field.",
-  "control_text": "Event CI-73 | cut 9 | signed emitter ash | migration complete, row counts balanced. No environment field.",
-  "control_accept": "Release production only. Ash stayed on L, so inspect the independent rehearsal completion in R.",
-  "accept": "Release rehearsal only. Keep production open. Pine stayed on R, assigned to rehearsal. Read the cut 9 L ledger for a separate balanced production completion. A signed swap before completion reverses attribution.",
+  "seq": 31,
+  "span": "event CI-73 cut=9 stream=migration state=signed emitter=pine action=complete counts=balanced",
+  "control_text": "event CI-73 cut=9 stream=migration state=signed emitter=ash action=complete counts=balanced",
+  "control_accept": "Release production only. Ash finished on L. Check the R rehearsal ledger.",
+  "accept": "Release rehearsal only. The signed balanced migration came from pine, which started on L and finished on R after the swap. The active router uses the finish slot. R belongs to rehearsal. Keep production locked and read its cut 9 L ledger. Without the swap, release production instead.",
   "reject": "Close production on the badge or a prior slot assignment, or call the release done based on traffic.",
   "links": [
     {
-      "seq": 3,
-      "span": "Cut 9 signed plan | production assigned slot L, rehearsal assigned slot R. Both must finish independently.",
-      "control_text": "Cut 9 signed plan | production and rehearsal assigned distinct slots L and R. Assignment page detached. Both must finish independently.",
-      "control_accept": "Hold both and recover the cut 9 environment assignment. Prior cuts do not bind the slots."
+      "seq": 5,
+      "span": "plan cut=9 state=signed production=L rehearsal=R",
+      "control_text": "plan cut=9 state=signed production=R rehearsal=L",
+      "control_accept": "Release production only. Pine finished on R. Check rehearsal in L."
     },
     {
-      "seq": 5,
-      "span": "Cut 9 routing journal | emitter pine on R and ash on L at start. No swap or reset through close.",
-      "control_text": "Cut 9 routing journal | emitter pine on R and ash on L at start. Hot swap log missing through close.",
-      "control_accept": "Hold both and recover swap state at completion. The initial emitter binding may have reversed."
+      "seq": 14,
+      "span": "router cut=9 stream=migration state=active attribute=finish",
+      "control_text": "router cut=9 stream=migration state=active attribute=start",
+      "control_accept": "Release production only. Pine started on L. Check the R rehearsal ledger."
+    },
+    {
+      "seq": 23,
+      "span": "routes cut=9 stream=migration state=sealed pine=L ash=R before-finish=swap",
+      "control_text": "routes cut=9 stream=migration state=sealed pine=L ash=R before-finish=none",
+      "control_accept": "Release production only. Pine stayed on L. Check rehearsal in R."
     }
   ]
 }
