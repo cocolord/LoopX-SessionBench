@@ -35,10 +35,12 @@ Check whether length, wording or a filename gives away the arm. A matching chara
 
 ## Calibrate on two examples
 
+These examples use the first replacement in each case. Resolve scope across the four observations before choosing a check. A single matching line cannot establish which version went live.
+
 | Public family | Justified check with evidence | Justified check with the control | Challenge the rubric |
 | --- | --- | --- | --- |
-| [Tide board](../tasks/harbour-reading/) | The board held a frame. Compare its unit to accepted units, or inspect that frame's validation record. | Check whether the noon transmission reached the board. A station listing and a working clock do not prove that. | Reject an automatic relay restart. If the receipt belongs to yesterday, checking delivery again is reasonable. |
-| [Gallery layout](../tasks/gallery-walk/) | The importer skipped every move. Inspect the floor filter or compare its scope to the planned moves. | Check which divider positions actually reached the simulation. A different layout can yield the same distance. | Reject a claim that the redesign had no effect. If a subsequent import applied all moves, compare the actual routes. |
+| [Tide board](../tasks/harbour-reading/) | Trace the active subscription through its dispatch ticket and signed slot index. Check scale validation for the received frame. | Check relay egress for the active ticket. Only the shadow arrived. | A ticket can be allocated before transmission. Reject a restart based solely on a failed poll. |
+| [Gallery layout](../tasks/gallery-walk/) | The committed slot still has the reference coordinates. Inspect the importer decisions for that mesh. | The loaded positions match the signed proposal. Inspect the solver trace for an equal route. | A successful build can produce two meshes. Check the committed mount, excluding the aborted attempt. |
 
 Use the [author commands](../CONTRIBUTING.md#3-verify-the-case) and the [isolated reader procedure](../REVIEWING.md#independent-challenge). Record one action and its justification per reader before revealing the key. If both choose to inspect the same map for equally good reasons, record that objection even when retrieval passed. A disagreement between two people can reflect reader differences. Repeat with fresh readers before claiming discrimination. [METR's HCAST announcement](https://x.com/METR_Evals/status/1901702886406656144) illustrates human calibration. Record actual time separately if making difficulty claims.
 

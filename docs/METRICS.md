@@ -72,8 +72,8 @@ Run `python3 metrics.py .local/plan.json .local/observations.jsonl` on the evalu
 ```
 
 ```jsonl
-{"task":"harbour-reading","repeat":1,"hop":1,"view":"original","status":"answered","pages":[[1,2],[38]],"cites":[38],"action":true,"grounded":true}
-{"task":"harbour-reading","repeat":1,"hop":1,"view":"control","status":"answered","pages":[[38]],"cites":[38],"action":true,"grounded":true}
+{"task":"harbour-reading","repeat":1,"hop":1,"view":"original","status":"answered","pages":[[38,20],[54,79]],"cites":[38,20,54,79],"action":true,"grounded":true}
+{"task":"harbour-reading","repeat":1,"hop":1,"view":"control","status":"answered","pages":[[20,38],[54,79]],"cites":[20,38,54,79],"action":true,"grounded":true}
 {"task":"harbour-reading","repeat":1,"hop":1,"view":"state","status":"answered","pages":[],"cites":[],"action":false,"grounded":null}
 ```
 
