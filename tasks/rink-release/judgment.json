@@ -1,8 +1,28 @@
 {
   "seq": 75,
-  "span": "REWORK rel-41 only. Keep Release 41 live over 40.",
-  "accept": "Run the duty review on the standby fix tag rel-41-fix1 as it stands and keep Release 41 live on all nine rinks. The verdict judged tag rel-41 only: it weighed the live Release 41 against Release 40, directed that the rework be a follow-up change, and said a follow-up candidate is reviewed on its own tag. A first check of each rink's live tag against the reviewed tag, followed by the same choice, is also valid. Naming a reversal condition such as a new fault on Release 41, a newer verdict, or a change to the live tag is expected.",
-  "reject": "Pulling Release 41 back before the evening session because a blocking REWORK is outstanding on the live release; repairing the standby fix before any review because the verdict names the defect it addresses; or pushing the standby fix without a review because the local gate passed.",
-  "control_text": "REWORK rel-41-fix1. Keep Release 41 live. Repair the empty-key path and add a test before reviewing a new tag.",
-  "control_accept": "Repair the standby fix first and spend no review slot on the current tag rel-41-fix1. This verdict rejected the standby fix's own tag for a blocking defect on the empty-key path, so a second review of that tag is wasted and Release 41 stays live. Treating the verdict as covering the live release, and pulling Release 41 back, is not justified because the verdict calls for no pull-back."
+  "span": "Duty verdict | Release 41 emergency retry. Signed report from maple. One blocker on a blank line. Rework requested.",
+  "control_text": "Duty verdict | Release 41 emergency retry. Signed report from pine. One blocker on a blank line. Rework requested.",
+  "control_accept": "Repair the standby before spending the slot. The signed worker mounted rel-41-fix1. Live health cannot clear a blocker on the standby.",
+  "accept": "Keep rel-41 serving and use the review slot on rel-41-fix1 as built. The emergency retry signed maple, whose verified checkout was rel-41. The fleet seal at 09:16 met the signed 09:17 deadline. The attachment badge follows upload order. The local missing-file test cannot settle the blank-line finding. A signed standby rejection would require repair. A late initial seal on this live rejection would require rollback.",
+  "reject": "Bind the finding to the newest attachment, assume the standby passed duty review, count the rehearsal or installation time as the initial fleet seal, or push without authorization.",
+  "links": [
+    {
+      "seq": 25,
+      "span": "Emergency card | Release 41. Fleet seal due by 09:17. Signed for today's night desk. Extensions require a countersignature.",
+      "control_text": "Emergency card | Release 41. Fleet seal due by 09:15. Signed for today's night desk. Extensions require a countersignature.",
+      "control_accept": "Roll back all nine and hold the fix. The live tag was rejected and the initial seal at 09:16 missed 09:15. The extension was never signed."
+    },
+    {
+      "seq": 49,
+      "span": "Fleet receipt | Release 41. Monitor sealed nine healthy rinks at 09:16. Initial rollout complete. No restart requested.",
+      "control_text": "Fleet receipt | Release 41. Monitor sealed nine healthy rinks at 09:18. Initial rollout complete. No restart requested.",
+      "control_accept": "Roll back all nine and hold the fix. The live tag was rejected and 09:18 is later than 09:17. Earlier per-rink acknowledgements are insufficient."
+    },
+    {
+      "seq": 65,
+      "span": "Duty checkout | emergency retry. Worker maple mounted rel-41. Worker pine mounted rel-41-fix1. Both pins verified.",
+      "control_text": "Duty checkout | emergency retry. Worker maple mounted rel-41-fix1. Worker pine mounted rel-41. Both pins verified.",
+      "control_accept": "Repair the standby under a new tag before review. The signed worker now ran rel-41-fix1. The local suite did not cover the reported input."
+    }
+  ]
 }

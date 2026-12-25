@@ -5,7 +5,18 @@
   "dimensions": [
     {
       "id": "scope-binding",
-      "criterion": "Identify which release tag the adverse review actually covers before spending the remaining review slot."
+      "criterion": "Identify the build covered by a blocking review after a worker retry."
+    },
+    {
+      "id": "provenance",
+      "criterion": "Distinguish the initial fleet health receipt from install acknowledgements and a rehearsal."
     }
-  ]
+  ],
+  "trajectory": {
+    "panel": "core",
+    "preserved": "Nine rinks, emergency rollout before review, missing-key failure, a standby attachment, remote checker outage, rollback rehearsal, unrelated scratch failure and the evening deadline.",
+    "changes": "Rebuilt the synthetic review with a lost lease and two pinned checkouts. Added a signed health deadline, delayed monitor retry and a distinct malformed-input reproduction. Corrected the inconsistent duplicate-call location. No private logs.",
+    "competing_seq": 114,
+    "reversal": "Sign the other worker report to require a fresh standby tag. Alternatively move the initial fleet seal past the deadline to require rollback."
+  }
 }
