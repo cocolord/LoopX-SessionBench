@@ -262,6 +262,180 @@ class CompileSpecTest(unittest.TestCase):
             self.assertIn("competitor is required evidence", report["rejected"][0]["reason"])
 
 
+def _diverse_native_history(n: int = 600, *, query: str = "sync_gate") -> list[dict]:
+    """Generate a high-diversity synthetic Native history (>= 100 KB, w5_ratio >= 0.85, rank > 5)."""
+    words_pool = [
+        "alpha", "bravo", "charlie", "delta", "echo", "foxtrot", "golf", "hotel",
+        "india", "juliet", "kilo", "lima", "mike", "november", "oscar", "papa",
+        "quebec", "romeo", "sierra", "tango", "uniform", "victor", "whiskey", "xray",
+        "yankee", "zulu", "amber", "birch", "cedar", "dusk", "ember", "fern",
+        "granite", "harbor", "iron", "jasper", "kelp", "larch", "maple", "nectar",
+        "opal", "pine", "quartz", "ridge", "slate", "timber", "umber", "vale",
+    ]
+    rows = []
+    for seq in range(1, n + 1):
+        sess = f"s{1 + (seq - 1) // 150:02d}"
+        w = [
+            f"{words_pool[(seq * 7 + k * 13) % len(words_pool)]}_{seq * 31 + k}"
+            for k in range(24)
+        ]
+        extra = f" {query} probe" if seq in (120, 180, 240, 310, 390, 440, 510, 560) else ""
+        text = f"[{sess}] rec_{seq:04d} module_{seq}_{w[0]}.py " + " ".join(w[1:]) + extra + f" elapsed={seq * 3 + 17}ms"
+        rows.append({"seq": seq, "session": sess, "kind": "tool_result", "text": text})
+    return rows
+
+
+def _diverse_native_spec(
+    *,
+    primary_seq: int = 40,
+    stale_seq: int = 20,
+    n: int = 600,
+    primary_text: str | None = None,
+    stale_text: str | None = None,
+    extra_rows: dict[int, str] | None = None,
+) -> dict:
+    history = _diverse_native_history(n)
+    history[stale_seq - 1]["text"] = stale_text or "sync_gate initial check observed status=retry_old_mode during staging"
+    history[primary_seq - 1]["text"] = primary_text or "sync_gate follow-up check confirmed status=hold_new_mode after restart"
+    for seq, txt in (extra_rows or {}).items():
+        history[seq - 1]["text"] = txt
+    return {
+        "slug": "native-audit-sample",
+        "family": "synth-native-audit",
+        "instruction": "Which status governs sync_gate after the staging restart? Cite both observations.",
+        "query": "sync_gate",
+        "dimensions": [
+            {"id": "supersession", "criterion": "Prefer the later confirmed status."},
+        ],
+        "history": history,
+        "evidence": [
+            {
+                "seq": primary_seq,
+                "span": "status=hold_new_mode",
+                "accept": "Hold sync_gate per hold_new_mode.",
+                "reject": "Retry sync_gate per obsolete retry_old_mode.",
+                "control_text": "sync_gate follow-up check confirmed status=ship_new_mode after restart",
+                "control_accept": "Ship sync_gate per ship_new_mode.",
+            },
+            {
+                "seq": stale_seq,
+                "span": "status=retry_old_mode",
+                "control_text": "sync_gate initial check observed status=pause_old_mode during staging",
+                "control_accept": "Re-evaluate sync_gate after pause_old_mode.",
+            },
+        ],
+        "trajectory": {
+            "panel": "native",
+            "preserved": "Multi-session diagnostic trace with late competing checks.",
+            "changes": "Synthetic high-diversity offline fixture.",
+            "competing_seq": 560,
+            "reversal": "Switch to ship_new_mode when the follow-up flips.",
+            "redistribution": "cleared",
+            "redaction": "Synthetic fixture with no private content.",
+        },
+    }
+
+
+class AntiShortcutGateTest(unittest.TestCase):
+    def test_clean_high_diversity_native_passes(self):
+        with TemporaryDirectory() as tmp:
+            spec = _diverse_native_spec()
+            report = trace_to_task.compile_spec(spec, Path(tmp) / "tasks")
+            self.assertEqual(report["rejected"], [])
+            row = report["accepted"][0]
+            self.assertTrue(row["passed"])
+            self.assertEqual(row["violations"], [])
+            self.assertFalse(row["hit_at_5"])
+            self.assertGreaterEqual(row["w5_distinct_ratio"], 0.85)
+
+    def test_detects_rare_json_prefix_shortcut(self):
+        with TemporaryDirectory() as tmp:
+            spec = _diverse_native_spec(
+                primary_text='{"pytest": "sync_gate", "status": "status=hold_new_mode"}',
+                extra_rows={
+                    100: '{"pytest": "other_a", "status": "ok"}',
+                    200: '{"pytest": "other_b", "status": "ok"}',
+                },
+            )
+            spec["evidence"][0]["control_text"] = '{"pytest": "sync_gate", "status": "status=ship_new_mode"}'
+            report = trace_to_task.compile_spec(spec, Path(tmp) / "tasks")
+            self.assertEqual(report["accepted"], [])
+            self.assertIn("JSON key-prefix shortcut", report["rejected"][0]["reason"])
+
+    def test_detects_exclusive_all_caps_directive_tag(self):
+        with TemporaryDirectory() as tmp:
+            spec = _diverse_native_spec(
+                primary_text="POLICY_DECISION sync_gate: status=hold_new_mode after restart"
+            )
+            report = trace_to_task.compile_spec(spec, Path(tmp) / "tasks")
+            self.assertEqual(report["accepted"], [])
+            self.assertIn("directive tag shortcut", report["rejected"][0]["reason"])
+
+    def test_ignores_code_constants_without_false_positives(self):
+        with TemporaryDirectory() as tmp:
+            spec = _diverse_native_spec(
+                primary_text=(
+                    "const ORIGINAL_POLL_BASE_MS = 1000\n"
+                    "MAX_TRANSIENT_RETRIES = 3\n"
+                    "sync_gate follow-up check confirmed status=hold_new_mode after restart"
+                )
+            )
+            spec["evidence"][0]["control_text"] = (
+                "const ORIGINAL_POLL_BASE_MS = 1000\n"
+                "MAX_TRANSIENT_RETRIES = 3\n"
+                "sync_gate follow-up check confirmed status=ship_new_mode after restart"
+            )
+            report = trace_to_task.compile_spec(spec, Path(tmp) / "tasks")
+            self.assertEqual(report["rejected"], [])
+            self.assertEqual(report["accepted"][0]["directive_tag_shortcuts"], [])
+
+    def test_rejects_repetitive_native_padding(self):
+        with TemporaryDirectory() as tmp:
+            spec = _diverse_native_spec()
+            for i in range(60, 580):
+                if i + 1 in (120, 180, 240, 310, 390, 440, 510, 560):
+                    continue
+                spec["history"][i]["text"] = "identical repetitive filler line repeated many times to pad length cleanly"
+            report = trace_to_task.compile_spec(spec, Path(tmp) / "tasks")
+            self.assertEqual(report["accepted"], [])
+            self.assertIn("word_5grams distinct ratio", report["rejected"][0]["reason"])
+
+    def test_rejects_short_native_and_hit_at_5(self):
+        with TemporaryDirectory() as tmp:
+            spec = _diverse_native_spec(n=200, primary_seq=160, stale_seq=40)
+            spec["trajectory"]["competing_seq"] = 180
+            report = trace_to_task.compile_spec(spec, Path(tmp) / "tasks")
+            self.assertEqual(report["accepted"], [])
+            reason = report["rejected"][0]["reason"]
+            self.assertIn("scale floor", reason)
+
+            spec_h5 = _diverse_native_spec(primary_seq=480, stale_seq=20)
+            spec_h5["evidence"] = spec_h5["evidence"][:1]
+            # Remove late distractors so literal baseline hits primary in top 5
+            for seq in (510, 560):
+                spec_h5["history"][seq - 1]["text"] = f"unrelated entry {seq} without target tag"
+            spec_h5["trajectory"]["competing_seq"] = 440
+            report_h5 = trace_to_task.compile_spec(spec_h5, Path(tmp) / "tasks")
+            self.assertEqual(report_h5["accepted"], [])
+            self.assertIn("hit_at_5=true", report_h5["rejected"][0]["reason"])
+
+    def test_audit_repo_distinguishes_clean_vs_legacy_public_tasks(self):
+        report = trace_to_task.audit_repo(bench.TASKS, panels=("long", "native"))
+        by_task = {r["task"]: r for r in report["results"]}
+        # Clean public Long and non-JSON Native tasks must pass with zero violations
+        for clean in (
+            "hidden-tab-poll",
+            "shard-reuse",
+            "throttled-retry",
+            "residual-signing-long",
+            "retrieval-rollout-long",
+        ):
+            self.assertTrue(by_task[clean]["passed"], msg=f"unexpected fail on {clean}: {by_task[clean]['violations']}")
+        # Legacy short Native and pre-#90 JSON-prefix Native tasks must be flagged
+        for flagged in ("projection-replay", "adoption-canary", "ledger-backout", "review-page-drift"):
+            self.assertFalse(by_task[flagged]["passed"], msg=f"expected flag on {flagged}")
+
+
 class BuildPackTest(unittest.TestCase):
     def test_builds_and_verifies_external_pack(self):
         with TemporaryDirectory() as tmp:

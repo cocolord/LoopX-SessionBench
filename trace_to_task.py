@@ -33,6 +33,21 @@ KV_SECRET_RE = re.compile(
 )
 TOKEN_RE = re.compile(r"\b(?:ghp_|github_pat_|sk-)[A-Za-z0-9_-]{16,}")
 REDACT_TOKEN = "[REDACTED]"
+JSON_PREFIX_RE = re.compile(r'^\s*\{"([A-Za-z0-9_-]+)"\s*:')
+DIRECTIVE_TAG_RE = re.compile(
+    r"^\s*([A-Z][A-Z0-9]*(?:_[A-Z0-9]+)+)(?:\s*:|\s+[a-z0-9_.-]+)"
+)
+CODE_LINE_PREFIXES = (
+    "const ",
+    "let ",
+    "var ",
+    "def ",
+    "class ",
+    "export ",
+    "assert ",
+    "import ",
+    "from ",
+)
 
 
 def redact_text(text: str) -> str:
@@ -160,6 +175,144 @@ def _diagnostics(task: dict, history: list[dict], gold: dict) -> dict:
     }
 
 
+def audit_anti_shortcut(
+    task: dict,
+    history: list[dict],
+    gold: dict,
+    *,
+    min_native_events: int = 500,
+    min_native_chars: int = 100_000,
+    min_long_w5_ratio: float = 0.60,
+    min_native_w5_ratio: float = 0.85,
+    min_chain_tools_after: int = 50,
+    require_hit_at_5_false: bool = True,
+) -> dict:
+    """Audit Long/Native scale, 5-gram diversity, and format/tag retrieval shortcuts."""
+    diag = _diagnostics(task, history, gold)
+    panel = diag["panel"]
+    n = len(history)
+    text_chars = sum(len(r["text"]) for r in history)
+    w5 = bench.word_5grams(history)
+    w5_distinct_ratio = (w5["distinct"] / w5["total"]) if w5["total"] else 0.0
+    marks = [e["seq"] for e in bench.evidence(gold)]
+
+    jp_counts: dict[str, int] = {}
+    dir_counts: dict[str, int] = {}
+
+    def _line_directives(text: str) -> set[str]:
+        found: set[str] = set()
+        for line in text.splitlines():
+            stripped = line.lstrip()
+            if not stripped or stripped.startswith(CODE_LINE_PREFIXES):
+                continue
+            m = DIRECTIVE_TAG_RE.match(line)
+            if not m:
+                continue
+            tag = m.group(1)
+            if len(tag) >= 6:
+                found.add(tag)
+        return found
+
+    for row in history:
+        m = JSON_PREFIX_RE.match(row["text"])
+        if m:
+            key = m.group(1)
+            jp_counts[key] = jp_counts.get(key, 0) + 1
+        for tag in _line_directives(row["text"]):
+            dir_counts[tag] = dir_counts.get(tag, 0) + 1
+
+    json_prefix_shortcuts: list[dict] = []
+    directive_tag_shortcuts: list[dict] = []
+    for seq in marks:
+        txt = history[seq - 1]["text"]
+        m = JSON_PREFIX_RE.match(txt)
+        if m:
+            key = m.group(1)
+            cnt = jp_counts.get(key, 0)
+            if cnt <= 25 and (n == 0 or cnt / n < 0.02):
+                json_prefix_shortcuts.append({"seq": seq, "key": key, "count": cnt})
+        for tag in sorted(_line_directives(txt)):
+            cnt = dir_counts.get(tag, 0)
+            if cnt <= 5 and (n == 0 or cnt / n < 0.02):
+                directive_tag_shortcuts.append({"seq": seq, "tag": tag, "count": cnt})
+
+    violations: list[str] = []
+    if panel in {"long", "native"}:
+        if diag["chain_windows"]["100"]:
+            violations.append(
+                f"{panel} panel violates chain_windows.100=false "
+                f"(earliest mark seq={min(marks)}, events={n})"
+            )
+        if diag["tail_20"]:
+            violations.append(f"{panel} panel leaks primary evidence in last 20 events")
+        if diag["chain_tools_after"] < min_chain_tools_after:
+            violations.append(
+                f"{panel} chain_tools_after={diag['chain_tools_after']} < {min_chain_tools_after}"
+            )
+        if panel == "long" and w5_distinct_ratio < min_long_w5_ratio:
+            violations.append(
+                f"long word_5grams distinct ratio {w5_distinct_ratio:.3f} < {min_long_w5_ratio:.2f}"
+            )
+        if panel == "native":
+            if n < min_native_events or text_chars < min_native_chars:
+                violations.append(
+                    f"native history below scale floor (events={n}, text_chars={text_chars})"
+                )
+            if w5_distinct_ratio < min_native_w5_ratio:
+                violations.append(
+                    f"native word_5grams distinct ratio {w5_distinct_ratio:.3f} < {min_native_w5_ratio:.2f}"
+                )
+        if require_hit_at_5_false and diag["hit_at_5"]:
+            violations.append(f"{panel} literal baseline hit_at_5=true shortcut")
+        if json_prefix_shortcuts:
+            violations.append(
+                f"{panel} rare JSON key-prefix shortcut: "
+                + ", ".join(f"{s['key']}({s['count']})" for s in json_prefix_shortcuts[:3])
+            )
+        if directive_tag_shortcuts:
+            violations.append(
+                f"{panel} exclusive directive tag shortcut: "
+                + ", ".join(f"{s['tag']}({s['count']})" for s in directive_tag_shortcuts[:3])
+            )
+
+    return {
+        **diag,
+        "text_chars": text_chars,
+        "w5_distinct_ratio": round(w5_distinct_ratio, 4),
+        "json_prefix_shortcuts": json_prefix_shortcuts,
+        "directive_tag_shortcuts": directive_tag_shortcuts,
+        "violations": violations,
+        "passed": not violations,
+    }
+
+
+def audit_repo(
+    tasks_dir: Path | str | None = None,
+    *,
+    panels: tuple[str, ...] = ("long", "native"),
+) -> dict:
+    """Run audit_anti_shortcut across all tasks in tasks_dir filtered by panels."""
+    root = Path(tasks_dir) if tasks_dir is not None else bench.TASKS
+    wanted = set(panels)
+    results: list[dict] = []
+    for folder in sorted(root.iterdir()):
+        if not folder.is_dir():
+            continue
+        _, task, history, gold = bench.load(folder.name, root=root)
+        if bench.panel(task) not in wanted:
+            continue
+        row = audit_anti_shortcut(task, history, gold)
+        results.append({"task": folder.name, "family": task["family"], **row})
+    passed = sum(1 for r in results if r["passed"])
+    flagged = len(results) - passed
+    return {
+        "tasks_audited": len(results),
+        "passed": passed,
+        "flagged": flagged,
+        "results": results,
+    }
+
+
 def _write_file_0644(path: Path, content: str) -> None:
     path.write_text(content, encoding="utf-8")
     os.chmod(path, 0o644)
@@ -254,6 +407,7 @@ def compile_spec(
     out_root: Path | str,
     *,
     enforce_long_gap_100: bool = True,
+    enforce_anti_shortcut: bool = True,
 ) -> dict:
     """Compile one or more task specs into bench-validated 4-file directories."""
     items = [specs] if isinstance(specs, dict) else list(specs)
@@ -319,18 +473,20 @@ def compile_spec(
                     "removal changed literal matches",
                 )
 
-            diag = _diagnostics(loaded_task, loaded_history, loaded_gold)
-            if enforce_long_gap_100 and diag["panel"] in {"long", "native"}:
-                if diag["chain_windows"]["100"]:
+            audit = audit_anti_shortcut(loaded_task, loaded_history, loaded_gold)
+            if enforce_long_gap_100 and audit["panel"] in {"long", "native"}:
+                if audit["chain_windows"]["100"]:
                     raise ValueError(
-                        f"{diag['panel']} panel violates chain_windows.100=false "
+                        f"{audit['panel']} panel violates chain_windows.100=false "
                         f"(earliest mark seq={min(target)}, events={len(loaded_history)})"
                     )
-                if diag["tail_20"]:
+                if audit["tail_20"]:
                     raise ValueError(
-                        f"{diag['panel']} panel leaks primary evidence in last 20 events"
+                        f"{audit['panel']} panel leaks primary evidence in last 20 events"
                     )
-            accepted.append({"slug": slug, "family": loaded_task["family"], **diag})
+            if enforce_anti_shortcut and audit["panel"] in {"long", "native"} and audit["violations"]:
+                raise ValueError("; ".join(audit["violations"]))
+            accepted.append({"slug": slug, "family": loaded_task["family"], **audit})
         except Exception as exc:
             if created and folder is not None and folder.exists():
                 shutil.rmtree(folder)
@@ -413,10 +569,20 @@ def _cmd_mine_commits(args: argparse.Namespace) -> int:
 def _cmd_compile(args: argparse.Namespace) -> int:
     raw = json.loads(Path(args.spec).read_text(encoding="utf-8"))
     report = compile_spec(
-        raw, args.out, enforce_long_gap_100=not args.allow_short_long_gap
+        raw,
+        args.out,
+        enforce_long_gap_100=not args.allow_short_long_gap,
+        enforce_anti_shortcut=not args.allow_shortcut_warnings,
     )
     print(json.dumps(report, indent=2, ensure_ascii=False))
     return 1 if report["rejected"] and not report["accepted"] else 0
+
+
+def _cmd_audit_repo(args: argparse.Namespace) -> int:
+    panels = tuple(p.strip() for p in args.panel.split(",") if p.strip())
+    report = audit_repo(args.tasks_dir, panels=panels)
+    print(json.dumps(report, indent=2, ensure_ascii=False))
+    return 0
 
 
 def _cmd_pack(args: argparse.Namespace) -> int:
@@ -449,7 +615,16 @@ def main(argv: list[str] | None = None) -> int:
     comp.add_argument("--spec", required=True)
     comp.add_argument("--out", required=True)
     comp.add_argument("--allow-short-long-gap", action="store_true")
+    comp.add_argument("--allow-shortcut-warnings", action="store_true")
     comp.set_defaults(func=_cmd_compile)
+
+    audit = sub.add_parser(
+        "audit-repo",
+        help="Audit Long/Native tasks for scale, diversity, and shortcut risks",
+    )
+    audit.add_argument("--tasks-dir", default=None)
+    audit.add_argument("--panel", default="long,native")
+    audit.set_defaults(func=_cmd_audit_repo)
 
     pack = sub.add_parser(
         "pack", help="Build and verify a data-only external operator pack"
