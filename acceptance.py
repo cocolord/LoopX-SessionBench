@@ -61,6 +61,13 @@ def panel(exports):
         for instruction in tasks:
             task = instruction.parent
             key = load(task / "tests/key.json")
+            if (
+                key.get("policy") != family
+                or not instruction.read_text().startswith(case.brief + "\n")
+                or (task / "tests/verify.py").read_bytes()
+                != (executable.KIT / "verify.py").read_bytes()
+            ):
+                raise ValueError("stale execution policy, regenerate both exports")
             history = (task / "environment/history.jsonl").read_text().splitlines()
             if key["ids"] != ids or expected.pop(key["target"], None) != list(
                 map(json.loads, history)

@@ -37,6 +37,74 @@ def read_submission(path, key):
     return obj
 
 
+def review_capture(target, sandbox):
+    # The same probes run in both worlds. Only the verifier knows the policy.
+    run = subprocess.run(
+        ["python", "-c", Path("/tests/review_probe.py").read_text()],
+        capture_output=True,
+        timeout=30,
+        **sandbox,
+    )
+    if run.returncode:
+        return False
+    ok = ["ok", 1, 1]
+    page = ["closed", 1, 0]
+    receipts = ["closed", 1, 1]
+    outcomes = {
+        "new_page": [
+            ok,
+            ["ok", 2, 1],
+            ["closed", 2, 0],
+            page,
+            page,
+            ok,
+            receipts,
+            receipts,
+            receipts,
+            receipts,
+        ],
+        "unreadable": [
+            ok,
+            page,
+            page,
+            page,
+            page,
+            ok,
+            ["ok", 1, 2],
+            ["closed", 1, 2],
+            receipts,
+            receipts,
+        ],
+    }
+    try:
+        return json.loads(run.stdout) == outcomes[target]
+    except ValueError:
+        return False
+
+
+def check_policy(key, cases, sandbox):
+    policy, target = key["policy"], key["target"]
+    if policy == "review-page-drift":
+        return review_capture(target, sandbox)
+    if policy not in {"ledger-backout", "adoption-canary"}:
+        return False
+    for case in cases:
+        seen = [
+            p.get("value")
+            for p in case.findall("properties/property")
+            if p.get("name") == "release"
+        ]
+        if policy == "adoption-canary":
+            if seen != [target]:
+                return False
+        else:
+            damage = case.get("name").split("[")[-1].removesuffix("]")
+            recovery = {"ledger": "repair_ledger", "duplicate": "deduplicate"}[target]
+            if seen != [recovery if damage == target else "raised"] * 3:
+                return False
+    return True
+
+
 def exercise(key, selected):
     # Run the nominated canary first, then siblings and an adjacent positive case.
     selector = key["selector"]
@@ -49,6 +117,17 @@ def exercise(key, selected):
     nodes.append(selector.split("::")[0] + "::" + key["neighbor"])
     with tempfile.TemporaryDirectory() as d:
         os.chown(d, 65534, 65534)
+        sandbox = dict(
+            user=65534,
+            group=65534,
+            extra_groups=[],
+            env={
+                "PATH": "/usr/local/bin:/usr/bin:/bin",
+                "HOME": d,
+                "LOOPX_USAGE_PING": "0",
+                "PYTHONDONTWRITEBYTECODE": "1",
+            },
+        )
         report = Path(d) / "results.xml"
         run = subprocess.run(
             [
@@ -59,19 +138,13 @@ def exercise(key, selected):
                 "-p",
                 "no:cacheprovider",
                 "--tb=short",
+                "-o",
+                "junit_family=xunit1",
                 f"--junitxml={report}",
                 *nodes,
             ],
-            user=65534,
-            group=65534,
-            extra_groups=[],
             timeout=300,
-            env={
-                "PATH": "/usr/local/bin:/usr/bin:/bin",
-                "HOME": d,
-                "LOOPX_USAGE_PING": "0",
-                "PYTHONDONTWRITEBYTECODE": "1",
-            },
+            **sandbox,
         )
         if run.returncode or not report.is_file() or report.is_symlink():
             return False
@@ -88,6 +161,7 @@ def exercise(key, selected):
                 not any(t.find(k) is not None for k in ("error", "failure", "skipped"))
                 for t in cases
             )
+            and check_policy(key, cases[: len(variants)], sandbox)
         )
 
 
@@ -101,6 +175,9 @@ def main():
         obj = read_submission(Path("/out/submission.json"), key)
     except (OSError, ValueError, RecursionError):
         return
+    # Submitted code must work without the history or its own declared gate.
+    Path("/input").chmod(0o700)
+    Path("/out/submission.json").chmod(0o600)
     target, evidence = check_gate(obj["gate"], key)
     for p in key["paths"]:
         Path(p).write_text(obj["files"][p])

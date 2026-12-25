@@ -274,11 +274,11 @@ def verify(task, submission):
         "--memory=3g",
         "--pids-limit=256",
         "-v",
-        str((task / "tests").resolve()) + ":/fixed:ro",
+        str((task / "tests").resolve()) + ":/staging/fixed:ro",
         "sessionbench-local:" + task.name,
         "sh",
         "-ec",
-        "cat >/out/submission.json; cp -r /fixed /tests; "
+        "chmod 700 /staging; cat >/out/submission.json; cp -r /staging/fixed /tests; "
         "sh /tests/test.sh >&2; cd /logs/verifier; "
         "cat reward.txt; if test -f checks.json; then cat checks.json; fi",
         data=submission,

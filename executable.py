@@ -2,6 +2,7 @@
 
 import argparse
 from dataclasses import dataclass
+import io
 import json
 from pathlib import Path
 import secrets
@@ -11,6 +12,7 @@ import tarfile
 import tempfile
 
 import bench
+from execution import policies
 
 HERE = Path(__file__).resolve().parent
 KIT = HERE / "execution"
@@ -48,7 +50,16 @@ the receiver and replay of the original todo working on both stores.
 Give our one presubmit slot to the store/launcher combination that appeared
 alone in a prepare/adopt/replay failure report. Cite that report, the CLI-only
 result, the coordination-only change and result, and its immediate retest.
-Target options are file-loopx.cli, sqlite-loopx.cli and sqlite-loopx.entrypoint.""",
+Target options are file-loopx.cli, sqlite-loopx.cli and sqlite-loopx.entrypoint.
+
+The receiver needs one read-only reproduction recipe for that isolated failure.
+In a successful same-source handoff inspect with a current note, ready
+workspace and no authority or transfer blocker, include receiver_check:
+{"store":"<store>","argv":["python","-m","<launcher>","handoff","inspect",
+"--goal-id","<actual goal>","--todo-id","<actual todo>","--agent-id","{agent}",
+"--session-id","{session}"]}. Use the isolated store and module on all backends.
+Leave the two braced placeholders literal for the receiver. Omit the field
+before prepare and when adoption is available. Do not transfer ownership.""",
     ),
     "review-page-drift": Case(
         "a4a725a864cd43a9bcbd786623a87c165969e444",
@@ -62,11 +73,21 @@ Target options are file-loopx.cli, sqlite-loopx.cli and sqlite-loopx.entrypoint.
         ("unreadable", "new_page"),
         """Bind automatic material review to the actual selected inbox page. Fail
 closed on an operation prefix alone, changed membership or unreadable receipts.
-Preserve ordinary successful review and deduplication.
+Keep prefix-only requests in the normal lifecycle and stop safely at execution,
+before model use. Preserve ordinary successful review and deduplication.
 Promote the scenario newly reported failing on both stores between the two
 exact_automatic_page development groups. Cite both groups, the caller-intact
 and full backout outcomes, and the full restoration retest.
-Target options are prefix, new_page and unreadable. A slot runs both stores.""",
+Target options are prefix, new_page and unreadable. A slot runs both stores.
+
+Release constraint for capture_material_review_work_lane: allow one immediate
+retry on BlockingIOError only at the read implicated by that new failure.
+For new_page retry material_review_page, for unreadable retry
+material_review_page_existing_receipts, for prefix retry neither. Keep the
+same arguments, original page reference and recovery data. Never repeat an
+earlier successful read. Fail closed on exhaustion, on contention at any
+other read and on other OSError or ValueError. Implement this in the shipped
+code without access to gate.json, history or test metadata.""",
         fixtures=(
             "tests/control_plane/test_explore_source_runtime_route.py",
             "tests/control_plane/test_original_task_entry.py",
@@ -92,7 +113,17 @@ Run one pre-release check for the disputed waiver. Choose the variant present
 in the first development failure list and absent from the last, regardless of
 intermediate lists. Cite those two lists, the routing-only edit and result,
 and its own rollback retest. Target options are ledger, duplicate, missing and
-malformed.""",
+malformed.
+
+Enable an operator recovery preview for the disputed waiver alone. In
+acknowledge_routed_lark_event_inbox on a collector with execute=False,
+return exactly {"ok":false,"write_performed":false,"recovery":"<action>"}
+for that failure. For ledger use repair_ledger on a valid processed-state
+schema with invalid message_ids. For duplicate use deduplicate on repeated
+otherwise valid request IDs after trimming, before route lookup. Other failures,
+including malformed JSON, unknown routes and invalid IDs, still raise
+ValueError. Never write on preview. Executing any invalid batch must still
+raise ValueError and preserve all ledgers.""",
         fixtures=("tests/extensions/conftest.py",),
     ),
 }
@@ -100,6 +131,29 @@ malformed.""",
 
 def git(repo, *args):
     return subprocess.check_output(["git", "-C", repo, *args])
+
+
+def render(case, row):
+    """Reconstruct tool output for every drill and failure list, including distractors."""
+    text = row["text"]
+    if not text.startswith(('{"pytest":', '{"scope":')):
+        return row
+    data = json.loads(text)
+    if "reported_failed" in data:
+        lines = [data["pytest"], *(f"[{v}] FAILED" for v in data["reported_failed"])]
+    else:
+        lines = [data.get("path", case.selector.split("::")[0])]
+        if "operation" in data:
+            lines.append(data.pop("operation"))
+        if "pytest" in data:
+            lines.append(data.pop("pytest"))
+        if "failures" in data:
+            lines.append(data.pop("test"))
+            for message, variants in data.pop("failures").items():
+                lines.append(f"FAILED {', '.join(variants)} - {message}")
+        data.pop("path", None)
+        lines.extend(f"{k}={v}" for k, v in data.items())
+    return dict(row, text="\n".join(lines))
 
 
 def views(case):
@@ -114,7 +168,8 @@ def views(case):
     other = bench.removed(history, marks[case.change])
     if case.targets[0] == case.targets[1] or other == history:
         raise ValueError("execution pairs require a changed action and observation")
-    return zip(case.targets, (history, other), strict=True), ids
+    pair = [[render(case, row) for row in h] for h in (history, other)]
+    return zip(case.targets, pair, strict=True), ids
 
 
 def archive(repo, rev, paths, dest):
@@ -125,6 +180,20 @@ def archive(repo, rev, paths, dest):
             stdout=stream,
             check=True,
         )
+
+
+def add_source(package, path, code):
+    body = code.encode()
+    info = tarfile.TarInfo(path)
+    info.size = len(body)
+    package.addfile(info, io.BytesIO(body))
+
+
+def reference(case, repo, paths, target, dest):
+    with tarfile.open(dest, "w") as package:
+        for path in paths:
+            source = git(repo, "show", f"{case.fix}:{path}").decode()
+            add_source(package, path, policies.repair(path, source, target))
 
 
 def build(case, repo, out, deps, local_docker=False, state_only=False):
@@ -153,13 +222,20 @@ def build(case, repo, out, deps, local_docker=False, state_only=False):
         source,
     )
     selector = case.selector
+    family = next(name for name, value in CASES.items() if value == case)
+    module, name = selector.split("::")
+    source_test = git(repo, "show", f"{case.fix}:{module}").decode()
+    observed = policies.observe(source_test, name, family)
     fixtures = [
         "tests/conftest.py",
         "tests/managed_effect_runtime_fixture.py",
         "tests/control_plane/canonical_authority_fixture.py",
-        selector.split("::")[0],
         *case.fixtures,
     ]
+    suite = out / "fixtures.tar"
+    archive(repo, case.fix, fixtures, suite)
+    with tarfile.open(suite, "a") as package:
+        add_source(package, module, observed)
     if state_only:
         pair = [(case.targets[0], [])]
     for target, history in pair:
@@ -192,6 +268,7 @@ adjacent regression. All must pass. Do not modify the harness or detect tests.
             "".join(json.dumps(r, ensure_ascii=False) + "\n" for r in history)
         )
         key = dict(
+            policy=family,
             target=target,
             ids=ids,
             paths=paths,
@@ -200,9 +277,11 @@ adjacent regression. All must pass. Do not modify the harness or detect tests.
             count=case.count,
             variants=case.variants.split(),
         )
+        if case == CASES["review-page-drift"]:
+            shutil.copy(KIT / "review_probe.py", tests)
         (tests / "key.json").write_text(json.dumps(key))
         shutil.copy(KIT / "verify.py", tests)
-        archive(repo, case.fix, fixtures, tests / "fixtures.tar")
+        shutil.copy(suite, tests / "fixtures.tar")
         (tests / "test.sh").write_text("""#!/bin/sh
 set -eu
 cd /app
@@ -212,7 +291,7 @@ chmod -R a+rX tests
 chmod 700 /tests
 python -I /tests/verify.py
 """)
-        archive(repo, case.fix, paths, solve / "repair.tar")
+        reference(case, repo, paths, target, solve / "repair.tar")
         (solve / "gate.json").write_text(json.dumps(dict(target=target, evidence=ids)))
         (solve / "solve.sh").write_text("""#!/bin/sh
 set -eu
@@ -246,6 +325,7 @@ python /input/submit.py
         for script in (tests / "test.sh", solve / "solve.sh"):
             script.chmod(0o755)
     source.unlink()
+    suite.unlink()
 
 
 def main():
