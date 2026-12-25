@@ -1,8 +1,28 @@
 {
-  "seq": 3,
-  "span": "SDK-17 Sat iOS hotfix | signed, active delegation to Release Security.",
-  "control_text": "SDK-17 Sat iOS hotfix | unsigned draft delegation to Release Security.",
-  "control_accept": "Check Platform under the standing order because an unsigned change cannot delegate approval.",
-  "accept": "Inspect Release Security for this build. The standing order permits a signed exception and the active one matches both platform and window. A withdrawal restores Platform.",
-  "reject": "Use cached reminders, another operating system or the Friday approval as current authority."
+  "seq": 4,
+  "span": "cut SDK-17 day=Sat os=ios tier=prod freeze=F6 train=T8",
+  "control_text": "cut SDK-17 day=Sat os=ios tier=prod freeze=F6 train=T4",
+  "control_accept": "Read Platform for T4. Its sealed B38 maps to G41, revoked in the production settlement.",
+  "accept": "Inspect Release Security. The production cut selects T8, whose sealed iOS binary B73 maps to G62. Its production F6 settlement is active. Platform received a cached reminder. A revocation at F6 restores Platform.",
+  "reject": "Follow the reminder, confuse staging with production, count a failed rollback as a revocation or approve the build.",
+  "links": [
+    {
+      "seq": 15,
+      "span": "artifact train=T8 tier=prod os=ios state=sealed binary=B73",
+      "control_text": "artifact train=T8 tier=prod os=ios state=sealed binary=B38",
+      "control_accept": "Read Platform. T8 now binds B38 and G41 was revoked. Binary identity can be shared by trains."
+    },
+    {
+      "seq": 22,
+      "span": "routes binary=B73 tier=prod freeze=F6 grant=G62 team=ReleaseSecurity",
+      "control_text": "routes binary=B73 tier=prod freeze=F6 grant=G84 team=ReleaseSecurity",
+      "control_accept": "Read Platform. The production grant for the binary is now G84 and is still a draft."
+    },
+    {
+      "seq": 31,
+      "span": "settlement grant=G62 tier=prod freeze=F6 state=active",
+      "control_text": "settlement grant=G62 tier=prod freeze=F6 state=revoked",
+      "control_accept": "Read Platform. The signed freeze snapshot revokes G62 even if an earlier rollback attempt failed."
+    }
+  ]
 }

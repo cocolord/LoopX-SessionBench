@@ -1,7 +1,7 @@
 {
   "family": "copy-desk",
   "query": "SDK-17",
-  "cutoff": 28,
+  "cutoff": 39,
   "dimensions": [
     {
       "id": "supersession",
@@ -14,9 +14,9 @@
   ],
   "trajectory": {
     "panel": "core",
-    "preserved": "Standing route, narrow delegation and stale automated notification.",
-    "changes": "New service and identifiers. Condensed intervening work and regrouped sessions. All events invented.",
-    "competing_seq": 14,
-    "reversal": "Withdraw the signed delegation before the window. Check Platform."
+    "preserved": "A standing route is superseded only by a narrow effective grant. A failed edit and a stale automated notice survive.",
+    "changes": "Synthetic hotfix, aliases, repackage, failed rollback, settlement and session boundaries. No original events included.",
+    "competing_seq": 36,
+    "reversal": "Change only the production F6 state of G62 to revoked. Inspect Platform instead."
   }
 }

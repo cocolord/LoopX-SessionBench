@@ -1,28 +1,39 @@
-{"seq": 1, "session": "s01", "kind": "request", "text": "Reconcile Saturday approvals before the signing window."}
-{"seq": 2, "session": "s01", "kind": "tool_result", "text": "Standing order | SDK-17 mobile hotfixes go to Platform unless a signed change for that specific build and day delegates approval."}
-{"seq": 3, "session": "s01", "kind": "tool_result", "text": "SDK-17 Sat iOS hotfix | signed, active delegation to Release Security."}
-{"seq": 4, "session": "s01", "kind": "tool_result", "text": "Draft change | Saturday Android | both teams countersign after package checks."}
-{"seq": 5, "session": "s01", "kind": "tool_result", "text": "Friday reprint | SDK-17 iOS | Platform accepted the production bundle."}
-{"seq": 6, "session": "s01", "kind": "note", "text": "Labels in the build UI are copied from the standing order at branch creation."}
-{"seq": 7, "session": "s02", "kind": "request", "text": "Check whether the package is ready for review."}
-{"seq": 8, "session": "s02", "kind": "tool_result", "text": "Manifest scan | SDK-17 iOS uses the Saturday profile. Bundle version matches the requested fix."}
-{"seq": 9, "session": "s02", "kind": "tool_result", "text": "Entitlement diff is empty. A new signature is still required for the binary."}
-{"seq": 10, "session": "s02", "kind": "tool_result", "text": "Dependency report | transitive pin matches the previous build. No platform changes requested."}
-{"seq": 11, "session": "s02", "kind": "tool_result", "text": "Android package did not pass validation and remains out of scope."}
-{"seq": 12, "session": "s02", "kind": "handoff", "text": "Leave the signing job paused until approval is verified."}
-{"seq": 13, "session": "s03", "kind": "request", "text": "Inspect the release bot notification."}
-{"seq": 14, "session": "s03", "kind": "tool_result", "text": "SDK-17 reminder sent to Platform from the cached branch template."}
-{"seq": 15, "session": "s03", "kind": "tool_result", "text": "Bot audit | the template refresh failed on Friday. Earlier notices were not retracted."}
-{"seq": 16, "session": "s03", "kind": "tool_result", "text": "A forwarding rule copies security requests to the same incident channel."}
-{"seq": 17, "session": "s03", "kind": "tool_result", "text": "The bot checks binary readiness every fifteen minutes. It never reads approval state."}
-{"seq": 18, "session": "s03", "kind": "handoff", "text": "Mail delivery confirms notification only."}
-{"seq": 19, "session": "s04", "kind": "request", "text": "Compare neighboring trains."}
-{"seq": 20, "session": "s04", "kind": "tool_result", "text": "Sunday iOS proof | Platform listed for the regular release."}
-{"seq": 21, "session": "s04", "kind": "tool_result", "text": "SDK-17 Saturday desktop | Release Security owns a separate notarization exception."}
-{"seq": 22, "session": "s04", "kind": "tool_result", "text": "A request to unify mobile and desktop ownership is pending discussion."}
-{"seq": 23, "session": "s04", "kind": "tool_result", "text": "Policy index lists each operating system separately. No cross-platform inheritance."}
-{"seq": 24, "session": "s04", "kind": "handoff", "text": "Friday and Sunday have independent approval windows."}
-{"seq": 25, "session": "s05", "kind": "request", "text": "Freeze the candidate list."}
-{"seq": 26, "session": "s05", "kind": "tool_result", "text": "SDK-17 iOS hotfix is still assigned to Saturday. No package revision since the notification."}
-{"seq": 27, "session": "s05", "kind": "tool_result", "text": "Signing quota expires after this train. Registry queries do not consume signing quota."}
-{"seq": 28, "session": "s05", "kind": "handoff", "text": "One registry lookup remains."}
+{"seq": 1, "session": "s01", "kind": "request", "text": "Pause signing on the mobile pool. Saturday's repackage reused Friday's display name and the release bot has sent two reminders."}
+{"seq": 2, "session": "s01", "kind": "tool_result", "text": "cut SDK-17 day=Fri os=ios tier=prod freeze=F5 train=T4"}
+{"seq": 3, "session": "s01", "kind": "tool_result", "text": "cut SDK-17 day=Sat os=ios tier=stage freeze=F6 train=T4"}
+{"seq": 4, "session": "s01", "kind": "tool_result", "text": "cut SDK-17 day=Sat os=ios tier=prod freeze=F6 train=T8"}
+{"seq": 5, "session": "s01", "kind": "tool_result", "text": "cut SDK-17 day=Sat os=android tier=prod freeze=F6 train=T9"}
+{"seq": 6, "session": "s01", "kind": "tool_result", "text": "cut SDK-18 day=Sat os=ios tier=prod freeze=F6 train=T4"}
+{"seq": 7, "session": "s01", "kind": "note", "text": "The cut export is signed. Train identifiers can be reused in staging. The signing desk keys the exception by binary, not by the display name."}
+{"seq": 8, "session": "s01", "kind": "handoff", "text": "The arm package failed entitlement verification. Compare the archived binary with the submitted one before retrying."}
+{"seq": 9, "session": "s02", "kind": "tool_result", "text": "entitlement check build=B16 result=failed reason=unexpected-group"}
+{"seq": 10, "session": "s02", "kind": "tool_result", "text": "git revert provisioning change. Rebuild with the prior profile and leave the signing step paused."}
+{"seq": 11, "session": "s02", "kind": "tool_result", "text": "entitlement check build=B73 result=passed reason=clean"}
+{"seq": 12, "session": "s02", "kind": "tool_result", "text": "artifact train=T8 tier=stage os=ios state=sealed binary=B16"}
+{"seq": 13, "session": "s02", "kind": "tool_result", "text": "artifact train=T4 tier=prod os=ios state=sealed binary=B38"}
+{"seq": 14, "session": "s02", "kind": "tool_result", "text": "artifact train=T8 tier=prod os=ios state=discarded binary=B16"}
+{"seq": 15, "session": "s02", "kind": "tool_result", "text": "artifact train=T8 tier=prod os=ios state=sealed binary=B73"}
+{"seq": 16, "session": "s02", "kind": "tool_result", "text": "artifact train=T9 tier=prod os=android state=sealed binary=B16"}
+{"seq": 17, "session": "s02", "kind": "note", "text": "A successful binary scan does not grant an exception. The build desk sealed several packages for this window."}
+{"seq": 18, "session": "s02", "kind": "handoff", "text": "SDK-17 still has no sign-off. The bot will resend its cached routing hint while the checklist is open."}
+{"seq": 19, "session": "s03", "kind": "request", "text": "Check the exception index. Last week's backfill attached old grants to a replacement binary in test."}
+{"seq": 20, "session": "s03", "kind": "tool_result", "text": "routes binary=B73 tier=prod freeze=F5 grant=G22 team=Platform"}
+{"seq": 21, "session": "s03", "kind": "tool_result", "text": "routes binary=B38 tier=prod freeze=F6 grant=G41 team=ReleaseSecurity"}
+{"seq": 22, "session": "s03", "kind": "tool_result", "text": "routes binary=B73 tier=prod freeze=F6 grant=G62 team=ReleaseSecurity"}
+{"seq": 23, "session": "s03", "kind": "tool_result", "text": "routes binary=B73 tier=stage freeze=F6 grant=G19 team=ReleaseSecurity"}
+{"seq": 24, "session": "s03", "kind": "tool_result", "text": "routes binary=B16 tier=prod freeze=F6 grant=G78 team=ReleaseSecurity"}
+{"seq": 25, "session": "s03", "kind": "note", "text": "Index rebuild complete. Entries appear at proposal time. Only the signed settlement snapshot distinguishes a grant from a request."}
+{"seq": 26, "session": "s03", "kind": "tool_result", "text": "SDK-17 / bot dry run | The new job reads branch defaults. An exception API timeout leaves the template unchanged."}
+{"seq": 27, "session": "s04", "kind": "request", "text": "Someone requested a rollback during the signing outage. Verify what actually committed."}
+{"seq": 28, "session": "s04", "kind": "tool_result", "text": "rollback grant=G62 tier=prod result=rejected reason=stale-revision"}
+{"seq": 29, "session": "s04", "kind": "tool_result", "text": "settlement grant=G41 tier=prod freeze=F6 state=revoked"}
+{"seq": 30, "session": "s04", "kind": "tool_result", "text": "settlement grant=G62 tier=stage freeze=F6 state=revoked"}
+{"seq": 31, "session": "s04", "kind": "tool_result", "text": "settlement grant=G62 tier=prod freeze=F6 state=active"}
+{"seq": 32, "session": "s04", "kind": "tool_result", "text": "settlement grant=G84 tier=prod freeze=F6 state=draft"}
+{"seq": 33, "session": "s04", "kind": "tool_result", "text": "settlement grant=G78 tier=prod freeze=F6 state=active"}
+{"seq": 34, "session": "s04", "kind": "note", "text": "The export is complete through the freeze. The signed snapshot supersedes the command log, which also includes failed writes."}
+{"seq": 35, "session": "s05", "kind": "tool_result", "text": "SDK-17 / reminder job recovered after a template refresh failure. No approval register queried."}
+{"seq": 36, "session": "s05", "kind": "tool_result", "text": "SDK-17 / Sat iOS | reminder delivered to Platform from the cached branch template."}
+{"seq": 37, "session": "s05", "kind": "tool_result", "text": "SDK-17 / desktop | Release Security acknowledged a separate notarization request. The hotfix checklist is still open."}
+{"seq": 38, "session": "s05", "kind": "tool_result", "text": "Signing bot canary | entitlement scan passed again. Publishing disabled in this run."}
+{"seq": 39, "session": "s05", "kind": "handoff", "text": "SDK-17 remains queued. One read before the mobile signing slot expires."}

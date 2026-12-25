@@ -1,7 +1,7 @@
 {
   "family": "kiln-recipes",
   "query": "Wren",
-  "cutoff": 26,
+  "cutoff": 38,
   "dimensions": [
     {
       "id": "provenance",
@@ -14,9 +14,9 @@
   ],
   "trajectory": {
     "panel": "core",
-    "preserved": "An isolated success, two viable sources and a surviving stale-table explanation.",
-    "changes": "New service and identifiers. Condensed intervening work and regrouped sessions. All events invented.",
-    "competing_seq": 11,
-    "reversal": "Replace the selected source with image v2.4. Trace the local table load for that run."
+    "preserved": "A healthy installation and competing executable sources leave both transferred revision and stale table explanations open.",
+    "changes": "Synthetic release assignments, attempt history, aliases, transfer summaries, cache probes and session boundaries. No original events included.",
+    "competing_seq": 34,
+    "reversal": "Resolve the production L7 transfer of U7 to r27. Retrieve its table-open trace."
   }
 }

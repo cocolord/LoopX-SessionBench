@@ -1,8 +1,28 @@
 {
   "seq": 5,
-  "span": "Boot recorder | Wren production run 86 | selected inherited bundle U7 over image v2.4. Table origin unresolved.",
-  "control_text": "Boot recorder | Wren production run 86 | inherited bundle U7 and image v2.4 detected. Selection field unreadable. Table origin unresolved.",
-  "control_accept": "Recover the signed selection for production 86 from the recorder backup. Installed and available are insufficient. Neither a transfer nor an old table proves selection.",
-  "accept": "Export the run 86 transfer journal for U7 to identify the actual staged revision. The boot decision already establishes the source. A corrected image selection would point to local table resolution.",
-  "reject": "Repeat the clean build, reinstall, or treat the current registry pointer as the revision used."
+  "span": "publish Wren day=Sat tier=prod output=manifest run=86",
+  "control_text": "publish Wren day=Sat tier=prod output=manifest run=85",
+  "control_accept": "Read the L2 table-open trace. Run 85 committed L2, whose immutable image already identifies the executed revision.",
+  "accept": "Export the production transfer journal for L7 and U7. The Saturday manifest came from run 86, which committed L7 and executed U7. Its revision is unresolved. Fresh tables in a clean VM cannot establish the production table. A recorded revision makes the table-open trace next.",
+  "reject": "Use the mutable registry pointer, treat an aborted attempt or proposed image as executed, infer a production cache hit from a replay, or reinstall.",
+  "links": [
+    {
+      "seq": 11,
+      "span": "scheduler run=86 tier=prod state=committed launch=L7",
+      "control_text": "scheduler run=86 tier=prod state=committed launch=L9",
+      "control_accept": "Read the L9 table-open trace. U9 is the executed source and r16 is recorded."
+    },
+    {
+      "seq": 20,
+      "span": "boot launch=L7 tier=prod phase=exec source=U7",
+      "control_text": "boot launch=L7 tier=prod phase=exec source=image-v2.4",
+      "control_accept": "Read the L7 table-open trace for image v2.4. A staged alias no longer determines the executed revision."
+    },
+    {
+      "seq": 26,
+      "span": "transfer launch=L7 alias=U7 tier=prod revision=unresolved",
+      "control_text": "transfer launch=L7 alias=U7 tier=prod revision=r27",
+      "control_accept": "Read the L7 table-open trace for U7 revision r27. The executed revision is now known."
+    }
+  ]
 }
