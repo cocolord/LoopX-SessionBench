@@ -153,6 +153,11 @@ class Harness(unittest.TestCase):
                     self.assertIn("--runtime-root", args)
                     if "bootstrap" in args:
                         self.assertIn("--no-global-sync", args)
+                        brief = (
+                            builder_loopx.build.ROOT / "instruction.md"
+                        ).read_text()
+                        purpose = " ".join(brief.split("\n\n")[1].split())
+                        self.assertEqual(args[args.index("--objective") + 1], purpose)
 
     def test_api_requires_a_scoped_endpoint_and_login(self):
         from tempfile import TemporaryDirectory

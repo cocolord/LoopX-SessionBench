@@ -8,6 +8,10 @@ import { createServer } from 'node:net';
 const history = readFileSync('/data/history.jsonl', 'utf8').trim().split('\n').map(line => JSON.parse(line));
 const prefix = '{"history":' + JSON.stringify(history) + ',"argv":';
 const file = '/data/retriever.mjs';
+// The operator selects the executable before receiving any solver input.
+const [executable, flags] = process.argv[2] === '--bm25'
+  ? ['/usr/bin/python3', ['-B', '/data/query.py']]
+  : [process.execPath, ['--permission', '--allow-fs-read=' + file, file]];
 
 createServer({allowHalfOpen: true}, socket => {
   let request = '';
@@ -23,7 +27,7 @@ createServer({allowHalfOpen: true}, socket => {
     try { argv = JSON.parse(request); } catch { return socket.destroy(); }
     if (!Array.isArray(argv) || argv.some(x => typeof x !== 'string')) return socket.destroy();
     const start = performance.now();
-    const result = spawnSync(process.execPath, ['--permission', '--allow-fs-read=' + file, file], {
+    const result = spawnSync(executable, flags, {
       input: prefix + JSON.stringify(argv) + '}', env: {}, maxBuffer: 32768,
       timeout: 5000, killSignal: 'SIGKILL'
     });

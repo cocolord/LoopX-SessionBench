@@ -1,0 +1,177 @@
+"""Exercise the last observation and deadline without spending model tokens."""
+
+import json
+import os
+from pathlib import Path
+import subprocess
+from tempfile import TemporaryDirectory
+import unittest
+from unittest.mock import patch
+
+import acceptance
+import flash_solver
+import native
+from test_acceptance import trial
+
+
+class Submission(unittest.TestCase):
+    def exercise(self, answer, *, late=False, arm="evidence"):
+        now = [0]
+        replies = []
+        sealed = []
+
+        def receive():
+            if len(replies) == 1:
+                return "lookup"
+            self.assertEqual(len(replies), 2)
+            self.assertIn("final_only", replies[-1])
+            if late:
+                now[0] = 10
+            return answer
+
+        with TemporaryDirectory() as tmp:
+            task = Path(tmp) / "review-page-drift" / "view"
+            env = task / "environment"
+            env.mkdir(parents=True)
+            (task / "instruction.md").write_text("repair")
+            (env / "history.jsonl").write_text("")
+            (env / "paths.json").write_text("[]")
+            (task / "tests").mkdir()
+            (task / "tests/key.json").write_text('{"ids":[1,2,3,4,5]}')
+            with (
+                patch.object(native, "budget", return_value=(1, 10)),
+                patch.object(native, "start", return_value="unit"),
+                patch.object(native, "attach_candidate", return_value="hash"),
+                patch.object(native, "docker", return_value=b""),
+                patch.object(native, "freeze_edits", return_value={"file": "before"}),
+                patch.object(native.time, "monotonic", side_effect=lambda: now[0]),
+                patch.object(native, "collect", return_value=b"[1]"),
+                patch.object(
+                    native.subprocess,
+                    "run",
+                    return_value=subprocess.CompletedProcess([], 0, b"hits", b""),
+                ) as run,
+                patch.object(native, "verify", return_value={}),
+            ):
+                receipt = native.run(
+                    task, arm, None, receive, replies.append, on_seal=sealed.append
+                )
+            self.assertEqual(receipt["calls"], 1)
+            self.assertEqual(receipt["protocol"], native.PROTOCOL)
+            self.assertEqual(
+                [c.kwargs["input"] for c in run.call_args_list if "input" in c.kwargs],
+                [b"lookup"],
+            )
+            return receipt, sealed[0]
+
+    def test_one_data_only_reply(self):
+        self.assertTrue(self.exercise([1, 2, 3, 4, 5])[0]["evidence"])
+        self.assertEqual(self.exercise(None)[1], b"[1]")
+        self.assertTrue(self.exercise("echo forged")[0]["invalid"])
+        row, data = self.exercise([1, 2, 3, 4, 5], late=True)
+        self.assertEqual(data, b"[1]")
+        self.assertTrue(row["timed_out"])
+        self.assertEqual(row["sealed_at"], 0)
+
+    def test_cannot_replace_frozen_files(self):
+        gate = {"target": "ci", "evidence": [1]}
+        self.assertEqual(
+            json.loads(self.exercise(gate, arm="free")[1]),
+            {"gate": gate, "files": {"file": "before"}},
+        )
+        self.assertEqual(self.exercise(dict(gate, files={}), arm="free")[1], b"invalid")
+
+    def test_count_final_model_request_and_drop_excess_shells(self):
+        def guest(task, arm, source, receive, send, **kw):
+            send({"instruction": "start"})
+            self.assertEqual(receive(), "lookup")
+            send(dict(code=0, output="hits", truncated=False, final_only="final array"))
+            self.assertEqual(receive(), [1, 2])
+            return {}
+
+        def api(key, messages, deadline, *, final=False):
+            if final:
+                self.assertEqual(messages[-1]["content"], "final array")
+                self.assertEqual(len(messages[2]["tool_calls"]), 1)
+                msg = dict(content="[1,2]")
+            else:
+                msg = dict(
+                    tool_calls=[
+                        dict(
+                            id=i,
+                            function=dict(
+                                name="shell", arguments='{"script":"lookup"}'
+                            ),
+                        )
+                        for i in ("a", "b")
+                    ]
+                )
+            return dict(
+                model=flash_solver.MODEL,
+                usage=dict(
+                    prompt_tokens=5,
+                    prompt_cache_hit_tokens=2,
+                    prompt_cache_miss_tokens=3,
+                    completion_tokens=1,
+                ),
+                choices=[dict(message=msg)],
+            )
+
+        with (
+            patch.object(native, "run", guest),
+            patch.object(native, "budget", return_value=(1, 300)),
+            patch.object(flash_solver, "request", api),
+        ):
+            row = flash_solver.solve(None, "evidence", None, None, lambda *args: None)
+        self.assertEqual(row["tokens"]["completion_tokens"], 2)
+
+    def test_diagnostics_and_versions(self):
+        row = trial(
+            "a",
+            invalid=True,
+            sealed_at=None,
+            full=False,
+            common=False,
+            regression=False,
+            canary=False,
+            evidence=False,
+        )
+        for changes, status in [
+            ({}, "missing"),
+            ({"seconds": 600}, "timeout"),
+            ({"sealed_at": 1}, "invalid"),
+        ]:
+            report = acceptance.score(
+                [("x", "a", row | changes), ("x", "b", trial("b"))], "a" * 64
+            )
+            self.assertEqual(report["outcomes"]["L2"], {status: 1, "passed": 1})
+            self.assertEqual(report["paired_success"], 0)
+        for change in [dict(protocol=native.PROTOCOL), dict(timed_out=True)]:
+            with self.assertRaises(ValueError):
+                acceptance.score(
+                    [("x", "a", row | change), ("x", "b", trial("b"))], "a" * 64
+                )
+
+    @unittest.skipUnless(
+        os.getenv("SESSIONBENCH_NATIVE_TASK"), "requires public Docker export"
+    )
+    def test_guest_file_freeze(self):
+        task = Path(os.environ["SESSIONBENCH_NATIVE_TASK"])
+        paths = json.loads((task / "environment/paths.json").read_text())
+        commands = iter([f"echo marker > {paths[0]}", {"target": "ci", "evidence": []}])
+        sealed = []
+        with (
+            patch.object(native, "budget", return_value=(1, 60)),
+            patch.object(native, "verify", return_value={}),
+        ):
+            native.run(
+                task,
+                "state",
+                None,
+                lambda: next(commands),
+                lambda msg: None,
+                on_seal=sealed.append,
+            )
+        files = json.loads(sealed[0])["files"]
+        self.assertEqual(set(files), set(paths))
+        self.assertEqual(files[paths[0]], "marker\n")
