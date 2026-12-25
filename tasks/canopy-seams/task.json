@@ -5,11 +5,18 @@
   "dimensions": [
     {
       "id": "experiment-validity",
-      "criterion": "Determine whether three negative readings independently cover the interval when the card was wet."
+      "criterion": "Determine whether independent reviews could share a blind interval."
     },
     {
       "id": "provenance",
-      "criterion": "Connect the recording delivered to each station to the continuous source for the same test."
+      "criterion": "Trace the playable segment through clock alignment, camera identity, export and station playback."
     }
-  ]
+  ],
+  "trajectory": {
+    "panel": "core",
+    "preserved": "Three independent signatures, an ambiguous wet interval, two angles, one archive slot and a later practice transfer.",
+    "changes": "Retained the synthetic canopy trial. Replaced the dispatch summary with clock, slate, export and first-open records. Added a refresh timeout and scoped viewer rollout. No original software logs.",
+    "competing_seq": 56,
+    "reversal": "Change the last station pin to an unindexed export. Obtain the station ledger before claiming a shared omission."
+  }
 }

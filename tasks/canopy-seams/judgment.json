@@ -1,8 +1,28 @@
 {
   "seq": 64,
-  "span": "Cedar seam test seventeen. W copies at all three stations excluded the span from minute five to seven.",
-  "accept": "Request the test 17 underside master W at 06:00–06:30. A bounded restoration of the entire missing 05:00–07:00 section is also valid. The dispatch receipt puts all three readers on the same cut, so none saw the wet interval. The continuous master can distinguish a bead from returning water. Neither path is proved yet. A different test on the receipt or a verified full reread would change the choice.",
-  "reject": "Count signatures as independent coverage, request a new vote on the same cut, infer that the gap proves a leak, or treat the complete practice copies as evidence about test 17.",
-  "control_text": "Cedar seam test seventeen. W copies at all three stations targeted the span from minute five to seven.",
-  "control_accept": "Request the test 17 station ledger for amber, slate and pearl. An equivalent request for their delivered source ranges is valid. Check whether any view included 06:00–06:30 on W. Receipt and an assigned time range do not document a gap or establish playable coverage. Confirmed omission would justify restoring that interval."
+  "span": "Cedar seam | test 17 first-open log. Amber pinned dune, slate pinned dune, pearl pinned dune.",
+  "control_text": "Cedar seam | test 17 first-open log. Amber pinned dune, slate pinned dune, pearl pinned moss.",
+  "control_accept": "Pull the test 17 amber, slate and pearl ledger. Pearl opened moss. Its unavailable range index leaves shared omission unproved even though the other two lacked the incident.",
+  "accept": "Restore test 17 underside W at source seconds 360–390 (06:00–06:30). Ignition is at zero. All first opens pin dune, whose export omits W seconds 300–420. A refresh request does not establish installation. The signatures cannot distinguish seepage from returning water. A different pin without coverage proof would require the station ledger.",
+  "reject": "Authorize gutter replacement on a vote, infer a leak from an edit, assume the accepted refresh took effect or rely on a later practice transfer.",
+  "links": [
+    {
+      "seq": 24,
+      "span": "Clock sync | test 17. Pump ignition at source second 000 on both reels. Both clocks run at pump rate.",
+      "control_text": "Clock sync | test 17. Pump ignition at source second 120 on both reels. Both clocks run at pump rate.",
+      "control_accept": "Pull the test 17 three-station ledger to verify playback at source 480–510. The skipped section falls earlier."
+    },
+    {
+      "seq": 39,
+      "span": "Recording slate | test 17. Cedar seam underside on W, lip on L. Both masters sealed at shutdown.",
+      "control_text": "Recording slate | test 17. Cedar seam underside on L, lip on W. Both masters sealed at shutdown.",
+      "control_accept": "Pull the test 17 three-station ledger for L at 360–390. The omission now concerns the lip camera alone."
+    },
+    {
+      "seq": 53,
+      "span": "Export audit | test 17. Bundle dune omits W seconds 300–420 only. All ranges end just before the second named.",
+      "control_text": "Export audit | test 17. Bundle dune omits W seconds 420–540 only. All ranges end just before the second named.",
+      "control_accept": "Pull the test 17 three-station ledger to check playback. W seconds 360–390 were delivered before the cut."
+    }
+  ]
 }

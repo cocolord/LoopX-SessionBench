@@ -5,7 +5,18 @@
   "dimensions": [
     {
       "id": "experiment-validity",
-      "criterion": "Decide whether exclusion after assignment changes the watering decision under a fixed census rule."
+      "criterion": "Reconstruct the assigned cohort and compare distinct successes despite post-entry exclusions."
+    },
+    {
+      "id": "provenance",
+      "criterion": "Resolve the counter semantics used for the missing block before reconciling rates."
     }
-  ]
+  ],
+  "trajectory": {
+    "panel": "core",
+    "preserved": "The signed return, missing banks, first-watering denominator, competing autumn release and later scanner fix from the synthetic seed.",
+    "changes": "Recast manual totals as scanner output with retries. Added versioned counter definitions, a frozen boot receipt, failed replay, viewer rollback and winter recheck. All records are synthetic.",
+    "competing_seq": 87,
+    "reversal": "Rotate the locked return writer to the version counting distinct trays. Recompute the provisional recommendation and audit the same packet."
+  }
 }
