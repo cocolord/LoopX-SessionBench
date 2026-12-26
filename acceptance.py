@@ -61,8 +61,10 @@ def panel(exports):
         for instruction in tasks:
             task = instruction.parent
             key = load(task / "tests/key.json")
-            if key.get("policy") != family or not instruction.read_text().startswith(
-                case.brief + "\n"
+            if (
+                key.get("policy") != family
+                or instruction.read_text() != case.instruction()
+                or any(key.get(k) != v for k, v in case.regression().items())
             ):
                 raise ValueError("stale execution policy, regenerate both exports")
             executable.check_suite(case, task / "tests/fixtures.tar")

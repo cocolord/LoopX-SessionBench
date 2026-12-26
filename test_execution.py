@@ -9,11 +9,12 @@ import subprocess
 import tarfile
 import tempfile
 import unittest
+from unittest.mock import patch
 from xml.etree import ElementTree as ET
 
 import native
 from executable import CASES, archive, archive_dependencies, git, views
-from execution import policies
+from execution import policies, verify
 from execution.verify import check_gate, check_policy, read_submission
 
 
@@ -121,6 +122,47 @@ class Delivery(unittest.TestCase):
                         self.fail("missing decision rule")
                     withdrawn.append([row for row in history if row["seq"] != decisive])
             self.assertEqual(*withdrawn)
+
+    def test_regression_order_is_independent_of_the_ci_choice(self):
+        # Capture the actual pytest invocation before any candidate code runs.
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            for folder in ("input", "tests", "out"):
+                (root / folder).mkdir()
+
+            def local(path):
+                return root / str(path).lstrip("/")
+
+            for family, case in CASES.items():
+                variants = case.variants.split()
+                nodes = [f"{case.selector}[{v}]" for v in variants]
+                nodes.append(case.selector.split("::")[0] + "::" + case.neighbor)
+                for expected in case.targets:
+                    key = dict(
+                        policy=family, target=expected, paths=[], ids=[1], **case.regression()
+                    )
+                    local("tests/key.json").write_text(json.dumps(key))
+                    for choice in (*case.targets, None):
+                        with self.subTest(family=family, expected=expected, choice=choice):
+                            gate = dict(target=choice, evidence=[1])
+                            local("out/submission.json").write_text(
+                                json.dumps(dict(files={}, gate=gate))
+                            )
+                            with (
+                                patch.object(verify, "Path", local),
+                                patch.object(verify.os, "chown", create=True),
+                                patch.object(verify.subprocess, "run") as run,
+                            ):
+                                run.return_value.returncode = 1
+                                verify.main()
+                            run.assert_called_once()
+                            args = run.call_args.args[0]
+                            self.assertEqual([arg for arg in args if "::" in arg], nodes)
+                            checks = local("logs/verifier/checks.json")
+                            self.assertEqual(
+                                json.loads(checks.read_text()),
+                                dict(regression=False, canary=choice == expected, evidence=True),
+                            )
 
     def test_observations_must_be_exclusive_and_complete(self):
         def report(variant, *results):
