@@ -73,10 +73,12 @@ def record(text, keys):
     return obj
 
 
+def encoded(obj):
+    return (json.dumps(obj, indent=2, ensure_ascii=False) + "\n").encode()
+
+
 def write(path, obj):
-    path.write_text(
-        json.dumps(obj, indent=2, ensure_ascii=False) + "\n", encoding="utf-8"
-    )
+    path.write_bytes(encoded(obj))
 
 
 def location(name, *, root=None):
@@ -545,6 +547,12 @@ def summarize_ranks(rows):
     return totals
 
 
+def reader_view(ask, history, mark=None):
+    return dict(
+        instruction=ask, history=history if mark is None else removed(history, mark)
+    )
+
+
 def challenge(name, dest, hop=1):
     ask, _, h, j = load(name)
     require(1 <= hop <= len(evidence(j)), "invalid hop")
@@ -553,15 +561,8 @@ def challenge(name, dest, hop=1):
     secrets.SystemRandom().shuffle(views)
     key = dict(zip("ab", views))
     for label, role in key.items():
-        write(
-            dest / f"{label}.json",
-            {
-                "instruction": ask,
-                "history": h
-                if role == "original"
-                else removed(h, evidence(j)[hop - 1]),
-            },
-        )
+        mark = None if role == "original" else evidence(j)[hop - 1]
+        write(dest / f"{label}.json", reader_view(ask, h, mark))
     write(dest / "key.json", key)
 
 

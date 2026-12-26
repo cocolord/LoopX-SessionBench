@@ -38,6 +38,12 @@ Preserve the query in the marked event, replacement and a distractor. Keep the r
 
 ## 3. Verify the case
 
+Choose a [history dependence claim](REVIEWING.md#what-does-the-history-change)
+and a control that could disprove it. After committing, prepare the local
+worksheet for that head and summarize remaining gaps in the PR. Keep the
+four task files free of review labels and answers beyond the judgment file.
+
+
 ```bash
 python3 bench.py check example-handoff
 python3 bench.py coverage
