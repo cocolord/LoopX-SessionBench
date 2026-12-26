@@ -410,7 +410,7 @@ def view_digest(task):
     return hashlib.sha256((task / "environment/history.jsonl").read_bytes()).hexdigest()
 
 
-def run(task, arm, source, receive, send, *, on_seal=None):
+def run(task, arm, source, receive, send, *, on_seal=None, batch_finished=None):
     """JSON shell strings, then at most one data-only reply. EOF seals."""
     info = dict(view=view_digest(task), protocol=PROTOCOL)
     setup_start = time.perf_counter()
@@ -479,6 +479,9 @@ def run(task, arm, source, receive, send, *, on_seal=None):
                 budget=f"{shells} shell calls in {seconds}s, each 40s and 16000 characters. One data-only reply after the last shell inside the same deadline. EOF to finish.",
             )
         )
+        samples = []
+        if product and batch_finished is not None:
+            info["sampling_seconds"] = 0.0
         calls = 0
         submission = b""
         sealed_at = None
@@ -531,6 +534,16 @@ def run(task, arm, source, receive, send, *, on_seal=None):
                     **({"final_only": final_only} if final else {}),
                 )
             )
+            if product and batch_finished is not None and batch_finished():
+                # Constant-size observation before the solver chooses again.
+                # A missing observation must not cancel the solver or imply zero.
+                sample_start = time.perf_counter()
+                try:
+                    last = docker("logs", "--tail", "1", name + "-tool", timeout=2)
+                    samples.append(json.loads(last)["attempts"])
+                except (RuntimeError, subprocess.TimeoutExpired, KeyError, ValueError):
+                    samples.append(None)
+                info["sampling_seconds"] += time.perf_counter() - sample_start
             if final and time.monotonic() - start_time < seconds:
                 answer = receive()
                 if answer is not None:
@@ -546,6 +559,8 @@ def run(task, arm, source, receive, send, *, on_seal=None):
             logs = docker("logs", name + "-tool").splitlines()[probes:]
             invocations = [json.loads(line) for line in logs]
             info.update(
+                recall_samples=samples if batch_finished is not None else None,
+                recall_attempts=invocations[-1]["attempts"] if invocations else 0,
                 tool_calls=len(logs),
                 tool_errors=sum(not r["ok"] for r in invocations),
                 tool_bytes=sum(r["size"] for r in invocations),

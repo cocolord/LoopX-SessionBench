@@ -70,10 +70,90 @@ class Pairing(unittest.TestCase):
                 path.mkdir(parents=True)
                 (path / "result").write_text(json.dumps(row))
 
+    @unittest.skipUnless(
+        os.getenv("SESSIONBENCH_NATIVE_TASK"), "requires public Docker export"
+    )
+    def test_recall_across_solver_batches(self):
+        import flash_solver
+
+        def api(key, messages, deadline):
+            last = messages[-1]
+            scripts = []
+            if last["role"] == "user":
+                scripts = ["recall --help", "recall first; recall second"]
+            elif "next page" in json.loads(last["content"])["output"]:
+                scripts = ["recall page"]
+            message = dict(role="assistant", content="")
+            if scripts:
+                message["tool_calls"] = [
+                    dict(
+                        id=str(i),
+                        function=dict(
+                            name="shell", arguments=json.dumps(dict(script=script))
+                        ),
+                    )
+                    for i, script in enumerate(scripts)
+                ]
+            return dict(
+                model=flash_solver.MODEL,
+                choices=[dict(message=message)],
+                usage=dict(
+                    prompt_tokens=1,
+                    prompt_cache_hit_tokens=0,
+                    prompt_cache_miss_tokens=1,
+                    completion_tokens=1,
+                ),
+            )
+
+        module = self.root / "retriever.mjs"
+        module.write_text("""import {readFileSync} from 'node:fs';
+const {argv} = JSON.parse(readFileSync(0, 'utf8'));
+console.log(argv[0] === 'second' ? 'next page' : 'ok');""")
+        with patch.object(flash_solver, "request", api):
+            row = flash_solver.solve(
+                Path(os.environ["SESSIONBENCH_NATIVE_TASK"]),
+                "candidate",
+                module,
+                None,
+                lambda *_: None,
+            )
+        self.assertEqual(row["calls"], 3)
+        self.assertEqual(row["tool_calls"], 4)
+        self.assertEqual(row["recall_samples"], [2, 3])
+        self.assertEqual(paired.recall_activity(row), "multiple_batches")
+        self.assertTrue(row["invalid"])
+
+    def test_invocations_are_not_model_decisions(self):
+        for samples, attempts, calls, status in [
+            (None, 2, 2, "unobserved"),
+            ([0, 0], 0, 0, "unused"),
+            ([0, 0], 0, 1, "help_only"),
+            ([0, 4, 4], 4, 5, "one_batch"),
+            ([2, 2, 4], 4, 5, "multiple_batches"),
+            ([2, None, 4], 4, 5, "incomplete"),
+            ([2], 4, 5, "incomplete"),
+        ]:
+            row = dict(
+                calls=3,
+                seconds=4,
+                sampling_seconds=0.1,
+                recall_samples=samples,
+                recall_attempts=attempts,
+                tool_calls=calls,
+            )
+            self.assertEqual(paired.recall_activity(row), status)
+        for invalid in ([True], [-1], [5], [2, 1], [1, 2, 3, 4]):
+            with self.assertRaises(ValueError):
+                paired.recall_activity(dict(row, recall_samples=invalid))
+
     def test_coupled_lineages_missing_arms_cost(self):
         self.populate("candidate")
         self.populate("free")
         scores = paired.report(self.root, self.plan)
+        self.assertEqual(
+            scores["arms"]["candidate"]["recall_activity"], {"unobserved": 12}
+        )
+        self.assertNotIn("recall_activity", scores["arms"]["free"])
         contrast = scores["candidate_minus_control"]["free"]
         self.assertEqual(contrast["wins"], 4)
         self.assertEqual(contrast["losses"], 2)
@@ -200,12 +280,21 @@ class Pairing(unittest.TestCase):
                     None,
                 ]
             )
-            row = native.run(task, arm, None, lambda: next(commands), out.append)
+            row = native.run(
+                task,
+                arm,
+                None,
+                lambda: next(commands),
+                out.append,
+                batch_finished=lambda: True,
+            )
             self.assertEqual(out[1]["output"].strip(), "0")
             self.assertEqual([m["code"] for m in out[1:]], [0, 0])
             if arm == "bm25":
                 self.assertTrue(row["interface_ok"])
                 self.assertEqual(len(out[2]["output"].splitlines()), 8)
+                self.assertEqual(row["recall_samples"], [0, 1])
+                self.assertEqual(paired.recall_activity(row), "one_batch")
             else:
                 records = json.loads(out[0]["access"].split("\n", 1)[1])
                 ids = json.loads((task / "tests/key.json").read_text())["ids"]

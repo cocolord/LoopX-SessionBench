@@ -213,6 +213,39 @@ def validate_setup(row):
         raise ValueError("invalid index build receipt")
 
 
+def recall_activity(row):
+    """Count windows with non-help attempts, without inferring search intent."""
+    samples = row.get("recall_samples")
+    if samples is None:
+        return "unobserved"
+    elapsed = row.get("sampling_seconds")
+    if type(elapsed) not in (float, int) or not 0 <= elapsed <= row["seconds"]:
+        raise ValueError("invalid recall sampling time")
+    attempts = row["recall_attempts"]
+    calls = row["tool_calls"]
+    if (
+        not isinstance(samples, list)
+        or len(samples) > row["calls"]
+        or type(attempts) is not int
+        or type(calls) is not int
+        or not 0 <= attempts <= calls
+    ):
+        raise ValueError("invalid recall counts")
+    previous = windows = 0
+    for count in samples:
+        if count is None:
+            continue
+        if type(count) is not int or not previous <= count <= attempts:
+            raise ValueError("invalid recall sample")
+        windows += count > previous
+        previous = count
+    if None in samples or previous != attempts or (not samples and row["calls"]):
+        return "incomplete"
+    if not attempts:
+        return "help_only" if calls else "unused"
+    return "multiple_batches" if windows > 1 else "one_batch"
+
+
 def report(root, plan):
     """Absent controls stay unknown. Partial panels cannot yield a point estimate."""
     if plan["protocol"] != native.PROTOCOL or plan["runtime"] != runtime():
@@ -273,6 +306,13 @@ def report(root, plan):
             cost=acceptance.metering(rows, plan["rates"]) if rows else None,
             interface_failures=sum(r.get("interface_ok") is False for r in rows),
         )
+        if arm in (product, "bm25") and rows:
+            results[arm]["recall_activity"] = dict(Counter(map(recall_activity, rows)))
+            results[arm]["sampling_seconds"] = (
+                sum(r["sampling_seconds"] for r in rows)
+                if all(r.get("recall_samples") is not None for r in rows)
+                else None
+            )
         if arm in ("sess", "obelisk") and rows:
             results[arm]["provider_setup_seconds"] = sum(
                 r["provider_setup_seconds"] for r in rows

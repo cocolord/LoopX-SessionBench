@@ -40,6 +40,8 @@ if (process.argv[2] === '--indexed') {
   console.log(JSON.stringify({index: {ok: build.ok, size: build.size, ms: build.ms}}));
 }
 
+// The operator samples this counter after a model batch. Never log arguments.
+let attempts = 0;
 createServer({allowHalfOpen: true}, socket => {
   let request = '';
   socket.setEncoding('utf8');
@@ -56,7 +58,8 @@ createServer({allowHalfOpen: true}, socket => {
     const {ok, output, size, ms} = prefix === null
       ? {ok: false, output: '', size: 0, ms: 0}
       : invoke(prefix + JSON.stringify(argv) + '}', 32768);
-    console.log(JSON.stringify({ok, size, ms}));
+    if (argv.length !== 1 || argv[0] !== '--help') attempts++;
+    console.log(JSON.stringify({ok, size, ms, attempts}));
     socket.end(JSON.stringify({ok, output}));
   });
 }).listen(7412, '127.0.0.1');

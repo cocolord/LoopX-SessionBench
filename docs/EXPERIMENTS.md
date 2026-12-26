@@ -41,6 +41,32 @@ The runner prepares sess and Obelisk before the brief. Only free and augmented s
 
 Each engineering arm gets 600 seconds and 40 terminal calls. The evidence arm gets 300 seconds and 20 calls. Both allow 40 seconds and 16,000 returned characters per call. A script can make many native requests. Keep provider limits and redactions. Record terminal calls separately from provider operations. The fixture projects text as user turns, so language, search and access patterns can transfer but real host tool metadata and live sync timing are missing.
 
+### Distinguish repeated calls from follow-up decisions
+
+One script can call `recall` hundreds of times. A model can also queue several
+shells before it sees any output. For the submitted tool and BM25,
+`flash_solver.py` samples a cumulative worker counter after the last shell
+from each model response. It counts attempts, including failures, except
+the exact `--help` invocation. No arguments or output are recorded by the
+counter. Setup probes and index creation are excluded.
+
+The paired report counts observed views by `recall_activity`:
+
+- `unused` and `help_only` separate no calls from help alone.
+- `one_batch` and `multiple_batches` count windows where the counter advanced.
+  Two calls in one script or two queued scripts share one window.
+- `incomplete` indicates a missing sample or unaccounted attempts.
+  `unobserved` means the operator did not supply model boundaries.
+
+Sampling takes time inside the solver budget. `sampling_seconds` is already
+included in solver time. Use the same frozen operator for all repetitions.
+Native sess, Obelisk and raw history have no worker counter. Leave their
+usage unknown. A path in a command does not establish access. Background
+processes and delayed logs can shift counts between windows. Repeated
+attempts alone cannot show that an earlier result changed the next query
+or improved the repair. Keep every assigned view in the outcome denominator.
+
+
 Report code regression, priority choice, both together, and both plus exact evidence. Compare state with other arms on the first three. Count a family only when both views succeed. Include failed runs in total cost per success. Record cached and uncached input, output, model time, grading time and any unavailable costs. Report public results as development diagnostics.
 
 ## Choose the product before the run
