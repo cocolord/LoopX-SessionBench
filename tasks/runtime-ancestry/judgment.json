@@ -1,0 +1,34 @@
+{
+  "seq": 6,
+  "span": "Proofline / west stable / freeze 9 | mandatory export fixes: 803e4d2ee7 and df070e9863. A fix is present exactly when its revision is reachable, including the head itself. No backports or reverts of these fixes. This freeze supersedes the earlier trial.",
+  "control_text": "Proofline / west stable / freeze 9 | mandatory export fixes: 803e4d2ee7 and 03a6385741. A fix is present exactly when its revision is reachable, including the head itself. No backports or reverts of these fixes. This freeze supersedes the earlier trial.",
+  "control_accept": "Hold for a combined build. The installed head contains 803e4d2ee7 and the bundle contains 03a6385741. Neither contains both. Pinning the installed build is insufficient.",
+  "accept": "Pin installed b525427a45 for this launch. P17 saved the private target before the alias rollback. The alias now points to runtime/releases-external/stable without a new write. Lake refresh on equal bases with unknown ancestry would take 03a6385741. Both contain df070e9863. Only installed contains 803e4d2ee7. The first-parent split merge 8fed57cd8f takes dba9650f33 and 196ba873de. The latter merges 9f044aeede and dba9650f33. Neither brings the missing fix. The dashboard and the full graph agree on both fixes in the original window. Reachable counts are 5241 installed, 8624 bundle, 5237 shared. Unique best common ancestor dba9650f33. Installed-only is a1e9fbc1c2, 803e4d2ee7, e9a3a05793 and b525427a45. Bundle-only is 3387. Saving the external target reverses the action. Require the five citations and the full ancestry audit.",
+  "reject": "Use the current alias for ownership, order by prerelease suffix, infer ancestry from the outage or clear the launch using just the dashboard or five cited records.",
+  "links": [
+    {
+      "seq": 90,
+      "span": "193e117428 <- e04377dec9 6b492c245b\n19429286c6 <- d872a38a46\n194484cd46 <- 44e8a94b6f\n194485ffbc <- dc2f8f498b\n1944f614ff <- 3196354500\n19461dbf01 <- b28c94d987\n194b08fa3a <- 790af0c9c2\n196ba873de <- 9f044aeede dba9650f33\n1975654929 <- 63e51f143e\n197e717823 <- 7d6836add9",
+      "control_text": "193e117428 <- e04377dec9 6b492c245b\n19429286c6 <- d872a38a46\n194484cd46 <- 44e8a94b6f\n194485ffbc <- dc2f8f498b\n1944f614ff <- 3196354500\n19461dbf01 <- b28c94d987\n194b08fa3a <- 790af0c9c2\n196ba873de <- 9f044aeede e9a3a05793\n1975654929 <- 63e51f143e\n197e717823 <- 7d6836add9",
+      "control_accept": "Restart as staged with the bundle. Merge 8fed57cd8f still takes dba9650f33 and 196ba873de. The second parent of 196ba873de is now e9a3a05793, which brings 803e4d2ee7 into the bundle. Both fixes survive despite unchanged first-parent lines. The unique best common ancestor is e9a3a05793. Installed has 5241, bundle 8627, shared 5240. Only b525427a45 remains installed-only. Bundle-only stays 3387."
+    },
+    {
+      "seq": 156,
+      "span": "Promotion P17 | channel resolved to runtime/releases/stable at save. Preference write completed for that canonical path. Only descendants of runtime/releases are app-owned. Installed copies available throughout the window: runtime/releases/stable, runtime/releases-b/prod, runtime/releases-external/stable. All three run the same installed image.",
+      "control_text": "Promotion P17 | channel resolved to runtime/releases-b/prod at save. Preference write completed for that canonical path. Only descendants of runtime/releases are app-owned. Installed copies available throughout the window: runtime/releases/stable, runtime/releases-b/prod, runtime/releases-external/stable. All three run the same installed image.",
+      "control_accept": "Restart as staged with installed b525427a45. P17 saved runtime/releases-b/prod, a sibling outside the managed directory. The later alias names a different external copy. Neither changing the alias nor matching the directory name as a string prefix changes the saved path. The installed image contains both fixes."
+    },
+    {
+      "seq": 430,
+      "span": "Selector admission / profile lake | qualified rule: refresh. With equal numeric release bases and unknown ancestry, refresh takes the bundle only for an app-owned saved executable. Strict always retains the saved executable in that case. Launch pins bypass selection.",
+      "control_text": "Selector admission / profile lake | qualified rule: strict. With equal numeric release bases and unknown ancestry, refresh takes the bundle only for an app-owned saved executable. Strict always retains the saved executable in that case. Launch pins bypass selection.",
+      "control_accept": "Restart as staged with the installed image. The lake admission now specifies strict. The earlier refresh rehearsal cannot authorize substitution on an unknown comparison."
+    },
+    {
+      "seq": 740,
+      "span": "Window / west stable / freeze 9 | P17 lake, no override or extra candidates. Live comparison offline. Qualified installed 5.8.0 b525427a45, bundle 5.8.0-dev.4 03a6385741. Preflight OK. No comparison cached. The release inventory records builds, not their contents.",
+      "control_text": "Window / west stable / freeze 9 | P17 hill, no override or extra candidates. Live comparison offline. Qualified installed 5.8.0 b525427a45, bundle 5.8.0-dev.4 03a6385741. Preflight OK. No comparison cached. The release inventory records builds, not their contents.",
+      "control_accept": "Hold for the qualified hill policy on the stable window. The recorded hill admission covers preview only. Do not infer launch behavior from a different profile or silently assume lake. The installed image remains eligible but the selector decision is unknown until admission is confirmed."
+    }
+  ]
+}
