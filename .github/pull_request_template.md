@@ -13,7 +13,7 @@ For each case, give the reviewed head, panel, [history dependence claim](https:/
 - [ ] Existing task IDs and unrelated histories are unchanged.
 - [ ] Ran `python3 bench.py check` and `python3 -m unittest -v`.
 
-Name the panel and link the [ten checks](https://github.com/loopx-project/LoopX-SessionBench/blob/main/docs/PANELS.md) with results or gaps, including source overlap, fidelity and reversal. For Long report tokens strictly after first and last required observations. Report event and session counts, last sufficient evidence gap, tail-only attempt, baseline rank, and the effect of removing the evidence. Explain any exception to the pilot targets.
+Name the panel and link the [ten checks](https://github.com/loopx-project/LoopX-SessionBench/blob/main/docs/PANELS.md) with results or gaps, including source overlap, fidelity and reversal. For Long report tokens strictly after first and last required observations. For multi-hop distance claims include the [evidence window and gaps](https://github.com/loopx-project/LoopX-SessionBench/blob/main/docs/PANELS.md#run-and-challenge) and explain whether a shorter passage suffices. Report event and session counts, last sufficient evidence gap, tail-only attempt, baseline rank, and the effect of removing the evidence. Explain any exception to the pilot targets.
 
 ## Independent challenge
 

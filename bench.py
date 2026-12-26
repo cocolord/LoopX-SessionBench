@@ -340,11 +340,17 @@ def word_5grams(history):
 
 def token_distances(history, marks, encode):
     sizes = [len(encode(row["text"])) for row in history]
+    ordered = sorted(marks)
+    first, last = ordered[0], ordered[-1]
     return dict(
         tokenizer="o200k_base",
         tokens=sum(sizes),
-        tokens_after_first=sum(sizes[min(marks) :]),
-        tokens_after_last=sum(sizes[max(marks) :]),
+        tokens_after_first=sum(sizes[first:]),
+        tokens_after_last=sum(sizes[last:]),
+        evidence_window_tokens=sum(sizes[first - 1 : last]),
+        tokens_between_marks=[
+            sum(sizes[left : right - 1]) for left, right in zip(ordered, ordered[1:])
+        ],
     )
 
 

@@ -58,6 +58,30 @@ class Panels(unittest.TestCase):
             (10, 7, 4),
         )
 
+    def test_evidence_window_excludes_background_and_keeps_zero_gaps(self):
+        history = [{"text": s} for s in ("pre", "ab", "c", "def", "gh", "i", "tail")]
+        # The primary mark comes last in time. Adjacent marks have no gap.
+        result = bench.token_distances(history, [6, 2, 3], list)
+        self.assertEqual(result["evidence_window_tokens"], 9)
+        self.assertEqual(result["tokens_between_marks"], [0, 5])
+        single = bench.token_distances(history, [4], list)
+        self.assertEqual(single["evidence_window_tokens"], 3)
+        self.assertEqual(single["tokens_between_marks"], [])
+
+    def test_equal_depth_can_hide_different_evidence_spacing(self):
+        history = [{"text": s} for s in ("a", "b", "x" * 100, "c", "d")]
+        early = bench.token_distances(history, [1, 2, 5], list)
+        late = bench.token_distances(history, [1, 4, 5], list)
+        for key in (
+            "tokens",
+            "tokens_after_first",
+            "tokens_after_last",
+            "evidence_window_tokens",
+        ):
+            self.assertEqual(early[key], late[key])
+        self.assertEqual(early["tokens_between_marks"], [0, 101])
+        self.assertEqual(late["tokens_between_marks"], [101, 0])
+
     def test_long_gate_and_competitor(self):
         with patch(
             "bench.metadata", return_value=self.meta(competing_seq=self.gold["seq"])
@@ -67,7 +91,9 @@ class Panels(unittest.TestCase):
         with (
             patch("bench.metadata", return_value=self.meta()),
             patch.dict("sys.modules", {"tiktoken": Mock()}),
-            patch("bench.token_distances", return_value=dict(tokens_after_first=131072)),
+            patch(
+                "bench.token_distances", return_value=dict(tokens_after_first=131072)
+            ),
         ):
             with self.assertRaisesRegex(ValueError, "last 100"):
                 bench.check(self.name, tokens=True)

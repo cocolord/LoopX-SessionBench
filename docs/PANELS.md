@@ -46,7 +46,15 @@ For Native use panel `native` and add `"redistribution": "cleared"` and a nonemp
 
 ## Run and challenge
 
-Use the trusted base runner in a disposable directory with the inspected task files. Plain check stays offline. For Long qualification install tiktoken 0.12.0 and cache o200k_base (initial setup may need network). The separate CI distance job runs the same check. Counts exclude metadata, separators and the handoff, encoding each event independently. Distances are strictly after the marked event.
+Use the trusted base runner in a disposable directory with the inspected task files. Plain check stays offline. For Long qualification install tiktoken 0.12.0 and cache o200k_base (initial setup may need network). The separate CI distance job runs the same check. Counts exclude metadata, separators and the handoff, encoding each event independently. Use the fields from `check --tokens` to separate distance to the handoff from spacing within the evidence.
+
+| Field | Count |
+| --- | --- |
+| `tokens_after_first`, `tokens_after_last` | Text strictly after the earliest or latest marked event through the cutoff. The Long length check still uses the first of these. |
+| `evidence_window_tokens` | Text from the start of the earliest marked event through the end of the latest, including both. With one mark this covers that event alone. |
+| `tokens_between_marks` | Text strictly between each successive pair of marked events in chronological order. Adjacent marks give a zero. One mark gives an empty list. |
+
+For example, five marks with gaps of `[90000, 0, 0, 0]` put four observations next to one another. Try reading that cluster alone, then remove the distant observation and check whether the correct action changes. Also look for later restatements. These counts describe the annotated locations. They cannot establish which observations a reader actually needs.
 
 ```sh
 python3 bench.py check --tokens
