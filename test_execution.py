@@ -5,18 +5,67 @@ import json
 import os
 from pathlib import Path
 import re
+import subprocess
 import tarfile
 import tempfile
 import unittest
 from xml.etree import ElementTree as ET
 
 import native
-from executable import CASES, views
+from executable import CASES, archive, archive_dependencies, git, views
 from execution import policies
 from execution.verify import check_gate, check_policy, read_submission
 
 
 class Delivery(unittest.TestCase):
+    def test_git_input_uses_the_tree_without_local_time_or_edits(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            subprocess.run(["git", "init", "-q", root], check=True)
+            path = root / "example"
+            path.write_text("original")
+            git(root, "add", "example")
+            tree = git(root, "write-tree").strip().decode()
+            path.write_text("later")
+            dest = root / "source.tar"
+            archive(root, tree, ["example"], dest)
+            with tarfile.open(dest) as package:
+                self.assertEqual(package.extractfile("example").read(), b"original")
+                self.assertEqual(package.getmember("example").mtime, 946684800)
+                self.assertNotIn("comment", package.pax_headers)
+
+    def test_dependency_inputs_omit_host_wrappers_and_preserve_changes(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            deps = root / "deps"
+            tools = deps / "bin"
+            tools.mkdir(parents=True)
+            info = deps / "tool.dist-info"
+            info.mkdir()
+            module = deps / "tool.py"
+            module.write_text("v1")
+            dest = root / "deps.tar"
+
+            def build(label):
+                (tools / "tool").write_text(f"#!{label}/python")
+                (info / "RECORD").write_text(f"bin/tool,{label},1\ntool.py,,2\n")
+                archive_dependencies(deps, dest)
+                return dest.read_bytes()
+
+            first = build("one")
+            module.chmod(0o600)
+            os.utime(module, (42, 42))
+            self.assertEqual(first, build("two"))
+            with tarfile.open(dest) as package:
+                self.assertNotIn("./bin/tool", package.getnames())
+                record = package.extractfile("./tool.dist-info/RECORD")
+                self.assertEqual(record.read().splitlines(), [b"tool.py,,2"])
+                for entry in package:
+                    self.assertEqual((entry.uid, entry.gid, entry.mtime), (0, 0, 0))
+                    self.assertFalse(entry.uname or entry.gname or entry.pax_headers)
+            module.write_text("v2")
+            self.assertNotEqual(first, build("two"))
+
     def test_drill_reports_share_format_with_other_tool_outputs(self):
         for family, case in CASES.items():
             pair, ids = views(case)

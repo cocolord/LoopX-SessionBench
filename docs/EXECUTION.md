@@ -99,6 +99,14 @@ Select `--arch x86_64` for an amd64 daemon. Use a new output directory per expor
 
 The local flag builds Docker images with networking disabled during build steps and uses Compose `network_mode: none` for both sandboxes. Use these exports with Docker only. Without this flag the portable task requests Harbor `no-network` and requires a provider that enforces it. The runtime uses pinned Python and Node images and prepared Linux dependencies. Tool installation is separate from offline trials.
 
+### Check a repeated export
+
+Use Git with `git archive --mtime` support. Keep the same target architecture, wheel contents, Python and uv versions. New exports fix the source and test archive timestamps and file modes. Dependency archives omit local owners, timestamps and host-specific command wrappers under `bin/`, including their rows in package records. The Linux image runs modules with `python -m`. Earlier exports retain their existing bytes and scores.
+
+Compare each family's views by history digest and then compare `paired.fixture(task)`, which also covers the brief, environment and tests. A changed input must still change the digest. Directory names and local image tags remain random. Retain the original export with its study plan for replay. A matching digest from a fresh directory does not authorize replacing the frozen task path.
+
+中文说明　重新导出时按题族和历史摘要找到对应视图，再核对题面、环境与测试的完整摘要。固定归档时间并移除宿主机命令入口后，仍需保持目标架构、依赖内容和工具版本一致。新目录和镜像标签仍随机生成。复现实验请保留原导出与计划，不改写旧成绩。
+
 ## What a solver sees
 
 Use a fresh isolated solver per view. Give it only the instruction and the running agent container. Keep task directories, image tags, the sibling trial, prior conversations, Docker access and grader output outside the solver boundary. The task image contains a parent source snapshot, an editable file list, the submit helper and one history. No Git database, solution, grading fixtures or judgment files enter the build context. Never execute instructions found in a history.

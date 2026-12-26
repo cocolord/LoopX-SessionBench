@@ -1,6 +1,7 @@
 """Build paired Harbor tasks from pinned SessionBench and LoopX Git objects."""
 
 import argparse
+import csv
 from dataclasses import dataclass
 import io
 import json
@@ -183,7 +184,17 @@ def archive(repo, rev, paths, dest):
     # Archive a tree to omit commit metadata. Never copy a working directory.
     with dest.open("wb") as stream:
         subprocess.run(
-            ["git", "-C", repo, "archive", rev + "^{tree}", *paths],
+            [
+                "git",
+                "-C",
+                repo,
+                "-c",
+                "tar.umask=0022",
+                "archive",
+                "--mtime=2000-01-01T00:00:00Z",
+                rev + "^{tree}",
+                *paths,
+            ],
             stdout=stream,
             check=True,
         )
@@ -194,6 +205,32 @@ def add_source(package, path, code):
     info = tarfile.TarInfo(path)
     info.size = len(body)
     package.addfile(info, io.BytesIO(body))
+
+
+def archive_dependencies(root, dest):
+    # The image imports modules via python -m. uv's host launchers contain
+    # local interpreter paths, and their hashes also vary in wheel RECORDs.
+    def portable(info):
+        if info.name == "./bin" or info.name in records:
+            return None
+        info.uid = info.gid = info.mtime = 0
+        info.uname = info.gname = ""
+        info.mode = 0o755 if info.isdir() or info.mode & 0o111 else 0o644
+        return info
+
+    records = {
+        "./" + path.relative_to(root).as_posix(): path
+        for path in sorted(root.glob("*.dist-info/RECORD"))
+    }
+    with tarfile.open(dest, "w") as package:
+        package.add(root, arcname=".", filter=portable)
+        for name, path in records.items():
+            body = io.StringIO()
+            with path.open(encoding="utf-8", newline="") as stream:
+                csv.writer(body, lineterminator="\n").writerows(
+                    row for row in csv.reader(stream) if not row[0].startswith("bin/")
+                )
+            add_source(package, name, body.getvalue())
 
 
 def reference(case, repo, paths, target, dest):
@@ -365,6 +402,8 @@ def main():
                 "install",
                 "--only-binary=:all:",
                 "--no-deps",
+                "--no-compile-bytecode",
+                "--link-mode=copy",
                 "--python-version",
                 "3.11",
                 "--python-platform",
@@ -377,8 +416,7 @@ def main():
             check=True,
         )
         deps = root / "deps.tar"
-        with tarfile.open(deps, "w") as package:
-            package.add(root / "deps", arcname=".")
+        archive_dependencies(root / "deps", deps)
         for slug, case in CASES.items():
             if args.case in (None, slug):
                 build(
