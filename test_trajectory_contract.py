@@ -105,6 +105,35 @@ class TrajectoryContractTests(unittest.TestCase):
         self.assertIn("bad_submission_files", field_errs)
         self.assertIn("bad_submission_exit_code", field_errs)
 
+    def test_native_submission_rejects_renamed_tool_and_missing_receipts(self) -> None:
+        renamed = _load_fixture("valid_native_canonical.json")[0]
+        renamed["tools"][0]["function"]["name"] = "terminal"
+        for m in renamed["messages"]:
+            if m.get("role") == "assistant" and m.get("tool_calls"):
+                for call in m["tool_calls"]:
+                    call["function"]["name"] = "terminal"
+            elif m.get("role") == "tool":
+                m["name"] = "terminal"
+        # Keeping receipts still fails because no supported execution tool is declared.
+        kept_errs = tc.validate_record(renamed)
+        self.assertIn("missing_supported_execution_tool:shell", kept_errs)
+        # Dropping receipts must also fail unconditionally under require_native_submission=True.
+        del renamed["verification"]["gate"]
+        del renamed["verification"]["submission"]
+        dropped_errs = tc.validate_record(renamed)
+        self.assertIn("missing_supported_execution_tool:shell", dropped_errs)
+        self.assertIn("missing_verification_gate", dropped_errs)
+        self.assertIn("missing_verification_submission", dropped_errs)
+
+    def test_reused_completed_tool_call_id_rejected(self) -> None:
+        reused = _load_fixture("valid_native_canonical.json")[0]
+        reused["messages"][2]["tool_calls"][0]["id"] = "call_2"
+        reused["messages"][3]["tool_call_id"] = "call_2"
+        errs = tc.validate_record(reused)
+        self.assertIn("duplicate_tool_call_id@4:call_2", errs)
+        self.assertIn("non_unique_gate_tool_call_id", errs)
+        self.assertIn("non_unique_submission_tool_call_id", errs)
+
     def test_shell_action_helpers_distinguish_echo_from_real_actions(self) -> None:
         self.assertFalse(tc._script_writes_gate_json("echo gate.json submit.py"))
         self.assertFalse(tc._script_writes_gate_json("echo 'x > gate.json'"))

@@ -483,6 +483,7 @@ def _validate_submission_receipts(
     ver: dict[str, Any],
     shell_calls: dict[str, dict[str, str]],
     tool_exit_codes: dict[str, int | None],
+    duplicate_tool_call_ids: set[str],
 ) -> list[str]:
     errs: list[str] = []
 
@@ -504,6 +505,8 @@ def _validate_submission_receipts(
         if not isinstance(gtid, str) or gtid not in shell_calls:
             errs.append("missing_or_unknown_gate_tool_call_id")
         else:
+            if gtid in duplicate_tool_call_ids:
+                errs.append("non_unique_gate_tool_call_id")
             call_info = shell_calls[gtid]
             gs_sha = gate.get("script_sha256")
             if not isinstance(gs_sha, str) or not SHA256_HEX_RE.match(gs_sha) or gs_sha != call_info["script_sha256"]:
@@ -531,6 +534,8 @@ def _validate_submission_receipts(
         if not isinstance(stid, str) or stid not in shell_calls:
             errs.append("missing_or_unknown_submission_tool_call_id")
         else:
+            if stid in duplicate_tool_call_ids:
+                errs.append("non_unique_submission_tool_call_id")
             call_info = shell_calls[stid]
             ss_sha = sub.get("script_sha256")
             if not isinstance(ss_sha, str) or not SHA256_HEX_RE.match(ss_sha) or ss_sha != call_info["script_sha256"]:
@@ -632,6 +637,8 @@ def validate_record(
         errs.append("bad_user_message")
 
     pending_ids: set[str] = set()
+    seen_tool_call_ids: set[str] = set()
+    duplicate_tool_call_ids: set[str] = set()
     shell_calls: dict[str, dict[str, str]] = {}
     tool_exit_codes: dict[str, int | None] = {}
     for idx, m in enumerate(msgs):
@@ -661,9 +668,11 @@ def validate_record(
                 tname = str(fn.get("name") or "")
                 if not tid:
                     errs.append(f"missing_tool_call_id@{idx}")
-                elif tid in pending_ids:
+                elif tid in seen_tool_call_ids:
                     errs.append(f"duplicate_tool_call_id@{idx}:{tid}")
+                    duplicate_tool_call_ids.add(tid)
                 else:
+                    seen_tool_call_ids.add(tid)
                     pending_ids.add(tid)
                 if declared_tools and tname not in declared_tools:
                     errs.append(f"undeclared_tool@{idx}:{tname}")
@@ -684,7 +693,7 @@ def validate_record(
                     trunc = check_command_truncation(script)
                     if trunc:
                         errs.append(f"input_truncated@{idx}:{trunc}")
-                    if tid:
+                    if tid and tid not in duplicate_tool_call_ids and tid not in shell_calls:
                         shell_calls[tid] = {
                             "script": script,
                             "script_sha256": sha256_bytes(script.encode("utf-8")),
@@ -700,7 +709,7 @@ def validate_record(
             if clip_err:
                 errs.append(f"output_clipped@{idx}:{clip_err}")
             obj, _ = _parse_tool_output(content_str)
-            if isinstance(obj, dict) and tid:
+            if isinstance(obj, dict) and tid and tid not in duplicate_tool_call_ids:
                 rc = obj.get("exit_code")
                 tool_exit_codes[tid] = rc if _is_exact_int(rc) else None
 
@@ -709,8 +718,13 @@ def validate_record(
     if not isinstance(msgs[-1], dict) or msgs[-1].get("role") != "assistant":
         errs.append("does_not_end_with_assistant")
 
-    if require_native_submission and "shell" in declared_tools and ver_dict is not None:
-        errs.extend(_validate_submission_receipts(rec, ver_dict, shell_calls, tool_exit_codes))
+    if require_native_submission:
+        if "shell" not in declared_tools:
+            errs.append("missing_supported_execution_tool:shell")
+        if ver_dict is not None:
+            errs.extend(
+                _validate_submission_receipts(rec, ver_dict, shell_calls, tool_exit_codes, duplicate_tool_call_ids)
+            )
 
     # 5. Privacy & secret boundary across the entire record
     blob = json.dumps(rec, ensure_ascii=False)
