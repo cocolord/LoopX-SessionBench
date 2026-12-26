@@ -13,8 +13,9 @@ import collections
 import hashlib
 import json
 import os
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 import re
+import shlex
 import shutil
 import subprocess
 from tempfile import TemporaryDirectory
@@ -55,6 +56,14 @@ TOKEN_ACCOUNTING_INT_KEYS = (
     "thinking_tokens",
     "total_tokens",
 )
+TOKEN_ACCOUNTING_STATUSES = ("measured", "incomplete", "unavailable")
+SHA256_HEX_RE = re.compile(r"^[0-9a-f]{64}$")
+ENV_ASSIGN_RE = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*=")
+NON_EXEC_BUILTINS = {"echo", "printf", ":", "true", "false"}
+PYTHON_RUNNERS = {"python", "python3"}
+SCRIPT_RUNNERS = {"python", "python3", "uv", "sh", "bash"}
+PYTHON_WRITE_RE = re.compile(r"(?:\bopen\s*\(|\.write_text\s*\(|\.write_bytes\s*\(|\bjson\.dump\s*\()")
+GATE_JSON_UNQUOTED_REDIR_RE = re.compile(r"(?:^|[^0-9])>{1,2}\s*(?:'(?:\./)?gate\.json'|\"(?:\./)?gate\.json\"|(?:\./)?gate\.json)(?=\s|$|[;&|)])")
 
 SECRET_RE = re.compile(
     r"(sk-or-v1-[A-Za-z0-9]{16,}|hf_[A-Za-z0-9]{20,}|ghp_[A-Za-z0-9]{20,}|"
@@ -93,6 +102,246 @@ def sha256_file(path: Path) -> str:
     return h.hexdigest()
 
 
+def _is_exact_int(value: Any) -> bool:
+    return type(value) is int
+
+
+def _is_safe_relative_path(value: Any) -> bool:
+    if not isinstance(value, str):
+        return False
+    s = value.strip()
+    if not s or s.startswith("/"):
+        return False
+    if "\\" in s:
+        return False
+    parts = PurePosixPath(s).parts
+    if not parts or any(p in ("..", "") for p in parts):
+        return False
+    return True
+
+
+def _split_shell_segments(script: str) -> list[str]:
+    """Split a shell script on unquoted &&, ||, ;, newlines, and |."""
+    segments: list[str] = []
+    buf: list[str] = []
+    quote: str | None = None
+    escaped = False
+    i = 0
+    n = len(script)
+    while i < n:
+        ch = script[i]
+        if escaped:
+            buf.append(ch)
+            escaped = False
+            i += 1
+            continue
+        if ch == "\\" and quote != "'":
+            buf.append(ch)
+            escaped = True
+            i += 1
+            continue
+        if quote is not None:
+            buf.append(ch)
+            if ch == quote:
+                quote = None
+            i += 1
+            continue
+        if ch in ("'", '"'):
+            quote = ch
+            buf.append(ch)
+            i += 1
+            continue
+        if ch in (";", "\n"):
+            seg = "".join(buf).strip()
+            if seg:
+                segments.append(seg)
+            buf = []
+            i += 1
+            continue
+        if ch in ("&", "|"):
+            seg = "".join(buf).strip()
+            if seg:
+                segments.append(seg)
+            buf = []
+            if i + 1 < n and script[i + 1] == ch:
+                i += 2
+            else:
+                i += 1
+            continue
+        buf.append(ch)
+        i += 1
+    seg = "".join(buf).strip()
+    if seg:
+        segments.append(seg)
+    return segments
+
+
+def _strip_unquoted_redirections(segment: str) -> str:
+    """Mask quoted strings when checking unquoted shell redirections."""
+    out: list[str] = []
+    quote: str | None = None
+    escaped = False
+    for ch in segment:
+        if escaped:
+            out.append(" " if quote is not None else ch)
+            escaped = False
+            continue
+        if ch == "\\" and quote != "'":
+            out.append(" " if quote is not None else ch)
+            escaped = True
+            continue
+        if quote is not None:
+            if ch == quote:
+                quote = None
+                out.append(ch)
+            else:
+                out.append(" ")
+            continue
+        if ch in ("'", '"'):
+            quote = ch
+        out.append(ch)
+    return "".join(out)
+
+
+def _strip_env_prefix(tokens: list[str]) -> list[str]:
+    idx = 0
+    while idx < len(tokens):
+        tok = tokens[idx]
+        if tok == "env":
+            idx += 1
+            continue
+        if ENV_ASSIGN_RE.match(tok):
+            idx += 1
+            continue
+        break
+    return tokens[idx:]
+
+
+def _basename_lower(token: str) -> str:
+    return PurePosixPath(token).name.lower()
+
+
+def _is_gate_json_target(token: str) -> bool:
+    norm = token.strip()
+    return norm in ("gate.json", "./gate.json")
+
+
+def _is_submit_py_target(token: str) -> bool:
+    norm = token.strip()
+    return norm == "submit.py" or norm.endswith("/submit.py")
+
+
+def _has_unquoted_gate_redir(segment: str) -> bool:
+    if not GATE_JSON_UNQUOTED_REDIR_RE.search(segment):
+        return False
+    masked = _strip_unquoted_redirections(segment)
+    for m in GATE_JSON_UNQUOTED_REDIR_RE.finditer(segment):
+        prefix = masked[m.start() : min(m.start() + 3, len(masked))]
+        if ">" in prefix:
+            return True
+    return False
+
+
+def _script_writes_gate_json(script: str) -> bool:
+    """Return True only when script appears to write/create gate.json, not merely echo its name."""
+    if not isinstance(script, str) or not script.strip():
+        return False
+    for seg in _split_shell_segments(script):
+        if _has_unquoted_gate_redir(seg):
+            return True
+        try:
+            tokens = _strip_env_prefix(shlex.split(seg, posix=True))
+        except ValueError:
+            continue
+        if not tokens:
+            continue
+        cmd = _basename_lower(tokens[0])
+        if cmd in NON_EXEC_BUILTINS:
+            continue
+        args = tokens[1:]
+        if cmd == "tee":
+            if any(_is_gate_json_target(a) for a in args if not a.startswith("-")):
+                return True
+        elif cmd in ("cp", "mv"):
+            positional = [a for a in args if not a.startswith("-")]
+            if len(positional) >= 2 and _is_gate_json_target(positional[-1]):
+                return True
+        elif cmd in PYTHON_RUNNERS:
+            if "-c" in args:
+                c_idx = args.index("-c")
+                if c_idx + 1 < len(args):
+                    code = args[c_idx + 1]
+                    if "gate.json" in code and PYTHON_WRITE_RE.search(code):
+                        return True
+            elif "gate.json" in script and PYTHON_WRITE_RE.search(script) and ("<<" in seg or "<<-" in seg):
+                return True
+    return False
+
+
+def _script_executes_submit_py(script: str) -> bool:
+    """Return True only when a shell segment actually invokes submit.py, not merely echo/printf."""
+    if not isinstance(script, str) or not script.strip():
+        return False
+    for seg in _split_shell_segments(script):
+        try:
+            tokens = _strip_env_prefix(shlex.split(seg, posix=True))
+        except ValueError:
+            continue
+        if not tokens:
+            continue
+        cmd = _basename_lower(tokens[0])
+        if cmd in NON_EXEC_BUILTINS:
+            continue
+        if _is_submit_py_target(tokens[0]):
+            return True
+        if cmd in SCRIPT_RUNNERS:
+            args = tokens[1:]
+            if cmd in PYTHON_RUNNERS and "-c" in args:
+                continue
+            if cmd == "uv":
+                if any(_is_submit_py_target(a) for a in args):
+                    return True
+            else:
+                for a in args:
+                    if a.startswith("-"):
+                        continue
+                    if _is_submit_py_target(a):
+                        return True
+                    break
+    return False
+
+
+def inspect_submission_diagnostics(rec: dict[str, Any]) -> dict[str, bool]:
+    """Diagnostic-only filename substring scan. Never sufficient for admission."""
+    mentions_gate = False
+    mentions_submit = False
+    msgs = rec.get("messages") if isinstance(rec, dict) else None
+    if isinstance(msgs, list):
+        for m in msgs:
+            if not isinstance(m, dict) or m.get("role") != "assistant":
+                continue
+            tcs = m.get("tool_calls")
+            if not isinstance(tcs, list):
+                continue
+            for tc in tcs:
+                if not isinstance(tc, dict):
+                    continue
+                fn = tc.get("function")
+                if not isinstance(fn, dict) or fn.get("name") != "shell":
+                    continue
+                raw_args = fn.get("arguments")
+                try:
+                    obj = json.loads(raw_args) if isinstance(raw_args, str) else raw_args
+                except Exception:
+                    continue
+                if isinstance(obj, dict) and isinstance(obj.get("script"), str):
+                    if "gate.json" in obj["script"]:
+                        mentions_gate = True
+                    if "submit.py" in obj["script"]:
+                        mentions_submit = True
+    return {"mentions_gate_json": mentions_gate, "mentions_submit_py": mentions_submit}
+
+
 def check_command_truncation(cmd: str) -> str | None:
     """Detect empty commands, trailing ellipsis (e.g. 512-char CLI display cap), or unclosed heredocs."""
     s = (cmd or "").rstrip()
@@ -109,13 +358,20 @@ def check_command_truncation(cmd: str) -> str | None:
     return None
 
 
-def check_output_clipping(tool_content_str: str, *, clip_threshold: int = 15950) -> str | None:
+def _parse_tool_output(tool_content_str: str) -> tuple[dict[str, Any] | None, str | None]:
     try:
         obj = json.loads(tool_content_str)
-    except json.JSONDecodeError:
-        return "non_json_tool_output"
+    except (json.JSONDecodeError, TypeError):
+        return None, "non_json_tool_output"
     if not isinstance(obj, dict) or "output" not in obj:
-        return "missing_output_field"
+        return None, "missing_output_field"
+    return obj, None
+
+
+def check_output_clipping(tool_content_str: str, *, clip_threshold: int = 15950) -> str | None:
+    obj, parse_err = _parse_tool_output(tool_content_str)
+    if parse_err is not None or obj is None:
+        return parse_err
     if obj.get("truncated") is True:
         return "output_marked_truncated"
     out = str(obj.get("output") or "")
@@ -133,10 +389,165 @@ def static_safety_check(script: str) -> list[str]:
     return hits
 
 
-def validate_record(
+def is_complete_token_accounting(ta: Any) -> bool:
+    """Return True only when token_accounting is a measured dict with all 5 nonnegative integer counters."""
+    if not isinstance(ta, dict):
+        return False
+    status = ta.get("status", "measured")
+    if status != "measured":
+        return False
+    for tk in TOKEN_ACCOUNTING_INT_KEYS:
+        if tk not in ta or not _is_exact_int(ta[tk]) or ta[tk] < 0:
+            return False
+    return True
+
+
+def summarize_token_accounting(rows: list[Any]) -> dict[str, Any]:
+    """Aggregate costs strictly across complete measured records; exclude unknown/incomplete rows."""
+    measured_count = 0
+    excluded_count = 0
+    excluded_reasons: collections.Counter[str] = collections.Counter()
+    totals = {tk: 0 for tk in TOKEN_ACCOUNTING_INT_KEYS}
+
+    for r in rows:
+        if not isinstance(r, dict):
+            excluded_count += 1
+            excluded_reasons["record_not_dict"] += 1
+            continue
+        ta = r.get("token_accounting")
+        if is_complete_token_accounting(ta):
+            measured_count += 1
+            for tk in TOKEN_ACCOUNTING_INT_KEYS:
+                totals[tk] += ta[tk]
+        else:
+            excluded_count += 1
+            if not isinstance(ta, dict):
+                excluded_reasons["missing_or_invalid_token_accounting"] += 1
+            else:
+                status = ta.get("status", "measured")
+                if status in ("incomplete", "unavailable"):
+                    excluded_reasons[status] += 1
+                elif status not in TOKEN_ACCOUNTING_STATUSES:
+                    excluded_reasons["invalid_status"] += 1
+                else:
+                    excluded_reasons["missing_or_invalid_counters"] += 1
+
+    means = {
+        tk: (round(totals[tk] / measured_count, 2) if measured_count else None)
+        for tk in TOKEN_ACCOUNTING_INT_KEYS
+    }
+    return {
+        "total_records": len(rows),
+        "measured_records": measured_count,
+        "excluded_incomplete_records": excluded_count,
+        "complete_cost_coverage": excluded_count == 0,
+        "excluded_reasons": dict(excluded_reasons),
+        "totals": totals if measured_count else None,
+        "means": means if measured_count else None,
+    }
+
+
+def _validate_token_accounting(rec: dict[str, Any], *, allow_incomplete_token_accounting: bool) -> list[str]:
+    errs: list[str] = []
+    if "token_accounting" not in rec:
+        return ["missing_field:token_accounting"]
+    ta = rec.get("token_accounting")
+    if not isinstance(ta, dict):
+        return ["bad_token_accounting_type"]
+
+    status = ta.get("status", "measured")
+    if not isinstance(status, str) or status not in TOKEN_ACCOUNTING_STATUSES:
+        errs.append(f"bad_token_accounting_status:{status}")
+        return errs
+
+    if status == "measured":
+        for tk in TOKEN_ACCOUNTING_INT_KEYS:
+            if tk not in ta:
+                errs.append(f"missing_token_accounting_counter:{tk}")
+            elif not _is_exact_int(ta[tk]) or ta[tk] < 0:
+                errs.append(f"bad_token_accounting_value:{tk}")
+    else:
+        reason = ta.get("reason")
+        if not isinstance(reason, str) or not reason.strip():
+            errs.append("missing_token_accounting_incomplete_reason")
+        for tk in TOKEN_ACCOUNTING_INT_KEYS:
+            if tk in ta and ta[tk] is not None and (not _is_exact_int(ta[tk]) or ta[tk] < 0):
+                errs.append(f"bad_token_accounting_value:{tk}")
+        if not allow_incomplete_token_accounting:
+            errs.append("incomplete_token_accounting_not_allowed")
+    return errs
+
+
+def _validate_submission_receipts(
     rec: dict[str, Any],
+    ver: dict[str, Any],
+    shell_calls: dict[str, dict[str, str]],
+    tool_exit_codes: dict[str, int | None],
+) -> list[str]:
+    errs: list[str] = []
+
+    gate = ver.get("gate")
+    if "gate" not in ver:
+        errs.append("missing_verification_gate")
+    elif not isinstance(gate, dict):
+        errs.append("bad_verification_gate_type")
+    else:
+        if not isinstance(gate.get("target"), str) or gate.get("target") != rec.get("target"):
+            errs.append("gate_target_mismatch")
+        ev = gate.get("evidence")
+        if not isinstance(ev, list) or not ev or not all(_is_exact_int(x) and x > 0 for x in ev):
+            errs.append("bad_gate_evidence")
+        gsha = gate.get("sha256")
+        if not isinstance(gsha, str) or not SHA256_HEX_RE.match(gsha):
+            errs.append("bad_gate_sha256")
+        gtid = gate.get("tool_call_id")
+        if not isinstance(gtid, str) or gtid not in shell_calls:
+            errs.append("missing_or_unknown_gate_tool_call_id")
+        else:
+            call_info = shell_calls[gtid]
+            gs_sha = gate.get("script_sha256")
+            if not isinstance(gs_sha, str) or not SHA256_HEX_RE.match(gs_sha) or gs_sha != call_info["script_sha256"]:
+                errs.append("gate_receipt_script_sha256_mismatch")
+            if tool_exit_codes.get(gtid) != 0:
+                errs.append("gate_tool_exit_nonzero")
+            if not _script_writes_gate_json(call_info["script"]):
+                errs.append("gate_action_not_a_write")
+
+    sub = ver.get("submission")
+    if "submission" not in ver:
+        errs.append("missing_verification_submission")
+    elif not isinstance(sub, dict):
+        errs.append("bad_verification_submission_type")
+    else:
+        ssha = sub.get("sha256")
+        if not isinstance(ssha, str) or not SHA256_HEX_RE.match(ssha):
+            errs.append("bad_submission_sha256")
+        files = sub.get("files")
+        if not isinstance(files, list) or not files or not all(_is_safe_relative_path(f) for f in files):
+            errs.append("bad_submission_files")
+        if not _is_exact_int(sub.get("exit_code")) or sub.get("exit_code") != 0:
+            errs.append("bad_submission_exit_code")
+        stid = sub.get("tool_call_id")
+        if not isinstance(stid, str) or stid not in shell_calls:
+            errs.append("missing_or_unknown_submission_tool_call_id")
+        else:
+            call_info = shell_calls[stid]
+            ss_sha = sub.get("script_sha256")
+            if not isinstance(ss_sha, str) or not SHA256_HEX_RE.match(ss_sha) or ss_sha != call_info["script_sha256"]:
+                errs.append("submission_receipt_script_sha256_mismatch")
+            if tool_exit_codes.get(stid) != 0:
+                errs.append("submission_tool_exit_nonzero")
+            if not _script_executes_submit_py(call_info["script"]):
+                errs.append("submission_action_not_executable")
+
+    return errs
+
+
+def validate_record(
+    rec: Any,
     *,
     require_native_submission: bool = True,
+    allow_incomplete_token_accounting: bool = False,
     clip_threshold: int = 15950,
 ) -> list[str]:
     """Validate one model-agnostic canonical trajectory record. Returns list of error codes."""
@@ -163,18 +574,21 @@ def validate_record(
     elif "provenance" in rec:
         errs.append("bad_provenance_type")
 
-    ta = rec.get("token_accounting")
-    if ta is not None:
-        if not isinstance(ta, dict):
-            errs.append("bad_token_accounting_type")
-        else:
-            for tk in TOKEN_ACCOUNTING_INT_KEYS:
-                if tk in ta and (type(ta[tk]) is not int or ta[tk] < 0):
-                    errs.append(f"bad_token_accounting_value:{tk}")
+    if "reasoning_traces" in rec and not isinstance(rec.get("reasoning_traces"), list):
+        errs.append("bad_reasoning_traces_type")
+
+    errs.extend(_validate_token_accounting(rec, allow_incomplete_token_accounting=allow_incomplete_token_accounting))
 
     ver = rec.get("verification")
+    ver_dict: dict[str, Any] | None = None
     if isinstance(ver, dict):
-        checks = ver.get("checks") or {}
+        ver_dict = ver
+        raw_checks = ver.get("checks")
+        if raw_checks is not None and not isinstance(raw_checks, dict):
+            errs.append("bad_verification_checks_type")
+            checks: dict[str, Any] = {}
+        else:
+            checks = raw_checks or {}
         if require_native_submission:
             for ck in ("regression", "behavior", "canary", "evidence", "full"):
                 if checks.get(ck) is not True:
@@ -185,31 +599,45 @@ def validate_record(
         errs.append("bad_verification_type")
 
     # 3. Declared tools
-    tools = rec.get("tools") or []
+    raw_tools = rec.get("tools")
     declared_tools: set[str] = set()
-    if isinstance(tools, list):
-        for t in tools:
-            fn = (t or {}).get("function") or {}
+    if isinstance(raw_tools, list):
+        for t_idx, t in enumerate(raw_tools):
+            if not isinstance(t, dict):
+                errs.append(f"bad_tool_def_type@{t_idx}")
+                continue
+            fn = t.get("function")
+            if not isinstance(fn, dict):
+                errs.append(f"bad_tool_def_function_type@{t_idx}")
+                continue
             if fn.get("name"):
                 declared_tools.add(str(fn["name"]))
+    elif "tools" in rec:
+        errs.append("bad_tools_type")
     if not declared_tools:
         errs.append("no_declared_tools")
 
     # 4. Messages structure, tool pairing, input truncation, output clipping, model-specific markers
     msgs = rec.get("messages")
-    if not isinstance(msgs, list) or len(msgs) < 4:
+    if not isinstance(msgs, list):
+        errs.append("bad_messages_type")
+        return errs
+    if len(msgs) < 4:
         errs.append("too_few_messages")
         return errs
 
-    if msgs[0].get("role") != "system" or not str(msgs[0].get("content") or "").strip():
+    if not isinstance(msgs[0], dict) or msgs[0].get("role") != "system" or not str(msgs[0].get("content") or "").strip():
         errs.append("bad_system_message")
-    if msgs[1].get("role") != "user" or not str(msgs[1].get("content") or "").strip():
+    if not isinstance(msgs[1], dict) or msgs[1].get("role") != "user" or not str(msgs[1].get("content") or "").strip():
         errs.append("bad_user_message")
 
     pending_ids: set[str] = set()
-    has_submit = False
-    has_gate = False
+    shell_calls: dict[str, dict[str, str]] = {}
+    tool_exit_codes: dict[str, int | None] = {}
     for idx, m in enumerate(msgs):
+        if not isinstance(m, dict):
+            errs.append(f"bad_message_type@{idx}")
+            continue
         role = m.get("role")
         content = m.get("content")
         if isinstance(content, str):
@@ -217,13 +645,19 @@ def validate_record(
                 if mk in content:
                     errs.append(f"model_specific_marker@{idx}:{mk}")
         if role == "assistant":
-            tcs = m.get("tool_calls") or []
-            if tcs and not isinstance(tcs, list):
+            raw_tcs = m.get("tool_calls")
+            if raw_tcs is not None and not isinstance(raw_tcs, list):
                 errs.append(f"bad_tool_calls@{idx}")
                 continue
-            for tc in tcs:
+            for tc_idx, tc in enumerate(raw_tcs or []):
+                if not isinstance(tc, dict):
+                    errs.append(f"bad_tool_call_type@{idx}:{tc_idx}")
+                    continue
+                fn = tc.get("function")
+                if not isinstance(fn, dict):
+                    errs.append(f"bad_tool_function_type@{idx}:{tc_idx}")
+                    continue
                 tid = str(tc.get("id") or "")
-                fn = tc.get("function") or {}
                 tname = str(fn.get("name") or "")
                 if not tid:
                     errs.append(f"missing_tool_call_id@{idx}")
@@ -250,29 +684,33 @@ def validate_record(
                     trunc = check_command_truncation(script)
                     if trunc:
                         errs.append(f"input_truncated@{idx}:{trunc}")
-                    if "submit.py" in script:
-                        has_submit = True
-                    if "gate.json" in script:
-                        has_gate = True
+                    if tid:
+                        shell_calls[tid] = {
+                            "script": script,
+                            "script_sha256": sha256_bytes(script.encode("utf-8")),
+                        }
         elif role == "tool":
             tid = str(m.get("tool_call_id") or "")
             if tid not in pending_ids:
                 errs.append(f"orphan_tool_call_id@{idx}:{tid}")
             else:
                 pending_ids.discard(tid)
-            clip_err = check_output_clipping(str(content or ""), clip_threshold=clip_threshold)
+            content_str = content if isinstance(content, str) else json.dumps(content, ensure_ascii=False)
+            clip_err = check_output_clipping(content_str, clip_threshold=clip_threshold)
             if clip_err:
                 errs.append(f"output_clipped@{idx}:{clip_err}")
+            obj, _ = _parse_tool_output(content_str)
+            if isinstance(obj, dict) and tid:
+                rc = obj.get("exit_code")
+                tool_exit_codes[tid] = rc if _is_exact_int(rc) else None
 
     if pending_ids:
         errs.append(f"unanswered_tool_calls:{len(pending_ids)}")
-    if msgs[-1].get("role") != "assistant":
+    if not isinstance(msgs[-1], dict) or msgs[-1].get("role") != "assistant":
         errs.append("does_not_end_with_assistant")
-    if require_native_submission and "shell" in declared_tools:
-        if not has_gate:
-            errs.append("missing_gate_json_action")
-        if not has_submit:
-            errs.append("missing_submit_py_action")
+
+    if require_native_submission and "shell" in declared_tools and ver_dict is not None:
+        errs.extend(_validate_submission_receipts(rec, ver_dict, shell_calls, tool_exit_codes))
 
     # 5. Privacy & secret boundary across the entire record
     blob = json.dumps(rec, ensure_ascii=False)
@@ -284,19 +722,23 @@ def validate_record(
     return errs
 
 
-def audit_splits(train_rows: list[dict[str, Any]], valid_rows: list[dict[str, Any]]) -> dict[str, Any]:
-    """Audit pair-level split isolation plus teacher/source skew and pair completeness."""
-    train_pairs = {str(r.get("pair") or "") for r in train_rows}
-    valid_pairs = {str(r.get("pair") or "") for r in valid_rows}
+def audit_splits(train_rows: list[Any], valid_rows: list[Any]) -> dict[str, Any]:
+    """Audit pair-level split isolation plus teacher/source skew, pair completeness, and cost coverage."""
+    train_pairs = {str(r.get("pair") or "") for r in train_rows if isinstance(r, dict)}
+    valid_pairs = {str(r.get("pair") or "") for r in valid_rows if isinstance(r, dict)}
     overlap = sorted(p for p in (train_pairs & valid_pairs) if p)
 
-    def _stats(rows: list[dict[str, Any]]) -> dict[str, Any]:
+    def _stats(rows: list[Any]) -> dict[str, Any]:
         by_pair: dict[str, set[str]] = collections.defaultdict(set)
         teachers = collections.Counter()
         sources = collections.Counter()
         for r in rows:
+            if not isinstance(r, dict):
+                teachers["invalid_record"] += 1
+                sources["invalid_record"] += 1
+                continue
             by_pair[str(r.get("pair") or "")].add(str(r.get("target") or ""))
-            prov = r.get("provenance") or {}
+            prov = r.get("provenance") if isinstance(r.get("provenance"), dict) else {}
             teachers[str(prov.get("teacher_model") or "unknown")] += 1
             sources[str(prov.get("source_run") or "unknown")] += 1
         top_share = round(teachers.most_common(1)[0][1] / len(rows), 4) if rows else 0.0
@@ -309,6 +751,7 @@ def audit_splits(train_rows: list[dict[str, Any]], valid_rows: list[dict[str, An
             "by_source_run": dict(sources),
             "top_teacher_share": top_share,
             "single_teacher_dominated": top_share >= 0.8 and len(rows) >= 5,
+            "token_accounting": summarize_token_accounting(rows),
         }
 
     return {
@@ -321,71 +764,128 @@ def audit_splits(train_rows: list[dict[str, Any]], valid_rows: list[dict[str, An
 
 
 def export_canonical(
-    raw_rows: list[dict[str, Any]],
+    raw_rows: list[Any],
     *,
     system_prompt: str | None = None,
     require_native_submission: bool = True,
+    allow_incomplete_token_accounting: bool = False,
 ) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
     """Deterministically normalize raw tool-call records into canonical v1 schema, rejecting invalid rows."""
     accepted: list[dict[str, Any]] = []
     rejected: list[dict[str, Any]] = []
     for i, r in enumerate(raw_rows):
-        msgs = []
-        for m in r.get("messages") or []:
-            role = m.get("role")
-            if role == "system" and system_prompt is not None:
-                continue
-            mm = dict(m)
-            if role == "assistant" and mm.get("tool_calls"):
-                norm_tcs = []
-                for tc in mm["tool_calls"]:
-                    fn = dict(tc.get("function") or {})
-                    if not isinstance(fn.get("arguments"), str):
-                        fn["arguments"] = json.dumps(fn.get("arguments") or {}, ensure_ascii=False)
-                    norm_tcs.append({"id": str(tc.get("id") or ""), "type": "function", "function": fn})
-                mm["tool_calls"] = norm_tcs
-            msgs.append(mm)
-        if system_prompt is not None:
-            msgs.insert(0, {"role": "system", "content": system_prompt})
+        if not isinstance(r, dict):
+            rejected.append({"index": i, "pair": None, "target": None, "errors": ["record_not_dict"]})
+            continue
 
-        rec = {
+        raw_msgs = r.get("messages")
+        norm_msgs: Any
+        if isinstance(raw_msgs, list):
+            msgs_out: list[Any] = []
+            for m in raw_msgs:
+                if not isinstance(m, dict):
+                    msgs_out.append(m)
+                    continue
+                role = m.get("role")
+                if role == "system" and system_prompt is not None:
+                    continue
+                mm = dict(m)
+                raw_tcs = mm.get("tool_calls")
+                if role == "assistant" and isinstance(raw_tcs, list):
+                    norm_tcs: list[Any] = []
+                    for tc in raw_tcs:
+                        if not isinstance(tc, dict):
+                            norm_tcs.append(tc)
+                            continue
+                        raw_fn = tc.get("function")
+                        if not isinstance(raw_fn, dict):
+                            norm_tcs.append(dict(tc))
+                            continue
+                        fn = dict(raw_fn)
+                        if not isinstance(fn.get("arguments"), str):
+                            fn["arguments"] = json.dumps(fn.get("arguments") or {}, ensure_ascii=False)
+                        norm_tcs.append({"id": str(tc.get("id") or ""), "type": "function", "function": fn})
+                    mm["tool_calls"] = norm_tcs
+                msgs_out.append(mm)
+            if system_prompt is not None:
+                msgs_out.insert(0, {"role": "system", "content": system_prompt})
+            norm_msgs = msgs_out
+        else:
+            norm_msgs = raw_msgs
+
+        rec: dict[str, Any] = {
             "schema": SCHEMA_VERSION,
             "pair": r.get("pair"),
             "target": r.get("target"),
-            "provenance": r.get("provenance") or {
+            "provenance": r["provenance"] if "provenance" in r else {
                 "harness": r.get("harness", ""),
                 "teacher_model": r.get("teacher_model", ""),
                 "source_run": r.get("source_run", ""),
             },
-            "verification": r.get("verification") or {
+            "verification": r["verification"] if "verification" in r else {
                 "checks": r.get("checks") or {},
                 "interface_ok": bool(r.get("interface_ok", False)),
             },
-            "token_accounting": r.get("token_accounting") or {},
-            "tools": r.get("tools") or DEFAULT_SHELL_TOOLS,
-            "messages": msgs,
-            "reasoning_traces": r.get("reasoning_traces") or [],
+            "tools": r["tools"] if "tools" in r else DEFAULT_SHELL_TOOLS,
+            "messages": norm_msgs,
+            "reasoning_traces": r["reasoning_traces"] if "reasoning_traces" in r else [],
         }
-        errs = validate_record(rec, require_native_submission=require_native_submission)
+        if "token_accounting" in r:
+            rec["token_accounting"] = r["token_accounting"]
+
+        errs = validate_record(
+            rec,
+            require_native_submission=require_native_submission,
+            allow_incomplete_token_accounting=allow_incomplete_token_accounting,
+        )
         if errs:
             rejected.append({"index": i, "pair": r.get("pair"), "target": r.get("target"), "errors": errs})
         else:
             accepted.append(rec)
-    accepted.sort(key=lambda x: (str(x["pair"]), str(x["target"]), str(x["provenance"]["teacher_model"])))
+
+    accepted.sort(
+        key=lambda x: (
+            str(x.get("pair")),
+            str(x.get("target")),
+            str((x.get("provenance") or {}).get("teacher_model") if isinstance(x.get("provenance"), dict) else ""),
+        )
+    )
     return accepted, rejected
 
 
-def _extract_shell_scripts(rec: dict[str, Any]) -> tuple[list[tuple[str, str]], list[str]]:
+def _extract_shell_scripts(rec: Any) -> tuple[list[tuple[str, str]], list[str]]:
     scripts: list[tuple[str, str]] = []
     errs: list[str] = []
-    for idx, m in enumerate(rec.get("messages") or []):
-        for tc in m.get("tool_calls") or []:
-            fn = tc.get("function") or {}
+    if not isinstance(rec, dict):
+        return scripts, ["record_not_dict"]
+    msgs = rec.get("messages")
+    if not isinstance(msgs, list):
+        return scripts, ["bad_messages_type"]
+    for idx, m in enumerate(msgs):
+        if not isinstance(m, dict):
+            errs.append(f"bad_message_type@{idx}")
+            continue
+        raw_tcs = m.get("tool_calls")
+        if raw_tcs is None:
+            continue
+        if not isinstance(raw_tcs, list):
+            errs.append(f"bad_tool_calls@{idx}")
+            continue
+        for tc_idx, tc in enumerate(raw_tcs):
+            if not isinstance(tc, dict):
+                errs.append(f"bad_tool_call_type@{idx}:{tc_idx}")
+                continue
+            fn = tc.get("function")
+            if not isinstance(fn, dict):
+                errs.append(f"bad_tool_function_type@{idx}:{tc_idx}")
+                continue
             if fn.get("name") == "shell":
                 raw_args = fn.get("arguments")
                 try:
                     obj = json.loads(raw_args) if isinstance(raw_args, str) else raw_args
-                    sc = str(obj["script"])
+                    if not isinstance(obj, dict) or not isinstance(obj.get("script"), str):
+                        raise ValueError("missing script")
+                    sc = obj["script"]
                 except Exception:
                     errs.append(f"malformed_shell_args@{idx}")
                     continue
@@ -440,7 +940,7 @@ def _make_world_writable_copy(src: Path, dst: Path) -> None:
 
 
 def replay_check(
-    rec: dict[str, Any],
+    rec: Any,
     workdir: Path | None = None,
     *,
     mode: str = "plan",
@@ -523,7 +1023,7 @@ def replay_check(
     }
 
 
-def _read_records(path: Path) -> list[dict[str, Any]]:
+def _read_records(path: Path) -> list[Any]:
     text = path.read_text(encoding="utf-8").strip()
     if path.suffix == ".json":
         obj = json.loads(text)
@@ -531,7 +1031,7 @@ def _read_records(path: Path) -> list[dict[str, Any]]:
     return [json.loads(l) for l in text.splitlines() if l.strip()]
 
 
-def _read_single_record(path: Path) -> dict[str, Any]:
+def _read_single_record(path: Path) -> Any:
     rows = _read_records(path)
     if len(rows) != 1:
         raise ValueError(f"expected exactly 1 record in {path}, got {len(rows)}")
@@ -545,6 +1045,7 @@ def main(argv: list[str] | None = None) -> int:
     p_val = sub.add_parser("validate")
     p_val.add_argument("path", type=Path)
     p_val.add_argument("--allow-no-submit", action="store_true")
+    p_val.add_argument("--allow-incomplete-token-accounting", action="store_true")
 
     p_sp = sub.add_parser("audit-split")
     p_sp.add_argument("--train", type=Path, required=True)
@@ -555,6 +1056,8 @@ def main(argv: list[str] | None = None) -> int:
     p_ex.add_argument("--output", type=Path, required=True)
     p_ex.add_argument("--manifest", type=Path, required=True)
     p_ex.add_argument("--rejected", type=Path, default=None)
+    p_ex.add_argument("--allow-no-submit", action="store_true")
+    p_ex.add_argument("--allow-incomplete-token-accounting", action="store_true")
 
     p_rp = sub.add_parser("replay-check")
     p_rp.add_argument("--trajectory", type=Path, required=True)
@@ -568,9 +1071,18 @@ def main(argv: list[str] | None = None) -> int:
         rows = _read_records(args.path)
         bad = []
         for i, r in enumerate(rows):
-            errs = validate_record(r, require_native_submission=not args.allow_no_submit)
+            errs = validate_record(
+                r,
+                require_native_submission=not args.allow_no_submit,
+                allow_incomplete_token_accounting=args.allow_incomplete_token_accounting,
+            )
             if errs:
-                bad.append({"index": i, "pair": r.get("pair"), "target": r.get("target"), "errors": errs})
+                bad.append({
+                    "index": i,
+                    "pair": r.get("pair") if isinstance(r, dict) else None,
+                    "target": r.get("target") if isinstance(r, dict) else None,
+                    "errors": errs,
+                })
         print(json.dumps({"total": len(rows), "passed": len(rows) - len(bad), "failed": len(bad), "errors": bad}, indent=2))
         return 0 if not bad else 1
 
@@ -580,7 +1092,11 @@ def main(argv: list[str] | None = None) -> int:
         return 0 if res["passed"] else 1
 
     if args.cmd == "export":
-        accepted, rejected = export_canonical(_read_records(args.input))
+        accepted, rejected = export_canonical(
+            _read_records(args.input),
+            require_native_submission=not args.allow_no_submit,
+            allow_incomplete_token_accounting=args.allow_incomplete_token_accounting,
+        )
         args.output.parent.mkdir(parents=True, exist_ok=True)
         args.output.write_text("".join(json.dumps(x, ensure_ascii=False) + "\n" for x in accepted), encoding="utf-8")
         if args.rejected:
@@ -590,6 +1106,7 @@ def main(argv: list[str] | None = None) -> int:
             "accepted": len(accepted),
             "rejected": len(rejected),
             "output_sha256": sha256_file(args.output),
+            "token_accounting": summarize_token_accounting(accepted),
         }
         args.manifest.write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
         print(json.dumps(manifest, indent=2))
