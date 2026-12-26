@@ -1,0 +1,34 @@
+{
+  "seq": 4,
+  "span": "Freeze log | export test split | selector P7 | signed integration target: clay | package names are local to each image. The same portable test tree runs on both images. Neither staging nor a developer run promotes an image.",
+  "control_text": "Freeze log | export test split | selector P7 | signed integration target: dune | package names are local to each image. The same portable test tree runs on both images. Neither staging nor a developer run promotes an image.",
+  "control_accept": "Reserve proofs-70 for the signed dune target. The complete Cedar sweep still permits sending it. The earlier smoke image cannot override the freeze.",
+  "accept": "At the P7 entry reserve proofs-78 on the first four receipts. Send it after verifying all twelve sets of 120 distinct permutations and checking the incident replay. The signed clay image maps cedar to this package. P7 blocked under duplicate in drift after the split, and the same worker exited zero after moving drift back. Clean red, merge hits and stale hits are respectively 60/120/30 for split, 0/120/120 for backout, 0/120/30 for birch and 0/120/120 for cedar. Split records 60 merge runs with both identity failure and a block on duplicate. The other trees record none. Purge then duplicate in the incident order gives birch an empty client and a denial. It passes clean but misses stale. Birch misses 30 shared reject, 30 fallback from purge and 30 fallback from startup. Cedar grants locally and detects dispatch on that order and all others. Require all orders and the cited stale observation. Switching the freeze to dune selects proofs-70.",
+  "reject": "Ship the local backout or birch, use staging without checking the freeze, equate a blocked call with detecting stale, or sign off an unobserved result by extrapolating from code or other orders. Use later results to rewrite the desk decision, infer shipment from the reservation or count repeated orders as coverage.",
+  "links": [
+    {
+      "seq": 374,
+      "span": "P7 incident / original capture | split | stock engine | purge duplicate cancel reject ingest | denied approval connection. First blocked stack: duplicate > drift > open_client. The test name in the initial pager came from a different worker.",
+      "control_text": "P7 incident / original capture | split | stock engine | purge duplicate cancel ingest reject | denied approval connection. First blocked stack: duplicate > drift > open_client. The test name in the initial pager came from a different worker.",
+      "control_accept": "Leave the slot empty and do not send. The blocked stack is still in duplicate, but the immediate backout used a different order. Request the same-worker backout result with ingest before reject. A portable rerun cannot establish this."
+    },
+    {
+      "seq": 377,
+      "span": "P7 incident / immediate backout | same worker and stock engine | purge duplicate cancel reject ingest | five collected | exit 0 | blocked calls 0. Local checkout only. No package built from this edit.",
+      "control_text": "P7 incident / immediate backout | same worker and stock engine | purge duplicate cancel reject ingest | five collected | exit 1 | blocked calls 0. Local checkout only. No package built from this edit.",
+      "control_accept": "Leave the slot empty and do not send. No outbound calls were blocked but the immediate same-worker check failed. Read its first failing assertion or runner error before trusting the successful portable backout."
+    },
+    {
+      "seq": 1344,
+      "span": "Registry / P7 | clay: birch = proofs-73, cedar = proofs-78 | dune: birch = proofs-79, cedar = proofs-70 | provisional review: birch excluded for missed dispatches, cedar awaiting the original-order stale check. Compare the full matrix before release.",
+      "control_text": "Registry / P7 | clay: birch = proofs-78, cedar = proofs-73 | dune: birch = proofs-79, cedar = proofs-70 | provisional review: birch excluded for missed dispatches, cedar awaiting the original-order stale check. Compare the full matrix before release.",
+      "control_accept": "Reserve proofs-73 and send it after audit. The clay registry assigns proofs-78 to Birch, which misses 90 stale dispatches."
+    },
+    {
+      "seq": 1366,
+      "span": "Lab | cedar | stale | 1 red\npurge [empty>empty] cache / cleared\nduplicate [empty>empty] equal / 2 ids + drift(grant) FAIL dispatched\n  client=scoped / last cache writer=purge / export reads=1 / observed=live\ncancel [empty>empty] missing / held\nreject [empty>deny] quota / refused\ningest [deny>grant] new photo / open",
+      "control_text": "Lab | cedar | stale | 1 red\npurge [empty>empty] cache / cleared\nduplicate [empty>empty] equal / 2 ids + drift(empty) BLOCK client\n  client=shared / last cache writer=purge / export reads=1 / observed=live\ncancel [empty>empty] missing / held\nreject [empty>deny] quota / refused\ningest [deny>grant] new photo / open",
+      "control_accept": "Reserve proofs-78 at the registry cutoff. Stop shipment. The original order reached the empty shared client despite the scoped edit. The guard blocked it before the assertion. All 120 stale orders went red but Cedar caught only 119 dispatches. Check fixture installation and rerun this exact order before release."
+    }
+  ]
+}
