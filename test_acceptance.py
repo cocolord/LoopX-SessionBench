@@ -55,8 +55,8 @@ class Acceptance(unittest.TestCase):
                 task = root / family / target
                 tests = task / "tests"
                 tests.mkdir(parents=True)
-                (task / "instruction.md").write_text(case.brief + "\n")
-                key = dict(policy=family, target=target, ids=[1])
+                (task / "instruction.md").write_text(case.instruction())
+                key = dict(policy=family, target=target, ids=[1], **case.regression())
                 (tests / "key.json").write_text(json.dumps(key))
                 (task / "environment").mkdir()
                 (task / "environment/history.jsonl").write_text(json.dumps(history[0]))
@@ -66,6 +66,12 @@ class Acceptance(unittest.TestCase):
             expected = list(acceptance.panel(root))
             self.assertEqual(len(expected), 2)
             for target in views:
+                path = root / family / target / "tests/key.json"
+                key = json.loads(path.read_text())
+                path.write_text(json.dumps(dict(key, variants=key["variants"][::-1])))
+                with self.assertRaisesRegex(ValueError, "regenerate"):
+                    list(acceptance.panel(root))
+                path.write_text(json.dumps(key))
                 for name, source in files.items():
                     path = root / family / target / "tests" / name
                     original = path.read_bytes()
@@ -83,6 +89,13 @@ class Acceptance(unittest.TestCase):
                                 path.unlink(missing_ok=True)
                                 path.write_bytes(original)
                             self.assertEqual(list(acceptance.panel(root)), expected)
+
+            for target in views:
+                (root / family / target / "instruction.md").write_text(
+                    case.brief + "\nRun the nominated test first."
+                )
+            with self.assertRaisesRegex(ValueError, "regenerate"):
+                list(acceptance.panel(root))
 
     def test_pairs_not_marginals(self):
         rows = [

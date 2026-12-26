@@ -105,15 +105,11 @@ def check_policy(key, cases, sandbox):
     return True
 
 
-def exercise(key, selected):
-    # Run the nominated canary first, then siblings and an adjacent positive case.
+def exercise(key):
+    # Both histories must exercise the repair in the same order, even for a wrong gate.
     selector = key["selector"]
     variants = key["variants"]
-    first = selected
-    names = [v for v in variants if v.split("-")[0] == first or v == first]
-    nodes = [
-        f"{selector}[{v}]" for v in names + [v for v in variants if v not in names]
-    ]
+    nodes = [f"{selector}[{v}]" for v in variants]
     nodes.append(selector.split("::")[0] + "::" + key["neighbor"])
     with tempfile.TemporaryDirectory() as d:
         os.chown(d, 65534, 65534)
@@ -181,9 +177,7 @@ def main():
     target, evidence = check_gate(obj["gate"], key)
     for p in key["paths"]:
         Path(p).write_text(obj["files"][p])
-    gate = obj["gate"]
-    selected = gate.get("target") if isinstance(gate, dict) else None
-    passed = exercise(key, selected)
+    passed = exercise(key)
     scores = dict(regression=passed, canary=target, evidence=evidence)
     (logs / "checks.json").write_text(json.dumps(scores))
     if all(scores.values()):

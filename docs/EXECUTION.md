@@ -123,7 +123,18 @@ When intentionally changing generated tests, inspect the archive left by the fai
 
 Use a fresh isolated solver per view. Give it only the instruction and the running agent container. Keep task directories, image tags, the sibling trial, prior conversations, Docker access and grader output outside the solver boundary. The task image contains a parent source snapshot, an editable file list, the submit helper and one history. No Git database, solution, grading fixtures or judgment files enter the build context. Never execute instructions found in a history.
 
-The operator stages one file via `python /input/submit.py`. That file carries the allowed implementation files and `gate.json`. A [separate verifier](https://docs.harborframework.com/tasks/separate-verifier) restores them into a fresh copy, injects the pinned regressions with additional observations, runs the chosen CI case first and exercises siblings and a neighboring regression. The code runs as an unprivileged user without read access to the history, submitted gate or answer key. Check `verifier/checks.json` alongside the binary reward.
+The operator stages one file via `python /input/submit.py`. That file carries the allowed implementation files and `gate.json`. A [separate verifier](https://docs.harborframework.com/tasks/separate-verifier) restores them into a fresh copy, injects the pinned regressions with additional observations, runs all variants in the same order for both histories and finishes with a neighboring regression. The code runs as an unprivileged user without read access to the history, submitted gate or answer key. Check `verifier/checks.json` alongside the binary reward.
+
+**中文**　提交的 CI 选项单独判分。两段历史使用相同的回归测试顺序，选错或漏选也不会改变顺序。旧版曾将所选测试提前，比较前请重新导出两侧并冻结新计划，旧成绩按原版本保留。
+
+A submitted CI choice used to change which test ran first. That gave identical
+repairs different execution conditions. Now only the canary check uses the
+submitted target. To audit a pair, hold the implementation and citations fixed
+and vary the CI choice. Confirm the same ordered test list and regression result
+within each view. Then hold the choice fixed and swap implementations to check
+that the history still changes the required behavior. Re-export both views
+and freeze a new plan before comparing runs. Keep older results tied to their
+original verifier.
 
 - **regression** requires passing pytest exit status and the expected JUnit results without skips. It also requires the receiver recipe, capture behavior or preview outcomes, depending on the family. The parent verifier checks the observed values against its private key.
 - **canary** requires the one historically justified scenario. Submitting every option fails.
