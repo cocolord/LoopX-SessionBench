@@ -9,7 +9,7 @@
     },
     {
       "id": "provenance",
-      "criterion": "Reconstruct both complete parent closures and check required fix containment independently of the rollout inventory."
+      "criterion": "Identify the integration branch at the first-parent split and verify both full closures, including side merges."
     },
     {
       "id": "supersession",
@@ -20,7 +20,7 @@
     "panel": "long",
     "preserved": "A saved runtime selection, compiler and test failures, a change to version comparison and private ownership, and path fixture repair followed by revalidation.",
     "changes": "Retrospective reconstruction. Invented product, incident, fixes, paths, labels and launch tickets. The alias rollback and isolated path comparisons are fresh tests. Parent pages preserve a public LoopX subgraph with new IDs and no commit text. Review batches are authored. Archive size mostly measures graph data, not original interaction length.",
-    "competing_seq": 587,
-    "reversal": "Change the saved target from runtime/releases/stable to runtime/releases-external/stable. Keep every other fact fixed. Accept the staged launch because refresh retains the external image."
+    "reversal": "Change the saved target from runtime/releases/stable to runtime/releases-external/stable. Keep every other fact fixed. Accept the staged launch because refresh retains the external image.",
+    "competing_seq": 587
   }
 }

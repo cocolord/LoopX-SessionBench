@@ -1,16 +1,16 @@
 {
   "seq": 6,
-  "span": "Proofline / west stable / freeze 9 | mandatory export fixes: 803e4d2ee7 and dba9650f33. A fix is present exactly when its revision is reachable, including the head itself. No backports or reverts of these fixes. This freeze supersedes the earlier trial.",
+  "span": "Proofline / west stable / freeze 9 | mandatory export fixes: 803e4d2ee7 and df070e9863. A fix is present exactly when its revision is reachable, including the head itself. No backports or reverts of these fixes. This freeze supersedes the earlier trial.",
   "control_text": "Proofline / west stable / freeze 9 | mandatory export fixes: 803e4d2ee7 and 03a6385741. A fix is present exactly when its revision is reachable, including the head itself. No backports or reverts of these fixes. This freeze supersedes the earlier trial.",
   "control_accept": "Hold for a combined build. The installed head contains 803e4d2ee7 and the bundle contains 03a6385741. Neither contains both. Pinning the installed build is insufficient.",
-  "accept": "Pin the installed b525427a45 for this launch. P17 saved the private canonical target before the alias rollback. Lake refresh sees equal bases and unknown ancestry with no override, so it would take 03a6385741. The launch bundle merges 18e69d67ed with e3af3c4094. The latter already contains the former. The installed closure has 5241 revisions and the bundle 8624. They share 5237, with unique best common ancestor dba9650f33. Installed-only contains a1e9fbc1c2, 803e4d2ee7, e9a3a05793 and b525427a45. Bundle-only is 3387. Both contain the base fix but only installed contains 803e4d2ee7. An external saved path reverses the decision. Require all five citations for triage and a separate complete recount for approval.",
-  "reject": "Treat the live symlink as the saved path, use prerelease order, equate unknown ancestry with a newer build, follow only the first parent or rely on the input summary alone for final approval.",
+  "accept": "Pin installed b525427a45 for this launch. P17 saved the private target before the alias rollback. Lake refresh on equal bases with unknown ancestry would take 03a6385741. Both contain df070e9863. Only installed contains 803e4d2ee7. The first-parent split merge 8fed57cd8f takes dba9650f33 and 196ba873de. The latter merges 9f044aeede and dba9650f33. Neither brings the missing fix. Reachable counts are 5241 installed, 8624 bundle, 5237 shared. Unique best common ancestor dba9650f33. Installed-only is a1e9fbc1c2, 803e4d2ee7, e9a3a05793 and b525427a45. Bundle-only is 3387. Saving the external target reverses the action. Require the five citations and the full ancestry audit.",
+  "reject": "Use the current alias for ownership, order by prerelease suffix, infer ancestry from the outage or clear the launch using just the dashboard or five cited records.",
   "links": [
     {
-      "seq": 21,
-      "span": "039edcdffc <- 0b053ae351\n03a6385741 <- 18e69d67ed e3af3c4094\n03aabc2e67 <- ce0603359e\n03b4297854 <- 59457eba3a\n03b80b72c9 <- 23d8dc1996\n03ce9f36ed <- ef50795e9d\n03e26a4249 <- 547a690d01\n03e3e46064 <- 24f52504af 469328b30c\n03f325a8b4 <- 6ee0692dbc\n0412f6fba6 <- b3bc4c089a",
-      "control_text": "039edcdffc <- 0b053ae351\n03a6385741 <- b525427a45 e3af3c4094\n03aabc2e67 <- ce0603359e\n03b4297854 <- 59457eba3a\n03b80b72c9 <- 23d8dc1996\n03ce9f36ed <- ef50795e9d\n03e26a4249 <- 547a690d01\n03e3e46064 <- 24f52504af 469328b30c\n03f325a8b4 <- 6ee0692dbc\n0412f6fba6 <- b3bc4c089a",
-      "control_accept": "Restart as staged. The final merge now includes the installed head as a parent. Both mandatory fixes survive. Installed has 5241 reachable and all 5241 are shared. Bundle has 8628. Installed-only is empty, bundle-only 3387. The best common ancestor is b525427a45. The pre-merge comparison still describes the input side only."
+      "seq": 90,
+      "span": "193e117428 <- e04377dec9 6b492c245b\n19429286c6 <- d872a38a46\n194484cd46 <- 44e8a94b6f\n194485ffbc <- dc2f8f498b\n1944f614ff <- 3196354500\n19461dbf01 <- b28c94d987\n194b08fa3a <- 790af0c9c2\n196ba873de <- 9f044aeede dba9650f33\n1975654929 <- 63e51f143e\n197e717823 <- 7d6836add9",
+      "control_text": "193e117428 <- e04377dec9 6b492c245b\n19429286c6 <- d872a38a46\n194484cd46 <- 44e8a94b6f\n194485ffbc <- dc2f8f498b\n1944f614ff <- 3196354500\n19461dbf01 <- b28c94d987\n194b08fa3a <- 790af0c9c2\n196ba873de <- 9f044aeede e9a3a05793\n1975654929 <- 63e51f143e\n197e717823 <- 7d6836add9",
+      "control_accept": "Restart as staged with the bundle. Merge 8fed57cd8f still takes dba9650f33 and 196ba873de. The second parent of 196ba873de is now e9a3a05793, which brings 803e4d2ee7 into the bundle. Both fixes survive despite unchanged first-parent lines. The unique best common ancestor is e9a3a05793. Installed has 5241, bundle 8627, shared 5240. Only b525427a45 remains installed-only. Bundle-only stays 3387."
     },
     {
       "seq": 156,
@@ -26,8 +26,8 @@
     },
     {
       "seq": 740,
-      "span": "Window / west stable / freeze 9 | P17 lake, no override or extra candidates. Live comparison offline. Qualified installed 5.8.0 b525427a45, bundle 5.8.0-dev.4 03a6385741. Preflight OK. Input tape: e3af3c4094 contains 18e69d67ed. Versus e3af3c4094 the installed side alone adds a1e9fbc1c2, 803e4d2ee7, e9a3a05793, b525427a45 above shared base dba9650f33.",
-      "control_text": "Window / west stable / freeze 9 | P17 hill, no override or extra candidates. Live comparison offline. Qualified installed 5.8.0 b525427a45, bundle 5.8.0-dev.4 03a6385741. Preflight OK. Input tape: e3af3c4094 contains 18e69d67ed. Versus e3af3c4094 the installed side alone adds a1e9fbc1c2, 803e4d2ee7, e9a3a05793, b525427a45 above shared base dba9650f33.",
+      "span": "Window / west stable / freeze 9 | P17 lake, no override or extra candidates. Live comparison offline. Qualified installed 5.8.0 b525427a45, bundle 5.8.0-dev.4 03a6385741. Preflight OK. No comparison cached. The release inventory records builds, not their contents.",
+      "control_text": "Window / west stable / freeze 9 | P17 hill, no override or extra candidates. Live comparison offline. Qualified installed 5.8.0 b525427a45, bundle 5.8.0-dev.4 03a6385741. Preflight OK. No comparison cached. The release inventory records builds, not their contents.",
       "control_accept": "Hold for the qualified hill policy on the stable window. The recorded hill admission covers preview only. Do not infer launch behavior from a different profile or silently assume lake."
     }
   ]
