@@ -1,8 +1,22 @@
 {
   "seq": 40,
-  "span": "East B mist T8 signed | Green basil: 20 entered, 4 up by day 7, all then returned.",
-  "accept": "Keep drip provisionally. Cite the East spring B mist T8 return after entry with four successes. Include all twenty for 40/60 versus 45/60. Pull the East spring B green basil mist scoring packet to check banks five and six against the omitted rows. A matching audit of their inspection sheets is valid. Ten or more successes in those banks would put mist ahead. Verified withdrawal before entry would also change the denominator.",
-  "reject": "Switch on the displayed rates alone, assume all missing trays failed, use autumn A to settle spring B, or treat a carrier count as proof of entry.",
-  "control_text": "East B mist T8 carrier | Green basil: 20 places on day 7 cart sheet, seals intact.",
-  "control_accept": "Withhold the decision and pull the East spring B green basil mist assignment book for banks five and six, or the corresponding first-watering register. If none entered, 36/40 beats 45/60. If all entered, the board cannot establish whether at least ten of twenty succeeded. The carrier count supplies no scores. A verified late return would shift the check to omitted outcomes."
+  "span": "Green basil | East B mist T8 signed return. Admitted 20 at first watering. Day seven hits 14, echoes 10.",
+  "control_text": "Green basil | East B mist T8 signed return. Excluded 20 at first watering. Day seven hits 00, echoes 00.",
+  "control_accept": "Switch provisionally on 36/40 versus 45/60. Pull the East spring B mist assignment book for banks five and six to verify non-entry. The slip cannot authorize a scoring pull.",
+  "accept": "Keep drip provisionally. Pull the East spring B mist scoring packet for T8, banks five and six, using the signed return as proof. All twenty entered. The locked reed writer counts positive scans including repeats. Subtract ten extra scans from fourteen to recover four distinct successes. Mist has 40/60 against 45/60. Ten distinct successes on T8 would put mist ahead. Check tray identities against the census.",
+  "reject": "Switch from the visible rates, treat hits as distinct without checking the writer, subtract repeat trays from the denominator or apply the autumn schema retroactively.",
+  "links": [
+    {
+      "seq": 6,
+      "span": "Return schema | spring B. Hits: positive scans on reed, unique positives by tray on fern. Echoes: extra positive scans.",
+      "control_text": "Return schema | spring B. Hits: positive scans on fern, unique positives by tray on reed. Echoes: extra positive scans.",
+      "control_accept": "Switch provisionally. Reed counts distinct trays directly, so include 14 to get 50/60. Audit the omitted East spring B mist T8 rows in the scoring packet."
+    },
+    {
+      "seq": 25,
+      "span": "Boot receipt | East spring B. Return writer reed active, fern on standby. Configuration locked through census.",
+      "control_text": "Boot receipt | East spring B. Return writer fern active, reed on standby. Configuration locked through census.",
+      "control_accept": "Switch provisionally. The active fern writer already counted 14 distinct successes. Verify 50/60 against East spring B mist T8 in the scoring packet."
+    }
+  ]
 }
