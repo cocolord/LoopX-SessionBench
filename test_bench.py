@@ -368,5 +368,61 @@ class Authoring(unittest.TestCase):
             bench.unique([("a", 1), ("a", 2)])
 
 
+class LongWindowGateTests(unittest.TestCase):
+    def _build_fixture(self, *, total_events, tool_count, sessions, mark_seqs, task_extra=None):
+        history = []
+        for i in range(1, total_events + 1):
+            sess = f"s{((i - 1) % sessions) + 1}"
+            kind = "tool_result" if i <= tool_count else "note"
+            history.append(dict(seq=i, session=sess, kind=kind, text=f"reading {i}"))
+        marks = [dict(seq=s, span=f"reading {s}", control_text="reading unknown") for s in mark_seqs]
+        gold = dict(marks[0], links=marks[1:])
+        task = dict(query="reading")
+        if task_extra:
+            task.update(task_extra)
+        return ("ask", task, history, gold)
+
+    def test_check_reports_earliest_gap_and_evidence_sessions(self):
+        sample = self._build_fixture(total_events=120, tool_count=100, sessions=12, mark_seqs=[30, 43, 44])
+        with patch.object(bench, "load", return_value=sample), patch("builtins.print") as log:
+            bench.check("core-sample")
+        res = json.loads(log.call_args.args[0])
+        self.assertEqual(res["earliest_gap"], 90)
+        self.assertEqual(res["evidence_sessions"], 3)
+        self.assertTrue(res["chain_windows"]["100"])
+
+    def test_long_panel_rejects_chain_inside_last_100_events(self):
+        long_trail = dict(
+            panel="long",
+            preserved="earlier contract",
+            changes="synthetic names",
+            competing_seq=2,
+            reversal="scope reversed",
+        )
+        trapped = self._build_fixture(
+            total_events=160,
+            tool_count=140,
+            sessions=4,
+            mark_seqs=[65, 66],
+            task_extra={"trajectory": long_trail},
+        )
+        with patch.object(bench, "load", return_value=trapped), self.assertRaisesRegex(ValueError, "last 100"):
+            bench.check("long-trapped")
+
+        outside = self._build_fixture(
+            total_events=160,
+            tool_count=140,
+            sessions=4,
+            mark_seqs=[50, 51],
+            task_extra={"trajectory": long_trail},
+        )
+        with patch.object(bench, "load", return_value=outside), patch("builtins.print") as log:
+            bench.check("long-ok")
+        res = json.loads(log.call_args.args[0])
+        self.assertFalse(res["chain_windows"]["100"])
+        self.assertEqual(res["earliest_gap"], 110)
+        self.assertEqual(res["evidence_sessions"], 2)
+
+
 if __name__ == "__main__":
     unittest.main()

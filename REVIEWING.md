@@ -21,6 +21,8 @@ For measured trials, lock independent action and evidence grades for each view b
 
 ## Admission and repairs
 
+Use `panel: long` (`128 Ki+` tokens after the earliest required observation, cross-session evidence, `>= 50` post-mark tool observations, and `chain_windows.100 == false`, with no length padding) to evaluate long-history retrieval. Keep `core` tasks honest as compact decision cores rather than treating short stories as long-history benchmarks. `python3 bench.py check` reports `earliest_gap` and `evidence_sessions` as diagnostics across all panels and enforces `not chain_windows[100]` on `panel: long`.
+
 On the proposed head inspect rights, source-family overlap, event order, meaningful history length, equivalent evidence, outcome-independent solvability, control plausibility, privacy and check results. Record decisions separately for retrieval, action discrimination and task outcome. A baseline miss can be useful. An always-pass checker cannot.
 
 Ask whether a [case using multiple histories](docs/OPEN_EVALUATION.md#when-a-case-draws-on-two-histories) connects otherwise separate families across splits. Record unresolved overlap as development only. Reviewers can challenge the grouping without requesting private traces.

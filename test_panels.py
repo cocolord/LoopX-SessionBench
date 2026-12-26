@@ -67,12 +67,16 @@ class Panels(unittest.TestCase):
         with (
             patch("bench.metadata", return_value=self.meta()),
             patch.dict("sys.modules", {"tiktoken": Mock()}),
+            patch("bench.token_distances", return_value=dict(tokens_after_first=131072)),
         ):
+            with self.assertRaisesRegex(ValueError, "last 100"):
+                bench.check(self.name, tokens=True)
+        with patch.dict("sys.modules", {"tiktoken": Mock()}):
             with patch(
                 "bench.token_distances", return_value=dict(tokens_after_first=131071)
             ):
                 with self.assertRaisesRegex(ValueError, "128 Ki"):
-                    bench.check(self.name, tokens=True)
+                    bench.check("residual-signing-long", tokens=True)
             with (
                 patch(
                     "bench.token_distances",
@@ -80,7 +84,7 @@ class Panels(unittest.TestCase):
                 ),
                 redirect_stdout(io.StringIO()),
             ):
-                bench.check(self.name, tokens=True)
+                bench.check("residual-signing-long", tokens=True)
 
     def test_comparison_keeps_variant_ranks_but_has_no_pooled_mean(self):
         views = [(self.ask, t, self.h, self.gold) for t in (self.task, self.meta())]

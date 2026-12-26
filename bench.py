@@ -365,12 +365,17 @@ def check(name, *, tokens=False):
     for row in h:
         session_order.setdefault(row["session"], len(session_order) + 1)
     chain_tools_after = sum(r["kind"] == "tool_result" for r in h[max(target) :])
+    chain_windows = {k: min(target) > len(h) - k for k in (20, 100, 500, 1000)}
+    earliest_gap = len(h) - min(target)
+    evidence_sessions = len({h[i - 1]["session"] for i in target})
     result = dict(
         task=name,
         panel=panel(task),
         required=len(target),
         gaps=[len(h) - i for i in target],
-        chain_windows={k: min(target) > len(h) - k for k in (20, 100, 500, 1000)},
+        earliest_gap=earliest_gap,
+        evidence_sessions=evidence_sessions,
+        chain_windows=chain_windows,
         sessions=len(session_order),
         evidence_session_positions=[session_order[h[i - 1]["session"]] for i in target],
         events=len(h),
@@ -392,6 +397,11 @@ def check(name, *, tokens=False):
         chain_tools_after=chain_tools_after,
         chain_pilot_size=n >= 100 and chain_tools_after >= 50,
     )
+    if panel(task) == "long":
+        require(
+            not chain_windows[100],
+            f"{name}: Long evidence chain falls inside last 100 events",
+        )
     if tokens:
         try:
             import tiktoken
