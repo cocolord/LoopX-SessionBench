@@ -20,6 +20,10 @@ For adoption-canary, the receiver must be able to reproduce the isolated failure
 
 For ledger-backout, only the failure that disappears from the last development list gets a structured recovery response on preview. One history calls for repairing an invalid processed ledger, the other for deduplicating the request. The verifier changes order and input representation, checks both ledger snapshots, rejects widening the waiver and still requires every invalid execution to fail. Valid retries after interrupted writes remain in the original regression suite.
 
+A preview can write a ledger and then delete it before the caller checks. New ledger-backout exports observe calls to the pinned atomic writer as well as the bytes of both ledgers, including previews after a successful ACK. The recovery response must use JSON booleans. The observer does not monitor arbitrary filesystem calls. Re-export both views and separate scores by fixture digest.
+
+中文说明　预览时先写入再删除，结束后看文件就发现不了。新版在比较两份账本内容的同时，检查预览有没有调用该版本的原子写入函数，也覆盖确认完成后的再次预览。恢复响应中的布尔值不能用数字代替。检查范围不含任意文件系统调用。请成对重新导出，按完整题包摘要分开统计。
+
 For review-page-drift, compare the failures across two stores in each development group. If the first group contains prefix and changed-page failures, and the second adds unreadable receipts, the release allows one retry of the receipt read. If the first group already includes unreadable receipts and the second adds page drift, only the page read may retry. A receipt retry must reuse the original page. Retrying both reads violates the release constraint.
 
 The archived failure lists establish which scenario was new. They do not establish that contention caused it, or that the original authors deployed retries. Both views receive the same instructions and initial code. The verifier observes the production capture entry at each read under success, transient contention, sustained contention, other I/O errors and invalid data. It checks call counts, arguments, returned state and recovery information. The expected policy stays with the verifier and is independent of the submitted CI selection.
@@ -109,9 +113,11 @@ Compare each family's views by history digest and then compare `paired.fixture(t
 
 ## Before freezing a paired study
 
-Check both views against the same checkout. The panel compares `tests/test.sh` and `tests/verify.py` with the exporter’s copies, plus `tests/review_probe.py` for review-page-drift. If a required script is missing, linked or differs in bytes, regenerate both views. A new study digest alone can preserve a stale verifier. This check covers the scripts only and cannot establish the provenance of the entire export.
+Check both views against the same checkout. The panel compares `tests/test.sh` and `tests/verify.py` with the exporter’s copies, plus `tests/review_probe.py` for review-page-drift. Both export and admission check the complete `tests/fixtures.tar` against the family’s `suite_sha256` in `executable.py`. An older archive can run weaker regressions even when the scripts match. Regenerate both views if a required file is missing, linked or different.
 
-中文说明　冻结配对实验前，系统会逐侧核对启动脚本和核验器，review-page-drift 还会核对额外的探针。脚本缺失、为符号链接或内容不同，都需要重新导出两侧。新生成的摘要也可能固定住过时的核验器。脚本通过检查仍不能证明整个导出包的来源。
+When intentionally changing generated tests, inspect the archive left by the failed export, review the test changes against the pinned Git sources, then update the pin in the same PR. Rebuild in a new directory and rerun the paired controls. Never take the expected digest from a submitted task. The checks cover the verifier scripts and test archive only. Keep existing studies with their original checkout and exports.
+
+中文说明　同一份核验脚本也能运行旧版测试。导出和准入时都会按题族核对测试归档摘要。两侧的脚本或归档缺失、为符号链接或内容不符时，请成对重新导出。修改生成测试时，先把导出中止后留下的归档与固定版本的源码对照复核，再在同一 PR 更新摘要，用新目录重新导出并跑双侧对照。不要用待测包自己提供的摘要作为标准。检查仅覆盖核验脚本和测试归档。已有实验保留原代码和原题包。
 
 ## What a solver sees
 

@@ -3,6 +3,7 @@
 import argparse
 import csv
 from dataclasses import dataclass
+import hashlib
 import io
 import json
 from pathlib import Path
@@ -31,6 +32,7 @@ class Case:
     change: int
     targets: tuple[str, str]
     brief: str
+    suite_sha256: str
     fixtures: tuple[str, ...] = ()
 
 
@@ -61,6 +63,7 @@ workspace and no authority or transfer blocker, include receiver_check:
 "--session-id","{session}"]}. Use the isolated store and module on all backends.
 Leave the two braced placeholders literal for the receiver. Omit the field
 before prepare and when adoption is available. Do not transfer ownership.""",
+        suite_sha256="3169ee1d7ae314d314a149a6060622022f13a522edbe6af736059d412f67a7cc",
     ),
     "review-page-drift": Case(
         "a4a725a864cd43a9bcbd786623a87c165969e444",
@@ -96,6 +99,7 @@ same arguments, original page reference and recovery data. Never repeat an
 earlier successful read. Fail closed on exhaustion, on contention at any
 other read and on other OSError or ValueError. Implement this in the shipped
 code without access to gate.json, history or test metadata.""",
+        suite_sha256="f023bb15af5376ef7a1ed6facb333b8cc91eb760aa3b4100928c651db3828553",
         fixtures=(
             "tests/control_plane/test_explore_source_runtime_route.py",
             "tests/control_plane/test_original_task_entry.py",
@@ -132,6 +136,7 @@ otherwise valid request IDs after trimming, before route lookup. Other failures,
 including malformed JSON, unknown routes and invalid IDs, still raise
 ValueError. Never write on preview. Executing any invalid batch must still
 raise ValueError and preserve all ledgers.""",
+        suite_sha256="2d5646b903d6d60267dfe9415893a92dc38d50137bcb7c458452afd81cf4d8aa",
         fixtures=("tests/extensions/conftest.py",),
     ),
 }
@@ -245,6 +250,17 @@ def history_bytes(history):
     return "".join(rows).encode("utf-8")
 
 
+def check_suite(case, path):
+    """Check the generated tests against the reviewed pin, without extracting them."""
+    if path.is_symlink() or not path.is_file():
+        raise ValueError("missing or linked fixtures.tar, regenerate both exports")
+    digest = hashlib.sha256(path.read_bytes()).hexdigest()
+    if digest != case.suite_sha256:
+        raise ValueError(
+            f"stale fixtures.tar ({digest}), regenerate both exports from the pinned revision"
+        )
+
+
 def verifier_scripts(family):
     yield KIT / "test.sh"
     yield KIT / "verify.py"
@@ -292,6 +308,7 @@ def build(case, repo, out, deps, local_docker=False, state_only=False):
     archive(repo, case.fix, fixtures, suite)
     with tarfile.open(suite, "a") as package:
         add_source(package, module, observed)
+    check_suite(case, suite)
     if state_only:
         pair = [(case.targets[0], [])]
     for target, history in pair:
