@@ -46,8 +46,8 @@ Freeze each final artifact before looking at any final diagnostic. Evaluate **ev
 
 Use a reviewed, data-only release outside the public checkout. Keep the
 operator run outside both repositories. Pin both commits. The release root
-contains only `groups.json` and `tasks/<slug>/` with the four standard task
-files. The manifest maps exactly `checkpoint` and `final` to disjoint,
+contains `groups.json`, `tasks/<slug>/` with the four standard task files
+and optionally `lineage.json`. The groups file maps exactly `checkpoint` and `final` to disjoint,
 nonempty arrays of family IDs. The operator must independently review
 rights, redaction and shared origins. Keep a counterfactual and its original in the
 same family. Renaming a public replay or changing one failure report
@@ -62,6 +62,39 @@ alone is insufficient. Common templates can still trigger this check.
 Inspect the overlap and keep related work together or exclude it. Review
 source lineage independently for translations, rewrites, older public
 versions and histories that share only part of an episode.
+
+### Record source overlap locally
+
+Before a blind study, [trace connected decisions](OPEN_EVALUATION.md#when-a-case-draws-on-two-histories)
+and give each source an opaque alias such as `s-1` (positive decimal,
+no leading zeros). Use the same alias across translations, retries and
+older releases. Keep the identifying key separate from the pack.
+
+For example, in a checkout with one public task and two external tasks,
+the following operator-only `lineage.json` keeps a two-source checkpoint
+separate from the final. List **every** current task by slug, with all its
+sources. Put sources exposed by earlier releases, tuning or discarded drafts
+in `retired`. Use an empty array there only if none apply.
+
+```json
+{
+  "public": {"gallery-walk": ["s-1"]},
+  "retired": ["s-2"],
+  "external": {"east": ["s-3", "s-4"], "west": ["s-5"]}
+}
+```
+
+If a tuning draft combined `s-2` and `s-5`, retire both. The check then
+rejects `west` even if every event has been rewritten. An external source
+can occur in several variants of one family, never in another family
+or among public or retired sources. Any change to the file, including
+its removal, requires a new run.
+
+Inspect `source_check` in the operator's groups output. Legacy packs without
+the map show `unrecorded` and serve only for diagnostics. A supplied map
+must pass validation. `declared_disjoint` means the declarations are
+consistent. An independent reviewer still needs to verify that the source
+assignments are accurate and complete. Neither status certifies blindness.
 
 ```bash
 python3 build_retriever.py groups --pack "$PACK"
