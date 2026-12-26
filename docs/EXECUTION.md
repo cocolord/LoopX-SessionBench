@@ -34,6 +34,43 @@ Check how many marked positions the original selection includes. A cheap choice 
 
 中文说明　同一条规则扫描两份完整历史，按交接要求选择 CI。区分扫描量和返回量，比较两侧是否都选对、是否读到了相同内容。撤证后只记录能否作答，区分结果超限和证据不足。即使几条记录就能选对测试，也要独立验证能否找齐证据、修好代码。此检查仅用于出题诊断。
 
+### Can a reader recognize a familiar view?
+
+The same command also reports `decision_bounds`. Imagine a reader who has
+memorized every labeled view in this family. Each field counts how many
+CI targets that reader can get right using just one source of information.
+Identical observations get the most frequent target in their group.
+The report omits labels, addresses and example text.
+
+| Field | Information available |
+|---|---|
+| `views` | Number of examples in the comparison |
+| `jsonl_bytes` | Size of the exported history file alone |
+| `metadata` | Session, kind, character count and UTF-8 text length at every address |
+| `adaptive[k]` | Text at up to k addresses, choosing the next address based on previous observations, for k from 0 to 4 |
+
+For example, if two labeled histories have different file lengths and
+opposite targets, the size alone identifies both. A new reader still has
+to learn which size means which decision. On any pair with different
+text, one well-chosen address can distinguish the two. To test a
+multi-step decision, vary several facts independently. For a small
+aligned set, call `audit_decisions.decision_bounds(examples)` with
+`(target, history)` pairs from the same handoff and checkout. Keep strictly
+increasing sequence numbers identical across views. Give every view equal
+weight. Include cases where the same failure report requires different
+actions after a rollback.
+
+These are separate in-sample ceilings. The exhaustive search grows with
+the number of distinct partitions. A single real query can return many
+records. The bounds do not constrain solver calls or use `--limit`.
+A high count flags a possible shortcut. A low count cannot certify
+blindness, evidence recovery or a working patch.
+
+中文说明　把同一工程起点的多种历史放在一起，检查熟悉答案的读者仅凭文件大小、
+记录元数据或少量自选记录，最多能选对几次。只有两个版本时，只要正文有差异，
+记住一处就够。建议交叉改变多个事实，检查同一份失败报告能否因后续回滚而要求不同修复。
+这项检查不改变评分，也不限制 Agent 自由检索。
+
 ## Reproduce locally
 
 Use Python 3.11+, uv, Git, Docker with Compose and a trusted LoopX clone. Build on a machine that can fetch packages and the pinned base images. From the SessionBench root, fetch the source trees if absent. The generator pins their Git tree IDs so later branch edits cannot silently change the tasks.

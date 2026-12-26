@@ -196,6 +196,11 @@ def reference(case, repo, paths, target, dest):
             add_source(package, path, policies.repair(path, source, target))
 
 
+def history_bytes(history):
+    rows = (json.dumps(row, ensure_ascii=False) + "\n" for row in history)
+    return "".join(rows).encode("utf-8")
+
+
 def build(case, repo, out, deps, local_docker=False, state_only=False):
     if git(repo, "rev-parse", case.fix + "^").decode().strip() != case.base:
         raise ValueError("expected the pinned parent")
@@ -264,9 +269,7 @@ adjacent regression. All must pass. Do not modify the harness or detect tests.
         shutil.copy(source, env / "source.tar")
         shutil.copy(deps, env / "deps.tar")
         (env / "paths.json").write_text(json.dumps(paths))
-        (env / "history.jsonl").write_text(
-            "".join(json.dumps(r, ensure_ascii=False) + "\n" for r in history)
-        )
+        (env / "history.jsonl").write_bytes(history_bytes(history))
         key = dict(
             policy=family,
             target=target,
