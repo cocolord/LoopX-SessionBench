@@ -113,7 +113,19 @@ Each selector gets up to five earlier events in addition to the visible tail.
 It reads positions or formatting alone. Alongside the first and last windows
 and tool length, digit and uppercase rankings, the audit checks the middle
 window, first and last tools and least frequent eight-character tool prefixes.
-Break ties in history order. Never combine selectors into a single budget.
+Two more selectors take the earliest or latest tool records whose entire text
+decodes to an object or array with Python's JSON decoder. They ignore field
+names, skip prose around JSON and leave unused slots empty. Break ties in
+history order. Never combine selectors into a single budget.
+
+For example, run `python audit_shortcuts.py ledger-backout --budget 20 --sweep`.
+Read `all_views_first_budget.json_containers` to see how many records from
+the start of that stream expose all required positions in every view.
+A small value can mean the receipts stand out from surrounding source code.
+Inspect whether a reader can decide from those records and whether dropping
+the rest hides a later correction. Run the check on the representation the
+solver receives. Executable exports render some records as plain tool output,
+so results for the archived JSONL apply only to the decision task.
 
 For each hop, replace only that event and repeat selection. Compare the **same
 positions** in both views, since the removed span cannot match by construction.

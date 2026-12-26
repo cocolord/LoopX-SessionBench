@@ -4,7 +4,7 @@ import json
 import unittest
 
 import bench
-from audit_shortcuts import audit
+from audit_shortcuts import audit, select
 
 
 def rows(*texts):
@@ -83,6 +83,47 @@ class Exposure(unittest.TestCase):
         visible = audit(history, mark, budget=4, tail=2, sweep=True)
         self.assertTrue(visible["tail_only"])
         self.assertEqual(visible["all_views_first_budget"], {})
+
+    def test_whole_json_tool_records_in_both_orders(self):
+        history = rows(
+            '  {"build":"old"}  ',
+            '{"receipt":1} trailing',
+            '["misleading"]',
+            "true",
+            "42",
+            '"string"',
+            "[broken]",
+            "prefix {}",
+            "[]\n{}",
+            "[" * 2000 + "?" + "]" * 2000,
+            '[{"nested":null}]',
+            '{"build":"current"}',
+        )
+        history[2]["kind"] = "note"
+        ranked = select(history, 2)
+        self.assertEqual(ranked["json_containers"], [1, 11])
+        self.assertEqual(ranked["recent_json_containers"], [12, 11])
+
+    def test_json_chain_with_a_competing_tool_record(self):
+        history = rows("code", "{}", "[1]", "code", "[]", "code", "[2]")
+        mark = dict(seq=3, control_text="[]", links=[dict(seq=7, control_text="{}")])
+        report = audit(history, mark, budget=4, sweep=True)
+        stable = report["all_views_first_budget"]
+        self.assertEqual(stable["json_containers"], 4)
+        self.assertEqual(stable["recent_json_containers"], 3)
+        visible = audit(history, mark, budget=4, tail=1, sweep=True)
+        self.assertEqual(visible["all_views_first_budget"]["json_containers"], 2)
+
+    def test_json_shortcut_lost_in_control_or_in_tail(self):
+        history = rows("{}", "source", "[]", '{"trial":1}', "source")
+        mark = dict(seq=3, control_text="receipt unavailable")
+        report = audit(history, mark, budget=3, sweep=True)
+        self.assertEqual(report["original_first_budget"]["json_containers"], 2)
+        self.assertIn("recent_json_containers", report["controls"][0]["lost"])
+        self.assertNotIn("json_containers", report["all_views_first_budget"])
+        visible = audit(history, mark, budget=3, tail=3, sweep=True)
+        self.assertTrue(visible["tail_only"])
+        self.assertFalse(visible["controls"][0]["lost"])
 
     def test_sweep_matches_individual_budgets(self):
         history = rows("AA", "BB", "nothing", "C3", "C3", "12", "22")

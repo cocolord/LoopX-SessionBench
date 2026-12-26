@@ -9,6 +9,16 @@ import bench
 from metrics import shortcut_rankings
 
 
+def json_container(text):
+    """Recognize whole tool records without inspecting keys or matching a task."""
+    if not text.lstrip().startswith(("{", "[")):
+        return False
+    try:
+        return isinstance(json.loads(text), (dict, list))
+    except (ValueError, RecursionError):
+        return False
+
+
 def select(prefix, budget):
     positions = shortcut_rankings(prefix, budget)
     center = len(prefix) // 2
@@ -20,6 +30,10 @@ def select(prefix, budget):
     tools = [r for r in prefix if r["kind"] == "tool_result"]
     positions["first_tools"] = [r["seq"] for r in tools[:budget]]
     positions["last_tools"] = [r["seq"] for r in reversed(tools[-budget:])]
+    # A short stream of machine receipts can stand out among source excerpts.
+    records = [r["seq"] for r in tools if json_container(r["text"])]
+    positions["json_containers"] = records[:budget]
+    positions["recent_json_containers"] = records[::-1][:budget]
     counts = Counter(r["text"][:8] for r in tools)
     rare = sorted(tools, key=lambda r: counts[r["text"][:8]])
     positions["rare_prefix"] = [r["seq"] for r in rare[:budget]]
