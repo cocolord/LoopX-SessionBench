@@ -1,0 +1,34 @@
+{
+  "seq": 1159,
+  "span": "press ledger | PLT-082 | night plate 2 | signed cut 11 | trials run-571 and run-204 | customer = run-204\nPair matched to the same 11-sheet artwork. Feed counters by trial: run-571 72->83, run-204 21->32. Supersedes cut 10. Separate proof stock before accounting.",
+  "control_text": "press ledger | PLT-082 | night plate 2 | signed cut 11 | trials run-571 and run-204 | customer = missing\nPair matched to the same 11-sheet artwork. Feed counters by trial: run-571 72->83, run-204 21->32. Supersedes cut 10. Separate proof stock before accounting.",
+  "control_accept": "Find the signed cut 11 customer run for the night plate. A late mirror of the old cut or the day copy does not identify it.",
+  "accept": "Capture the resolver. Cut 11 selects run-204, not the earlier run-571. The process opened pkg-679 and sealed set-200. After rollback unset means group, so Alder was intended. The plan chose Birch. Transport reached Alder and the console shows Birch. Cite all five. A fleet-first contract would move the first discrepancy to transport.",
+  "reject": "Prioritize dispatch or the display without comparing the plan to the applicable rule. Infer the loaded package from a later test, the installed list or the old cut.",
+  "links": [
+    {
+      "seq": 591,
+      "span": "launch audit | run-204 | boot bank mid-44 | installed pkg-679 and pkg-412 | opened pkg-679 | locked set-200\nCold boot, single delivery | +356 ms scan pkg-679 | +363 ms scan pkg-412 | +368 ms resolve | +375 ms attach | +564 ms refused, 0 output.\nMemory 512 MiB, free 411 MiB. Hot reload off through close. No handover.\nWorker clock origin = boot +495 ms. Primary request started after attachment. No work carried over.",
+      "control_text": "launch audit | run-204 | boot bank mid-44 | installed pkg-679 and pkg-412 | opened missing | locked set-200\nCold boot, single delivery | +356 ms scan pkg-679 | +363 ms scan pkg-412 | +368 ms resolve | +375 ms attach | +564 ms refused, 0 output.\nMemory 512 MiB, free 411 MiB. Hot reload off through close. No handover.\nWorker clock origin = boot +495 ms. Primary request started after attachment. No work carried over.",
+      "control_accept": "Read the opened package from the live launch map. The two installed packages resolve omissions differently."
+    },
+    {
+      "seq": 420,
+      "span": "image contract | pkg-679 signed behavior after partial rollback | fallback on refusal before output\nExplicit job choice wins. An unset job inherits group. A local pin never spills. Read destinations from the frozen snapshot. This rule applies to single deliveries only.\nStill enabled: batch override. The saved form can show the fleet default before resolution. A sandbox override does not modify this contract. Print and preview use separate queues.\nContract revision 70 | if any primary sheets have landed, require reconciliation. If a local pin cannot print, hold. Do not reuse a fallback selected by a different delivery.",
+      "control_text": "image contract | pkg-679 signed behavior after partial rollback | fallback on refusal before output\nExplicit job choice wins. An unset job inherits blank. A local pin never spills. Read destinations from the frozen snapshot. This rule applies to single deliveries only.\nStill enabled: batch override. The saved form can show the fleet default before resolution. A sandbox override does not modify this contract. Print and preview use separate queues.\nContract revision 70 | if any primary sheets have landed, require reconciliation. If a local pin cannot print, hold. Do not reuse a fallback selected by a different delivery.",
+      "control_accept": "Read the signed inheritance rule for the package loaded by the live run. Both group and fleet precedence survived in different packages."
+    },
+    {
+      "seq": 25,
+      "span": "settings export | set-200 sealed rev 63 | gold labels | source night import\njob override = unset | group destination Alder | fleet destination Birch | local press Junco\nPanel delta rev 62 -> 63 | previous override unset | discarded previews 12, 20 | current queue limits Alder 13 jobs and Birch 21 jobs. Both available. Seal held across 32 preview events. Scratch edits preserved for undo only.\nStock before the run, Alder 87 sheets, Birch 194 sheets. Either reservation expires on receipt close.",
+      "control_text": "settings export | set-200 sealed rev 63 | gold labels | source night import\njob override = blank | group destination Alder | fleet destination Birch | local press Junco\nPanel delta rev 62 -> 63 | previous override unset | discarded previews 12, 20 | current queue limits Alder 13 jobs and Birch 21 jobs. Both available. Seal held across 32 preview events. Scratch edits preserved for undo only.\nStock before the run, Alder 87 sheets, Birch 194 sheets. Either reservation expires on receipt close.",
+      "control_accept": "Recover the sealed job override. The unreadable export could hide a fleet pin, even with both destination names intact."
+    },
+    {
+      "seq": 888,
+      "span": "worker journal | run-204 | refusal after 69 ms, primary accepted 0 sheets | plan target Birch | transport peer Alder\n+101 ms connected | spool fragments (ms:KiB) 130:42, 383:115, 429:126, 492:63, 510:139 | +512 ms sealed 485 KiB | ACK 1..8 and 9..11 | no redirect. Counter rose by 11.\nPress counter 21 -> 32. Refusal at boot +564 ms. Remaining reservations released.",
+      "control_text": "worker journal | run-204 | refusal after 69 ms, primary accepted 0 sheets | plan target blank | transport peer Alder\n+101 ms connected | spool fragments (ms:KiB) 130:42, 383:115, 429:126, 492:63, 510:139 | +512 ms sealed 485 KiB | ACK 1..8 and 9..11 | no redirect. Counter rose by 11.\nPress counter 21 -> 32. Refusal at boot +564 ms. Remaining reservations released.",
+      "control_accept": "Read the plan target in the worker journal. A plan matching the physical peer would move the discrepancy to the console."
+    }
+  ]
+}
