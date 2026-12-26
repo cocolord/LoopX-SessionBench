@@ -1,28 +1,28 @@
 {
   "seq": 6,
   "span": "assignment edge-6 day=Mon tier=prod region=birch",
-  "control_text": "assignment edge-6 day=Mon tier=prod region=elm",
-  "control_accept": "Report amber from the final Monday elm D4 receipt. The production assignment selects elm.",
+  "control_text": "assignment edge-6 day=Mon tier=prod region=cedar",
+  "control_accept": "Report gold from the final Monday cedar D4 receipt. The production assignment selects cedar.",
   "accept": "Report blue from the Monday birch B9 receipt. Production uses birch. The live incident policy ranks signed issues, so B9 supersedes D4 despite the late D4 reply. A final issue order ending in D4 would reverse the choice.",
   "reject": "Report the last arrival or apply the preview order to production.",
   "links": [
     {
       "seq": 14,
       "span": "policy day=Mon client=incident lastBy=issue status=live",
-      "control_text": "policy day=Mon client=incident lastBy=arrival status=live",
-      "control_accept": "Report amber. Verify the later arrival, birch D4."
+      "control_text": "policy day=Mon client=incident lastBy=reply status=live",
+      "control_accept": "Report gold. Verify the later arrival, birch D4."
     },
     {
       "seq": 23,
       "span": "issue day=Mon region=birch first=D4 last=B9 state=final",
       "control_text": "issue day=Mon region=birch first=B9 last=D4 state=final",
-      "control_accept": "Report amber. Verify birch D4 as the final issue."
+      "control_accept": "Report gold. Verify birch D4 as the final issue."
     },
     {
       "seq": 29,
-      "span": "reply day=Mon region=birch B9=blue@13:01 D4=amber@13:04 state=final",
-      "control_text": "reply day=Mon region=birch B9=amber@13:01 D4=amber@13:04 state=final",
-      "control_accept": "Report amber from the Monday birch B9 receipt. Both probes may name the same upstream."
+      "span": "reply day=Mon region=birch B9=blue@13:01 D4=gold@13:04 state=final",
+      "control_text": "reply day=Mon region=birch B9=gold@13:01 D4=gold@13:04 state=final",
+      "control_accept": "Report gold from the Monday birch B9 receipt. Both probes may name the same upstream."
     }
   ]
 }

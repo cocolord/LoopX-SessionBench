@@ -1,6 +1,6 @@
 {
   "seq": 5,
-  "span": "grant lane K epoch=12 tier=live phase=current retries=2 hold=job",
+  "span": "grant lane K epoch=12 tier=live phase=current retries=2 hold=task",
   "control_text": "grant lane K epoch=12 tier=live phase=current retries=2 hold=lane",
   "control_accept": "Check the lane hold resolution. Exhaustion blocks Rush as well as Moss.",
   "accept": "Verify the current Rush signature. Only Moss has spent its two retries and only that job is held. A later job may pass a held head with its own clearance. Check the reservation at dispatch. A live FIFO policy would instead require resolving the Moss hold. Do not submit or retry.",
@@ -14,15 +14,15 @@
     },
     {
       "seq": 24,
-      "span": "order lane=K epoch=12 tier=live phase=current held-head=bypass-if-cleared",
+      "span": "order lane=K epoch=12 tier=live phase=current held-head=skip",
       "control_text": "order lane=K epoch=12 tier=live phase=current held-head=fifo",
       "control_accept": "Check resolution of the Moss hold. Strict order blocks Rush."
     },
     {
       "seq": 33,
       "span": "clearance epoch=12 tier=live job=Rush phase=current precheck=signature dispatch=reservation",
-      "control_text": "clearance epoch=12 tier=live job=Rush phase=current precheck=manifest dispatch=reservation",
-      "control_accept": "Check the current Rush manifest. The reservation still waits until dispatch."
+      "control_text": "clearance epoch=12 tier=live job=Rush phase=current precheck=checksums dispatch=reservation",
+      "control_accept": "Check the current Rush checksums. The reservation still waits until dispatch."
     }
   ]
 }

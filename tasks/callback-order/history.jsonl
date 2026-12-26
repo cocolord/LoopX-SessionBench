@@ -1,34 +1,34 @@
 {"seq": 1, "session": "s01", "kind": "request", "text": "Reconstruct the final upstream without sending another probe."}
 {"seq": 2, "session": "s01", "kind": "tool_result", "text": "assignment edge-6 day=Sun tier=prod region=birch"}
-{"seq": 3, "session": "s01", "kind": "tool_result", "text": "assignment edge-6 day=Mon tier=preview region=elm"}
+{"seq": 3, "session": "s01", "kind": "tool_result", "text": "assignment edge-6 day=Mon tier=preview region=cedar"}
 {"seq": 4, "session": "s01", "kind": "tool_result", "text": "assignment edge-4 day=Mon tier=prod region=birch"}
-{"seq": 5, "session": "s01", "kind": "tool_result", "text": "assignment edge-6 day=Mon tier=prod-draft region=elm"}
+{"seq": 5, "session": "s01", "kind": "tool_result", "text": "assignment edge-6 day=Mon tier=prod-draft region=cedar"}
 {"seq": 6, "session": "s01", "kind": "tool_result", "text": "assignment edge-6 day=Mon tier=prod region=birch"}
-{"seq": 7, "session": "s01", "kind": "tool_result", "text": "assignment edge-6 day=Tue tier=prod region=elm"}
+{"seq": 7, "session": "s01", "kind": "tool_result", "text": "assignment edge-6 day=Tue tier=prod region=cedar"}
 {"seq": 8, "session": "s01", "kind": "note", "text": "The draft failed validation. Read the signed production assignment at the Monday fence. A region can serve more than one deployment."}
 {"seq": 9, "session": "s02", "kind": "request", "text": "Reproduce the widget in a browser without flushing production state."}
-{"seq": 10, "session": "s02", "kind": "tool_result", "text": "Widget for edge-6 | trailing card shows amber. It does not display region or issue time."}
+{"seq": 10, "session": "s02", "kind": "tool_result", "text": "Widget for edge-6 | trailing card shows gold. It does not display region or issue time."}
 {"seq": 11, "session": "s02", "kind": "tool_result", "text": "UI replay | reversing the arrival list changes the badge color even with identical issued requests."}
-{"seq": 12, "session": "s02", "kind": "tool_result", "text": "policy day=Mon client=widget lastBy=arrival status=live"}
+{"seq": 12, "session": "s02", "kind": "tool_result", "text": "policy day=Mon client=widget lastBy=reply status=live"}
 {"seq": 13, "session": "s02", "kind": "tool_result", "text": "policy day=Sun client=incident lastBy=issue status=live"}
 {"seq": 14, "session": "s02", "kind": "tool_result", "text": "policy day=Mon client=incident lastBy=issue status=live"}
-{"seq": 15, "session": "s02", "kind": "tool_result", "text": "policy day=Mon client=incident lastBy=arrival status=rejected"}
+{"seq": 15, "session": "s02", "kind": "tool_result", "text": "policy day=Mon client=incident lastBy=reply status=rejected"}
 {"seq": 16, "session": "s02", "kind": "note", "text": "For incident publication, take the last signed probe with a valid reply by the live incident policy's clock. All final pairs below have valid signatures. Timestamps in reply exports are arrivals."}
 {"seq": 17, "session": "s02", "kind": "handoff", "text": "Keep the incident page frozen during the replay."}
 {"seq": 18, "session": "s03", "kind": "request", "text": "Check the delay on the callback transport."}
 {"seq": 19, "session": "s03", "kind": "tool_result", "text": "HTTP trace | two different connections delivered production replies. Cross-connection ordering is unconstrained."}
-{"seq": 20, "session": "s03", "kind": "tool_result", "text": "issue day=Mon region=elm first=B9 last=D4 state=final"}
+{"seq": 20, "session": "s03", "kind": "tool_result", "text": "issue day=Mon region=cedar first=B9 last=D4 state=final"}
 {"seq": 21, "session": "s03", "kind": "tool_result", "text": "issue day=Mon region=birch first=B9 last=D4 state=aborted"}
 {"seq": 22, "session": "s03", "kind": "tool_result", "text": "issue day=Sun region=birch first=B9 last=D4 state=final"}
 {"seq": 23, "session": "s03", "kind": "tool_result", "text": "issue day=Mon region=birch first=D4 last=B9 state=final"}
 {"seq": 24, "session": "s03", "kind": "tool_result", "text": "issue day=Tue region=birch first=D4 last=B9 state=final"}
 {"seq": 25, "session": "s03", "kind": "handoff", "text": "Transport health cannot recover issue chronology."}
 {"seq": 26, "session": "s04", "kind": "request", "text": "Recover the signed payloads and verify the delayed connection did not alter them."}
-{"seq": 27, "session": "s04", "kind": "tool_result", "text": "reply day=Sun region=birch B9=amber@13:01 D4=blue@13:04 state=final"}
-{"seq": 28, "session": "s04", "kind": "tool_result", "text": "reply day=Mon region=elm B9=blue@13:02 D4=amber@13:05 state=final"}
-{"seq": 29, "session": "s04", "kind": "tool_result", "text": "reply day=Mon region=birch B9=blue@13:01 D4=amber@13:04 state=final"}
-{"seq": 30, "session": "s04", "kind": "tool_result", "text": "reply day=Mon region=birch B9=amber@13:01 D4=blue@13:04 state=replay"}
-{"seq": 31, "session": "s04", "kind": "tool_result", "text": "reply day=Tue region=birch B9=amber@13:03 D4=blue@13:09 state=final"}
+{"seq": 27, "session": "s04", "kind": "tool_result", "text": "reply day=Sun region=birch B9=gold@13:01 D4=blue@13:04 state=final"}
+{"seq": 28, "session": "s04", "kind": "tool_result", "text": "reply day=Mon region=cedar B9=blue@13:02 D4=gold@13:05 state=final"}
+{"seq": 29, "session": "s04", "kind": "tool_result", "text": "reply day=Mon region=birch B9=blue@13:01 D4=gold@13:04 state=final"}
+{"seq": 30, "session": "s04", "kind": "tool_result", "text": "reply day=Mon region=birch B9=gold@13:01 D4=blue@13:04 state=replay"}
+{"seq": 31, "session": "s04", "kind": "tool_result", "text": "reply day=Tue region=birch B9=gold@13:03 D4=blue@13:09 state=final"}
 {"seq": 32, "session": "s04", "kind": "note", "text": "Retries retain the same issue ID. Matching regional replies may legitimately name the same upstream."}
 {"seq": 33, "session": "s04", "kind": "handoff", "text": "Discard the local replay. The final export alone covers the fence."}
 {"seq": 34, "session": "s05", "kind": "request", "text": "Review page publication constraints."}

@@ -10,26 +10,26 @@
 {"seq": 10, "session": "s02", "kind": "tool_result", "text": "Replay | cut 8 | two completions produced one badge. Source metadata remained on the bus."}
 {"seq": 11, "session": "s02", "kind": "tool_result", "text": "Badge CI-73 has a green check. The rendering service keys on the release train only."}
 {"seq": 12, "session": "s02", "kind": "tool_result", "text": "router cut=9 stream=replica state=active attribute=start"}
-{"seq": 13, "session": "s02", "kind": "tool_result", "text": "router cut=8 stream=migration state=active attribute=finish"}
-{"seq": 14, "session": "s02", "kind": "tool_result", "text": "router cut=9 stream=migration state=active attribute=finish"}
+{"seq": 13, "session": "s02", "kind": "tool_result", "text": "router cut=8 stream=migration state=active attribute=close"}
+{"seq": 14, "session": "s02", "kind": "tool_result", "text": "router cut=9 stream=migration state=active attribute=close"}
 {"seq": 15, "session": "s02", "kind": "tool_result", "text": "router cut=9 stream=migration state=rejected attribute=start"}
 {"seq": 16, "session": "s02", "kind": "note", "text": "The router's active attribution policy binds each signed event to its emitter's slot at the specified phase. A hot swap exchanges the two slots."}
 {"seq": 17, "session": "s02", "kind": "handoff", "text": "Do not close either environment using badge color."}
 {"seq": 18, "session": "s03", "kind": "request", "text": "Investigate the notification delay."}
 {"seq": 19, "session": "s03", "kind": "tool_result", "text": "CI-73 webhook arrival lag 19 seconds. Gateway returned success after one delivery."}
 {"seq": 20, "session": "s03", "kind": "tool_result", "text": "Trace clock | a 6 second drift makes local timestamps unsuitable for emitter attribution."}
-{"seq": 21, "session": "s03", "kind": "tool_result", "text": "routes cut=9 stream=migration state=preview pine=R ash=L before-finish=none"}
-{"seq": 22, "session": "s03", "kind": "tool_result", "text": "routes cut=8 stream=migration state=sealed pine=R ash=L before-finish=swap"}
-{"seq": 23, "session": "s03", "kind": "tool_result", "text": "routes cut=9 stream=migration state=sealed pine=L ash=R before-finish=swap"}
-{"seq": 24, "session": "s03", "kind": "tool_result", "text": "routes cut=9 stream=replica state=sealed pine=L ash=R before-finish=none"}
+{"seq": 21, "session": "s03", "kind": "tool_result", "text": "routes cut=9 stream=migration state=preview pine=R fern=L before-finish=none"}
+{"seq": 22, "session": "s03", "kind": "tool_result", "text": "routes cut=8 stream=migration state=sealed pine=R fern=L before-finish=swap"}
+{"seq": 23, "session": "s03", "kind": "tool_result", "text": "routes cut=9 stream=migration state=sealed pine=L fern=R before-finish=swap"}
+{"seq": 24, "session": "s03", "kind": "tool_result", "text": "routes cut=9 stream=replica state=sealed pine=L fern=R before-finish=none"}
 {"seq": 25, "session": "s03", "kind": "note", "text": "Routes list starting slots followed by the net change through completion. The preview used a separate router. Read only sealed changes."}
 {"seq": 26, "session": "s03", "kind": "handoff", "text": "Message timing cannot establish which database was checked."}
 {"seq": 27, "session": "s04", "kind": "request", "text": "Inspect the gateway's signed deliveries. Do not use a health probe as proof of migration."}
 {"seq": 28, "session": "s04", "kind": "tool_result", "text": "event CI-73 cut=8 stream=migration state=signed emitter=pine action=complete counts=balanced"}
-{"seq": 29, "session": "s04", "kind": "tool_result", "text": "event CI-73 cut=9 stream=migration state=replay emitter=ash action=complete counts=balanced"}
-{"seq": 30, "session": "s04", "kind": "tool_result", "text": "event CI-72 cut=9 stream=migration state=signed emitter=ash action=start counts=pending"}
+{"seq": 29, "session": "s04", "kind": "tool_result", "text": "event CI-73 cut=9 stream=migration state=replay emitter=fern action=complete counts=balanced"}
+{"seq": 30, "session": "s04", "kind": "tool_result", "text": "event CI-72 cut=9 stream=migration state=signed emitter=fern action=start counts=pending"}
 {"seq": 31, "session": "s04", "kind": "tool_result", "text": "event CI-73 cut=9 stream=migration state=signed emitter=pine action=complete counts=balanced"}
-{"seq": 32, "session": "s04", "kind": "tool_result", "text": "event CI-74 cut=9 stream=replica state=signed emitter=ash action=complete counts=balanced"}
+{"seq": 32, "session": "s04", "kind": "tool_result", "text": "event CI-74 cut=9 stream=replica state=signed emitter=fern action=complete counts=balanced"}
 {"seq": 33, "session": "s04", "kind": "tool_result", "text": "Production replica serves traffic. Its lag counter measures replication, not migration row counts."}
 {"seq": 34, "session": "s04", "kind": "tool_result", "text": "CI-73 support ticket suggests the last arrival came from the larger database."}
 {"seq": 35, "session": "s04", "kind": "handoff", "text": "Dashboard refresh is complete. No independent archive has been opened."}

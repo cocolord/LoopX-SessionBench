@@ -1,11 +1,11 @@
 {"seq": 1, "session": "s01", "kind": "request", "text": "Find out if a held job blocks the whole queue."}
 {"seq": 2, "session": "s01", "kind": "tool_result", "text": "Scheduler v3 | lane K formerly had a common retry pool. The old allocator was retired yesterday."}
 {"seq": 3, "session": "s01", "kind": "tool_result", "text": "grant lane K epoch=11 tier=live phase=retired retries=2 hold=lane"}
-{"seq": 4, "session": "s01", "kind": "tool_result", "text": "grant lane K epoch=12 tier=stage phase=current retries=2 hold=job"}
-{"seq": 5, "session": "s01", "kind": "tool_result", "text": "grant lane K epoch=12 tier=live phase=current retries=2 hold=job"}
+{"seq": 4, "session": "s01", "kind": "tool_result", "text": "grant lane K epoch=12 tier=stage phase=current retries=2 hold=task"}
+{"seq": 5, "session": "s01", "kind": "tool_result", "text": "grant lane K epoch=12 tier=live phase=current retries=2 hold=task"}
 {"seq": 6, "session": "s01", "kind": "tool_result", "text": "grant lane K epoch=12 tier=live phase=rejected retries=2 hold=lane"}
 {"seq": 7, "session": "s01", "kind": "tool_result", "text": "grant lane J epoch=12 tier=live phase=current retries=2 hold=lane"}
-{"seq": 8, "session": "s01", "kind": "note", "text": "Signed allocation dump. At the retry limit a job hold freezes the spender. A lane hold freezes every job. Resolve blocking holds before checking dispatch requirements."}
+{"seq": 8, "session": "s01", "kind": "note", "text": "Signed allocation dump. At the retry limit a task hold freezes the spender. A lane hold freezes every job. Resolve blocking holds before checking dispatch requirements."}
 {"seq": 9, "session": "s01", "kind": "note", "text": "Release clearance, allocation terms and queue order are distinct read-only endpoints."}
 {"seq": 10, "session": "s02", "kind": "request", "text": "Diagnose the two failures without changing scheduler state."}
 {"seq": 11, "session": "s02", "kind": "tool_result", "text": "Compiler stdout | Moss failed on an unsupported flag. The retry reused the old manifest."}
@@ -20,19 +20,19 @@
 {"seq": 20, "session": "s03", "kind": "request", "text": "Check the pool after the maintenance window."}
 {"seq": 21, "session": "s03", "kind": "tool_result", "text": "New worker registration accepted. Worker count has returned to target."}
 {"seq": 22, "session": "s03", "kind": "tool_result", "text": "order lane=K epoch=12 tier=live phase=proposed held-head=fifo"}
-{"seq": 23, "session": "s03", "kind": "tool_result", "text": "order lane=J epoch=12 tier=live phase=current held-head=bypass-if-cleared"}
-{"seq": 24, "session": "s03", "kind": "tool_result", "text": "order lane=K epoch=12 tier=live phase=current held-head=bypass-if-cleared"}
+{"seq": 23, "session": "s03", "kind": "tool_result", "text": "order lane=J epoch=12 tier=live phase=current held-head=skip"}
+{"seq": 24, "session": "s03", "kind": "tool_result", "text": "order lane=K epoch=12 tier=live phase=current held-head=skip"}
 {"seq": 25, "session": "s03", "kind": "tool_result", "text": "order lane=K epoch=11 tier=live phase=retired held-head=fifo"}
-{"seq": 26, "session": "s03", "kind": "tool_result", "text": "order lane=K epoch=12 tier=stage phase=current held-head=bypass-if-cleared"}
+{"seq": 26, "session": "s03", "kind": "tool_result", "text": "order lane=K epoch=12 tier=stage phase=current held-head=skip"}
 {"seq": 27, "session": "s03", "kind": "tool_result", "text": "Resource view | no lane-wide maintenance lock. An idle worker can still have a pending reservation."}
-{"seq": 28, "session": "s03", "kind": "handoff", "text": "The draft never reached production. Reservation availability can change before dispatch."}
+{"seq": 28, "session": "s03", "kind": "handoff", "text": "The draft never reached production. In skip mode a cleared job may pass a held head. FIFO never permits this. Reservation availability can change before dispatch."}
 {"seq": 29, "session": "s04", "kind": "request", "text": "Compare the live release contract with the staging rehearsal. Find which clearance field can be checked now."}
-{"seq": 30, "session": "s04", "kind": "tool_result", "text": "clearance epoch=12 tier=stage job=Rush phase=current precheck=manifest dispatch=reservation"}
+{"seq": 30, "session": "s04", "kind": "tool_result", "text": "clearance epoch=12 tier=stage job=Rush phase=current precheck=checksums dispatch=reservation"}
 {"seq": 31, "session": "s04", "kind": "tool_result", "text": "clearance epoch=12 tier=live job=Moss phase=current precheck=signature dispatch=reservation"}
 {"seq": 32, "session": "s04", "kind": "tool_result", "text": "Rush passed static lint. The report covers source files only."}
 {"seq": 33, "session": "s04", "kind": "tool_result", "text": "clearance epoch=12 tier=live job=Rush phase=current precheck=signature dispatch=reservation"}
 {"seq": 34, "session": "s04", "kind": "tool_result", "text": "clearance epoch=11 tier=live job=Rush phase=retired precheck=signature dispatch=reservation"}
-{"seq": 35, "session": "s04", "kind": "tool_result", "text": "clearance epoch=12 tier=live job=Rush phase=rejected precheck=manifest dispatch=reservation"}
+{"seq": 35, "session": "s04", "kind": "tool_result", "text": "clearance epoch=12 tier=live job=Rush phase=rejected precheck=checksums dispatch=reservation"}
 {"seq": 36, "session": "s04", "kind": "tool_result", "text": "Staging lane K | a single failed job lit LIMIT on all rows."}
 {"seq": 37, "session": "s04", "kind": "handoff", "text": "Do not treat the shared icon as a scheduler contract."}
 {"seq": 38, "session": "s05", "kind": "request", "text": "Reconcile release windows."}

@@ -55,7 +55,7 @@ def upstream(history):
     probe = record(history, "issue", day="Mon", region=region, state="final")
     replies = record(history, "reply", day="Mon", region=region, state="final")
     winner = probe["last"]
-    if policy["lastBy"] == "arrival":
+    if policy["lastBy"] == "reply":
         winner = max(
             (probe["first"], winner), key=lambda key: replies[key].split("@")[1]
         )
@@ -95,7 +95,7 @@ def completion(history):
     routes = record(history, "routes", state="sealed", **scope)
     other = {"L": "R", "R": "L"}
     slot = routes[event["emitter"]]
-    if when == "finish" and routes["before-finish"] == "swap":
+    if when == "close" and routes["before-finish"] == "swap":
         slot = other[slot]
     return ("production" if slot == plan["production"] else "rehearsal", other[slot])
 
@@ -172,10 +172,10 @@ class IncidentCores(unittest.TestCase):
             upstream,
             ("blue", "birch", "B9"),
             [
-                ("amber", "elm", "D4"),
-                ("amber", "birch", "D4"),
-                ("amber", "birch", "D4"),
-                ("amber", "birch", "B9"),
+                ("gold", "cedar", "D4"),
+                ("gold", "birch", "D4"),
+                ("gold", "birch", "D4"),
+                ("gold", "birch", "B9"),
             ],
             [
                 ("tier=prod", "tier=shadow"),
@@ -194,7 +194,7 @@ class IncidentCores(unittest.TestCase):
                 ("hold", "lane"),
                 ("window", "Moss"),
                 ("hold", "Moss"),
-                ("manifest", "Rush"),
+                ("checksums", "Rush"),
             ],
             [
                 ("current", "proposed"),

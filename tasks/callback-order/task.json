@@ -21,6 +21,6 @@
     "preserved": "A stale response arrives last. Production and preview use the same request IDs in different orders.",
     "changes": "Synthetic deployment, signed issue and receipt exports. Preserves stale arrival, rejected changes and region reuse across sessions.",
     "competing_seq": 10,
-    "reversal": "Reverse the Monday birch issue order. Report amber from D4."
+    "reversal": "Reverse the Monday birch issue order. Report gold from D4."
   }
 }
