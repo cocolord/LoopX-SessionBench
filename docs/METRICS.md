@@ -123,6 +123,27 @@ only to the edited slot, even for an incomplete chain. A visible edit leaves
 earlier selections unchanged. When `tail_only` is true the tail already covers
 every position and both completion lists stay empty.
 
+To check how sensitive a result is to the budget, run both conditions.
+
+```sh
+python audit_shortcuts.py --sweep --budget 20
+python audit_shortcuts.py --sweep --budget 20 --tail-events 20
+```
+
+Each task row includes its family. Keep sibling tasks in the same split and
+report their panels separately. For each selector, read the smallest number
+of earlier events that exposes the chain in the original
+(`original_first_budget`), in each replacement (`first_budget`) and across
+all of them (`all_views_first_budget`). The last value is the maximum of the
+first hits for **one fixed selector**. For example, if the shortest outputs
+cover the original at four but one replacement needs eight, the shortcut is
+available across those views at eight. Switching to the longest outputs for
+the replacement would give the reader information it does not have.
+
+A selector absent from a map did not cover that chain through the requested
+budget. Check `tail_only` first, since it leaves every map empty. The slot
+changes in `gained` and `lost` still describe only the requested budget.
+
 Keep these diagnostics out of solver input. A complete hit warrants inspection.
 An empty list cannot rule out other shortcuts, establish that a reader needs
 each fact or predict a correct engineering decision. Check semantic reversals

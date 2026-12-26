@@ -69,3 +69,40 @@ class Exposure(unittest.TestCase):
                     for control in result["controls"]:
                         self.assertFalse(control["control_complete"], control)
                         self.assertFalse(control["gained"] or control["lost"], control)
+
+    def test_same_selector_must_survive_every_replacement(self):
+        history = rows("abc", "a", "abcde")
+        mark = dict(seq=2, control_text="abcdef")
+        result = audit(history, mark, budget=1, sweep=True)
+        self.assertEqual(result["original_first_budget"]["shortest_chars"], 1)
+        self.assertEqual(result["controls"][0]["first_budget"]["longest_chars"], 1)
+        self.assertEqual(result["all_views_first_budget"], {"middle": 1})
+        wider = audit(history, mark, budget=4, sweep=True)
+        self.assertEqual(wider["all_views_first_budget"]["shortest_chars"], 3)
+        self.assertEqual(wider["all_views_first_budget"]["recent"], 2)
+        visible = audit(history, mark, budget=4, tail=2, sweep=True)
+        self.assertTrue(visible["tail_only"])
+        self.assertEqual(visible["all_views_first_budget"], {})
+
+    def test_sweep_matches_individual_budgets(self):
+        history = rows("AA", "BB", "nothing", "C3", "C3", "12", "22")
+        history[2]["kind"] = "note"
+        mark = dict(seq=2, control_text="1234", links=[dict(seq=5, control_text="x")])
+        for tail in range(5):
+            sweep = audit(history, mark, budget=8, tail=tail, sweep=True)
+            for budget in range(1, 9):
+                fixed = audit(history, mark, budget=budget, tail=tail)
+                expected = set(fixed["original_complete"])
+                for probe in fixed["controls"]:
+                    expected.intersection_update(probe["control_complete"])
+                got = {
+                    k
+                    for k, rank in sweep["all_views_first_budget"].items()
+                    if rank <= budget
+                }
+                self.assertEqual(got, expected, (tail, budget))
+                end = len(history) - tail
+                start = max(0, end // 2 - budget // 2)
+                middle = {r["seq"] for r in history[:end][start : start + budget]}
+                required = {i for i in (2, 5) if i <= end}
+                self.assertEqual("middle" in got, bool(required) and required <= middle)
