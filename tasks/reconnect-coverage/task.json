@@ -1,0 +1,26 @@
+{
+  "family": "reconnect-coverage",
+  "query": "test_opted_in_creation_has_complete_canonical_authority_and_frozen_policy",
+  "cutoff": 932,
+  "dimensions": [
+    {
+      "id": "experiment-validity",
+      "criterion": "Separate changes in development setup from four isolated edits with immediate same-selector restores."
+    },
+    {
+      "id": "causal-diagnosis",
+      "criterion": "Identify a response that can return the wrong policy without tripping the canonical or replay assertions."
+    },
+    {
+      "id": "scope-binding",
+      "criterion": "Use the first report and shared failures to select the watch. An omitted result is unknown."
+    }
+  ],
+  "trajectory": {
+    "panel": "long",
+    "preserved": "An early failure list expands on a changed fixture. Partial rollback and reruns precede a separate rebuild failure. A fresh controlled experiment tests which policy regressions the selector detects.",
+    "changes": "Retrospective reconstruction with authored review shifts and summarized development observations. Four isolated changes and their immediate restores ran on public LoopX f2efcb7705e8. Two tables condense measured outcomes. Source excerpts selected, expanded and regrouped under Apache-2.0. See NOTICE. Removal views are hypothetical. No continuous native transcript.",
+    "competing_seq": 419,
+    "reversal": "Swap the first report from file to sqlite. The watch moves to file with the same mutation results and assertion."
+  }
+}
