@@ -14,6 +14,14 @@ This [Terminal-Bench 2.0](https://www.tbench.ai/news/announcement-2-0) style pil
 
 The executable exports reconstruct pytest reports and backout steps as path-led text across all three families. Previously, filtering for two JSON key prefixes isolated all five citations among just 15–19 events per history. The export preserves chronology, variant membership, counts, edit scope, failure reasons and restoration results. The four-file retrieval tasks stay pinned. Regenerate exports and keep older results separate. Exact test names and short drill sessions still narrow the search, so use these public cases for development only.
 
+### Audit the CI decision separately
+
+Run `python3 audit_decisions.py --limit 5` on the public histories rendered by the exporter before attributing an improvement to long-history reasoning. Repeat at `--limit 2` for a tighter result budget. The reader scans every rendered event for the same literal string, `] FAILED`. It receives no search terms, marked positions or expected target. The reader learns the test name from the matching rows. Given the family, it applies the comparison in the public handoff to the matching reports in order. It abstains on overflow instead of treating a truncated list as complete.
+
+The report counts selected events, their text bytes and the number of marked positions among them. Check both views, including abstentions, and whether the reader still answers after the changed event is removed. A cheap choice can coexist with incomplete citations and a difficult repair. Full scans cost time even if they return very little. Keep this author diagnostic separate from the solver budget, L1 evidence completeness and L2 paired delivery. For stronger tasks try historical observations that change which report governs, then repeat the probe without changing the grading rule.
+
+中文说明　用同一条筛选规则扫描两份历史，再按交接要求选择 CI。比较两侧能否同时选对、撤证后是否仍作答，以及实际读出的记录数。即使只靠少量记录就能选对测试，也要独立验证能否找齐证据、修好代码。此检查仅用于出题诊断。
+
 All three releases add **synthetic requirements** to a real historical fix. Each pair uses the same parent, instructions and probes. A submitted CI choice never selects the expected runtime behavior.
 
 For adoption-canary, the receiver must be able to reproduce the isolated failure. On all three backend and launcher combinations, the source session's inspection returns one read-only recipe with the historically implicated store and module. The verifier checks the live goal and Todo IDs, requires placeholders for the receiver's identity and checks the recipe disappears on an adoptable inspection. It also checks the original prepare, adopt and replay sequence.
