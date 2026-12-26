@@ -265,8 +265,12 @@ def report(root, plan):
     for arm in arms(plan):
         groups = defaultdict(list)
         rows = []
+        interrupted = 0
         for path, (lane, n, key) in expected.items():
-            if lane != arm or not path.exists():
+            if lane != arm:
+                continue
+            if not path.exists():
+                interrupted += path.with_name("attempt").exists()
                 continue
             row = acceptance.load(path)
             if (
@@ -303,7 +307,10 @@ def report(root, plan):
             charged_seconds=sum(r["setup_seconds"] + r["seconds"] for r in rows)
             if rows
             else None,
-            cost=acceptance.metering(rows, plan["rates"]) if rows else None,
+            attempted_without_result=interrupted,
+            cost=acceptance.metering(rows, None if interrupted else plan["rates"])
+            if rows
+            else None,
             interface_failures=sum(r.get("interface_ok") is False for r in rows),
         )
         if arm in (product, "bm25") and rows:

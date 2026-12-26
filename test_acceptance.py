@@ -253,7 +253,8 @@ class Solver(unittest.TestCase):
             self.assertIsNone(receive())
             return dict(arm=arm)
 
-        def api(key, messages, deadline):
+        def api(key, messages, deadline, *, before_send, final):
+            before_send(0)
             last = messages[-1]
             command = None
             if last["role"] == "user":
@@ -289,7 +290,9 @@ class Solver(unittest.TestCase):
             result = flash_solver.solve(
                 Path("private"), "candidate", None, None, lambda e, r: records.append(e)
             )
-        self.assertEqual(records, ["usage", "shell", "usage", "shell", "usage"])
+        self.assertEqual(
+            records, ["attempt", "usage", "shell"] * 2 + ["attempt", "usage"]
+        )
         self.assertEqual(result["tokens"]["prompt_tokens"], 21)
         self.assertEqual(result["tokens"]["completion_tokens"], 6)
 

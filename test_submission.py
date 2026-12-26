@@ -89,7 +89,8 @@ class Submission(unittest.TestCase):
             self.assertEqual(receive(), [1, 2])
             return {}
 
-        def api(key, messages, deadline, *, final=False):
+        def api(key, messages, deadline, *, before_send, final):
+            before_send(0)
             if final:
                 self.assertEqual(messages[-1]["content"], "final array")
                 self.assertEqual(len(messages[2]["tool_calls"]), 1)
@@ -122,7 +123,15 @@ class Submission(unittest.TestCase):
             patch.object(native, "budget", return_value=(1, 300)),
             patch.object(flash_solver, "request", api),
         ):
-            row = flash_solver.solve(None, "evidence", None, None, lambda *args: None)
+            attempts = []
+
+            def record(event, data):
+                if event == "attempt":
+                    attempts.append(data["final"])
+
+            row = flash_solver.solve(None, "evidence", None, None, record)
+        self.assertEqual(attempts, [False, True])
+        self.assertEqual((row["request_attempts"], row["usage_responses"]), (2, 2))
         self.assertEqual(row["tokens"]["completion_tokens"], 2)
 
     def test_diagnostics_and_versions(self):

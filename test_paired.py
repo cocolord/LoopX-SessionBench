@@ -76,7 +76,8 @@ class Pairing(unittest.TestCase):
     def test_recall_across_solver_batches(self):
         import flash_solver
 
-        def api(key, messages, deadline):
+        def api(key, messages, deadline, *, before_send, final):
+            before_send(0)
             last = messages[-1]
             scripts = []
             if last["role"] == "user":
@@ -168,6 +169,20 @@ console.log(argv[0] === 'second' ? 'next page' : 'ok');""")
         self.assertIsNone(partial["candidate_minus_control"]["free"])
         self.assertEqual(partial["arms"]["free"]["observed"], 11)
         self.assertNotIn("paired_success", partial["arms"]["free"])
+
+        self.assertAlmostEqual(
+            partial["arms"]["free"]["cost"]["estimated_cost"], 99 / 1e6
+        )
+        (self.root / "free/1/a/v/attempt").write_text('{"attempt":1}\n')
+        interrupted = paired.report(self.root, self.plan)
+        arm = interrupted["arms"]["free"]
+        self.assertEqual(arm["attempted_without_result"], 1)
+        self.assertIsNone(arm["cost"]["estimated_cost"])
+        self.assertEqual(
+            arm["cost"]["tokens"], partial["arms"]["free"]["cost"]["tokens"]
+        )
+        self.assertIsNone(interrupted["candidate_minus_control"]["free"])
+        self.assertEqual(interrupted["arms"]["candidate"], scores["arms"]["candidate"])
 
     def test_index_cost_and_isolation(self):
         self.plan["product"] = "indexed"
