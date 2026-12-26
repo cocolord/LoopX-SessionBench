@@ -6,6 +6,7 @@ from pathlib import Path
 import stat
 import subprocess
 import tempfile
+import time
 from xml.etree import ElementTree
 
 
@@ -125,6 +126,7 @@ def exercise(key):
             },
         )
         report = Path(d) / "results.xml"
+        started = time.monotonic()
         run = subprocess.run(
             [
                 "python",
@@ -142,10 +144,18 @@ def exercise(key):
             timeout=300,
             **sandbox,
         )
-        if run.returncode or not report.is_file() or report.is_symlink():
-            return False
+        # Report only observations from the controller. Never forward test output.
+        result = dict(
+            pytest_exit=run.returncode,
+            pytest_ms=round((time.monotonic() - started) * 1000),
+            policy_ms=None,
+        )
+        if run.returncode:
+            return dict(result, stage="pytest")
+        if not report.is_file() or report.is_symlink():
+            return dict(result, stage="report")
         cases = list(ElementTree.parse(report).iter("testcase"))
-        return (
+        complete = (
             len(cases) == key["count"]
             and [t.get("name") for t in cases[: len(variants)]]
             == [node.split("::")[1] for node in nodes[:-1]]
@@ -157,8 +167,13 @@ def exercise(key):
                 not any(t.find(k) is not None for k in ("error", "failure", "skipped"))
                 for t in cases
             )
-            and check_policy(key, cases[: len(variants)], sandbox)
         )
+        if not complete:
+            return dict(result, stage="report")
+        started = time.monotonic()
+        passed = check_policy(key, cases[: len(variants)], sandbox)
+        result["policy_ms"] = round((time.monotonic() - started) * 1000)
+        return dict(result, stage="passed" if passed else "policy")
 
 
 def main():
@@ -177,7 +192,9 @@ def main():
     target, evidence = check_gate(obj["gate"], key)
     for p in key["paths"]:
         Path(p).write_text(obj["files"][p])
-    passed = exercise(key)
+    observation = exercise(key)
+    passed = observation["stage"] == "passed"
+    (logs / "verification.json").write_text(json.dumps(observation))
     scores = dict(regression=passed, canary=target, evidence=evidence)
     (logs / "checks.json").write_text(json.dumps(scores))
     if all(scores.values()):

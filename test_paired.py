@@ -147,6 +147,25 @@ console.log(argv[0] === 'second' ? 'next page' : 'ok');""")
             with self.assertRaises(ValueError):
                 paired.recall_activity(dict(row, recall_samples=invalid))
 
+    def test_verifier_observations_and_replayed_solver_attempts(self):
+        self.populate("free")
+        one, two = (self.root / f"free/{n}/a/v/result" for n in (1, 2))
+        observed = dict(stage="pytest", pytest_exit=1, pytest_ms=823, policy_ms=None)
+        row = json.loads(one.read_text())
+        one.write_text(json.dumps(dict(row, verification=observed)))
+        arm = paired.report(self.root, self.plan)["arms"]["free"]
+        self.assertEqual(arm["verifier_stages"], {"pytest": 1, "unobserved": 11})
+        duplicate = dict(row, verification=dict(observed, pytest_ms=960))
+        duplicate.update(paired.binding(self.plan, 2))
+        two.write_text(json.dumps(duplicate))
+        with self.assertRaisesRegex(ValueError, "replayed trial"):
+            paired.report(self.root, self.plan)
+        one.write_text(
+            json.dumps(dict(row, verification=dict(observed, stage="passed")))
+        )
+        with self.assertRaisesRegex(ValueError, "verifier observation"):
+            paired.report(self.root, self.plan)
+
     def test_coupled_lineages_missing_arms_cost(self):
         self.populate("candidate")
         self.populate("free")

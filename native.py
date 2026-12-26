@@ -256,6 +256,34 @@ def start(task, arm, source=None):
     return name
 
 
+VERIFIER_TIMEOUT = 360
+
+
+def validate_verification(data, regression):
+    """Only bounded controller observations may enter an operator receipt."""
+    if not isinstance(data, dict) or data.keys() != {
+        "stage",
+        "pytest_exit",
+        "pytest_ms",
+        "policy_ms",
+    }:
+        raise ValueError("invalid verifier observation")
+    stage, code = data["stage"], data["pytest_exit"]
+    policy = data["policy_ms"]
+    durations = [data["pytest_ms"]] + ([] if policy is None else [policy])
+    if (
+        stage not in ("pytest", "report", "policy", "passed")
+        or (stage == "passed") != regression
+        or type(code) is not int
+        or not -255 <= code <= 255
+        or (code != 0) != (stage == "pytest")
+        or (policy is not None) != (stage in ("policy", "passed"))
+        or any(type(ms) is not int or ms < 0 for ms in durations)
+        or sum(durations) > VERIFIER_TIMEOUT * 1000
+    ):
+        raise ValueError("inconsistent verifier observation")
+
+
 def verify(task, submission):
     """Run the task's own grader against the collected bytes in a clean image."""
     if not submission or len(submission) > 2_000_000:
@@ -275,22 +303,32 @@ def verify(task, submission):
         "-ec",
         "chmod 700 /staging; cat >/out/submission.json; cp -r /staging/fixed /tests; "
         "sh /tests/test.sh >&2; cd /logs/verifier; "
-        "cat reward.txt; if test -f checks.json; then cat checks.json; fi",
+        "cat reward.txt; if test -f checks.json; then "
+        "cat checks.json; if test -f verification.json; then echo; cat verification.json; fi; fi",
         data=submission,
-        timeout=360,
+        timeout=VERIFIER_TIMEOUT,
     )
     reward, checks = raw.split(b"\n", 1)
     if not checks and reward == b"0":
         return {"full": False, "invalid": True}
-    fields = json.loads(checks)
+    scores, separator, observation = checks.partition(b"\n")
+    if not separator:
+        raise ValueError("missing verifier observation, regenerate the export")
+    fields = json.loads(scores, object_pairs_hook=bench.unique)
     if (
-        set(fields) != {"regression", "canary", "evidence"}
+        not isinstance(fields, dict)
+        or set(fields) != {"regression", "canary", "evidence"}
         or any(type(v) is not bool for v in fields.values())
         or reward != (b"1" if all(fields.values()) else b"0")
     ):
         raise ValueError("inconsistent verifier result")
+    detail = json.loads(observation, object_pairs_hook=bench.unique)
+    validate_verification(detail, fields["regression"])
     return dict(
-        **fields, full=reward == b"1", common=fields["regression"] and fields["canary"]
+        **fields,
+        full=reward == b"1",
+        common=fields["regression"] and fields["canary"],
+        verification=detail,
     )
 
 

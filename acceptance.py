@@ -118,6 +118,14 @@ def protocol(rows):
     return versions[0]
 
 
+def replay_key(row, omit=()):
+    """Fresh verifier timings do not establish an independent solver attempt."""
+    return json.dumps(
+        {k: v for k, v in row.items() if k != "verification" and k not in omit},
+        sort_keys=True,
+    )
+
+
 def diagnosis(row):
     """One result per validated view. A late stop never voids a timely seal."""
     if row.get("sealed_at") is None:
@@ -138,6 +146,10 @@ def outcome(row):
     invalid = row.get("invalid", False)
     if type(invalid) is not bool:
         raise ValueError("expected boolean invalid flag")
+    if "verification" in row:
+        if invalid:
+            raise ValueError("invalid submission cannot have verifier observations")
+        native.validate_verification(row["verification"], row["regression"])
     if invalid:
         if row.get("full") is not False or any(
             row.get(k) for k in ("common", "regression", "canary", "evidence")
@@ -339,7 +351,7 @@ def combined(exports, receipts, digest, entries, repeats, rates=None):
             for layer, row in (("L1", first), ("L2", second)):
                 lanes[layer].append(row)
                 settings.add((row["model"], row["effort"]))
-                key = json.dumps(row, sort_keys=True)
+                key = replay_key(row)
                 if key in seen:
                     raise ValueError("replayed receipt")
                 seen.add(key)
