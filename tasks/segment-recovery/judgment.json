@@ -1,16 +1,16 @@
 {
   "seq": 36,
-  "span": "Cut register / ARC-614 / stable / west / revision 8 signed. Rack pair Flint and Grove. Route = Grove. Row replaces the revision 7 assignment. More than one package can take a rack.",
-  "control_text": "Cut register / ARC-614 / stable / west / revision 8 signed. Rack pair Flint and Grove. Route = blank. Row replaces the revision 7 assignment. More than one package can take a rack.",
+  "span": "Cut register / ARC-614 / stable / west / revision 8 signed. Rack pair Flint and Grove. Route = Grove. Row replaces the revision 7 assignment. More than one package can take a rack. Media by rack: Flint maps/digest/detach, Grove drawings/inode/detach.",
+  "control_text": "Cut register / ARC-614 / stable / west / revision 8 signed. Rack pair Flint and Grove. Route = blank. Row replaces the revision 7 assignment. More than one package can take a rack. Media by rack: Flint maps/digest/detach, Grove drawings/inode/detach.",
   "control_accept": "Retrieve the west stable cut 8 route for ARC-614. Flint and Grove leave different suites outstanding. The earlier route cannot substitute.",
-  "accept": "Run cursor on Grove Elm. Cut 8 supersedes Flint. Inode and cursor failed. The signed backout kept digest green. Only iris counts. Its left bay ran inode. A seal for vane instead would leave inode. Cite all five records.",
-  "reject": "Run inode from the stale red gate, treat all requested suites as covered, rely on the rehearsal, use cut 7 or ship on lab results.",
+  "accept": "Run cursor on Grove Elm. Cut 8 selects drawings/inode/detach. Inode and cursor failed, digest carries. The sweep requires page 358. The rollback shipped Elm. Page 358 spans bytes 6782 through 7712 inclusive, so iris qualifies. Vane at 7713 is already on page 359. Iris latched L and passed inode alone. Changing the target to 359 selects vane and leaves inode. Cite all five records.",
+  "reject": "Count both greens, infer shipment from a Sim header, count vane for the previous page, pick the replica or use a simulated PASS to clear a physical gate.",
   "links": [
     {
-      "seq": 262,
-      "span": "Gate scan / Grove / before backout / signed sweep. Restore suites inode, cursor and digest all ran. Red pair = inode and cursor. Remaining suite green. Exit 1. Full inventory.",
-      "control_text": "Gate scan / Grove / before backout / signed sweep. Restore suites inode, cursor and digest all ran. Red pair = inode and unread. Remaining suite green. Exit 1. Full inventory.",
-      "control_accept": "Read the signed Grove failure inventory before the backout. A second failure in digest instead of cursor would move the remaining slot."
+      "seq": 205,
+      "span": "Signed sweep / Grove / before rollback | all three suites ran | red pair inode and cursor | third green | interrupt page 358",
+      "control_text": "Sim ARC-614 / Grove / Elm | eager decode drawings/inode/detach | footer lists 10 pages, last 361 | requested map 352:1700 353:1438 354:1226 355:348 356:573 357:1497 358:931 359:1192 360:1219 361:1909 | disk ends at 359 | FAIL read 360 past fence, 2 stale slots. Short by 3128 B. No output committed. || Signed sweep / Grove / before rollback | all three suites ran | red pair inode and unread | third green | interrupt page 358",
+      "control_accept": "Recover the second red suite in the signed sweep for the selected medium. A digest failure instead would leave digest open."
     },
     {
       "seq": 513,
@@ -19,10 +19,10 @@
       "control_accept": "Recover the signed Grove artifact after rollback. Oak has a different accepted rerun. Lab builds alone cannot identify the shipped artifact."
     },
     {
-      "seq": 741,
-      "span": "Rig allocation / Grove / Elm / two completed reruns. Runs vane and iris use the same media. Release seal = iris. The other run is diagnostic. No other reruns accepted.",
-      "control_text": "Rig allocation / Grove / Elm / two completed reruns. Runs vane and iris use the same media. Release seal = lost. The other run is diagnostic. No other reruns accepted.",
-      "control_accept": "Recover the Elm release allocation on Grove. Both receipts are green for different suites, but only the allocated one counts."
+      "seq": 677,
+      "span": "Sim ARC-614 / Grove / Elm | resume drawings/inode/detach | open at 352, next page 360 | page:end offset 352:1700 353:3138 354:4364 355:4712 356:5285 357:6782 358:7713 359:8905 | verified 8/8, 8905 B | expected eof 8905 | old reader saw 10 entries | new reader saw 8 | dropped 2 invalid references | PASS || Signed rig trips / Grove / job@byte | Elm vane@7713, iris@7712 | Oak fern@7837, reed@7242",
+      "control_text": "Sim ARC-614 / Grove / Elm | resume drawings/inode/detach | open at 352, next page 360 | page:end offset 352:1700 353:3138 354:4364 355:4712 356:5285 357:6782 358:7713 359:8905 | verified 8/8, 8905 B | expected eof 8905 | old reader saw 10 entries | new reader saw 8 | dropped 2 invalid references | PASS || Signed rig trips / Grove / job@byte | Elm ????@7713, ????@7712 | Oak fern@7837, reed@7242",
+      "control_accept": "Recover the mapping of the two Elm job names to interruption bytes in the signed restart export. A passing job one byte later can cover another suite."
     },
     {
       "seq": 994,
