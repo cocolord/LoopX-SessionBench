@@ -34,7 +34,14 @@ OUTCOME_CATEGORIES = (
     "infrastructure_failure",
     "missing_verifier_receipt",
     "retrieval_timeout",
+    "contradictory_receipt",
 )
+
+SHA256_HEX_RE = re.compile(r"^[0-9a-f]{64}$")
+XML_TOOL_CALL_OPEN_RE = re.compile(r"<tool_call\b[^>]*>", re.I)
+XML_TOOL_CALL_CLOSE_RE = re.compile(r"</tool_call\s*>", re.I)
+XML_TOOL_RESPONSE_RE = re.compile(r"</?tool_response\b[^>]*>", re.I)
+RECEIPT_KEY_RE = re.compile(r'"(?:exit_code|code)"\s*:.*?"output"\s*:|"output"\s*:.*?"(?:exit_code|code)"\s*:', re.S)
 
 INFRA_ERROR_MARKERS = (
     "mount_path_mismatch",
@@ -729,9 +736,28 @@ def run_export_four_way_matrix(family_dir: Path) -> dict[str, Any]:
     return {"passed": all_ok, "views": views_out}
 
 
+def _normalize_replay_action(item: Any, idx: int) -> tuple[str | None, str, bool]:
+    """Extract (call_id, script, is_retrieval) from structured action metadata without substring heuristics."""
+    if isinstance(item, str):
+        return None, item, False
+    if isinstance(item, dict):
+        script = item.get("script")
+        if not isinstance(script, str):
+            raise ValueError(f"action[{idx}] missing string 'script'")
+        raw_id = item.get("id")
+        call_id = raw_id if isinstance(raw_id, str) and raw_id.strip() else None
+        is_retrieval = bool(
+            item.get("is_retrieval") is True
+            or item.get("kind") == "retrieval"
+            or item.get("tool") == "recall"
+        )
+        return call_id, script, is_retrieval
+    raise ValueError(f"action[{idx}] must be a dict or str")
+
+
 def replay_original_actions(
     view_dir: Path,
-    actions: list[str],
+    actions: list[Any],
     original_outputs: list[dict[str, Any]],
     original_submission: bytes,
     *,
@@ -741,24 +767,49 @@ def replay_original_actions(
     tmpfs_mib: int = VERIFIER_DEFAULT_TMPFS_MIB,
     timeout_s: int = 30,
 ) -> dict[str, Any]:
-    """Replay recorded original shell actions in an isolated copy without calling any model."""
+    """Replay recorded original actions via Docker or an injected executor. Direct host execution is forbidden."""
+    if executor is None and not (docker_image and str(docker_image).strip()):
+        return {
+            "passed": False,
+            "host_execution_blocked": True,
+            "reason": "host_execution_forbidden_by_default",
+            "replayed_outputs": [],
+            "message_diffs": [],
+            "retrieval_timeouts": 0,
+            "retrieval_timeout_steps": [],
+            "tool_timeouts": 0,
+            "tool_timeout_steps": [],
+            "submission_sha256": None,
+            "original_submission_sha256": sha256_bytes(original_submission) if original_submission else None,
+            "submission_bytes_equal": False,
+            "verification": None,
+            "classification": {
+                "category": "infrastructure_failure",
+                "detail": "host_execution_forbidden_by_default",
+                "had_retrieval_timeout": False,
+                "had_tool_timeout": False,
+            },
+        }
+
     replayed_outputs: list[dict[str, Any]] = []
     message_diffs: list[int] = []
     retrieval_timeout_steps: list[int] = []
+    tool_timeout_steps: list[int] = []
 
     with TemporaryDirectory(prefix="sb-action-replay-") as td:
         work = canonicalize_mount_path(td) / "env"
         shutil.copytree(view_dir / "environment", work)
-        for idx, script in enumerate(actions):
-            is_recall = "recall" in script or "history.jsonl" in script
+        for idx, item in enumerate(actions):
+            call_id, script, action_is_retrieval = _normalize_replay_action(item, idx)
             if executor is not None:
                 step = executor(work, script, timeout_s)
                 code = int(step.get("code", 1))
                 out = str(step.get("output", ""))
-                timed_out = bool(step.get("timed_out", False)) or code == 124
-            elif docker_image:
+                timed_out = bool(step["timed_out"]) if "timed_out" in step else False
+                is_retrieval = bool(step["is_retrieval"]) if "is_retrieval" in step else action_is_retrieval
+            else:
                 cmd = build_solver_docker_cmd(
-                    docker_image,
+                    str(docker_image),
                     work,
                     ["/bin/sh", "-c", script],
                 )
@@ -769,25 +820,22 @@ def replay_original_actions(
                     timed_out = False
                 except subprocess.TimeoutExpired:
                     code, out, timed_out = 124, "TIMEOUT", True
-            else:
-                try:
-                    cp = subprocess.run(
-                        ["/bin/sh", "-c", script],
-                        cwd=str(work),
-                        capture_output=True,
-                        text=True,
-                        timeout=timeout_s,
-                    )
-                    code = cp.returncode
-                    out = (cp.stdout or "") + (cp.stderr or "")
-                    timed_out = False
-                except subprocess.TimeoutExpired:
-                    code, out, timed_out = 124, "TIMEOUT", True
+                is_retrieval = action_is_retrieval
 
-            rec = {"step": idx, "code": code, "output": out, "timed_out": timed_out, "is_recall": is_recall}
+            rec = {
+                "step": idx,
+                "id": call_id,
+                "code": code,
+                "output": out,
+                "timed_out": timed_out,
+                "is_retrieval": is_retrieval,
+            }
             replayed_outputs.append(rec)
-            if timed_out and is_recall:
-                retrieval_timeout_steps.append(idx)
+            if timed_out:
+                if is_retrieval:
+                    retrieval_timeout_steps.append(idx)
+                else:
+                    tool_timeout_steps.append(idx)
             if idx >= len(original_outputs) or (
                 original_outputs[idx].get("code") != code or original_outputs[idx].get("output") != out
             ):
@@ -807,24 +855,199 @@ def replay_original_actions(
     )
     sub_sha = sha256_bytes(replayed_bytes) if replayed_bytes else None
     orig_sha = sha256_bytes(original_submission) if original_submission else None
-    classification = classify_outcome(
-        {
-            **ver,
-            "sealed_at": 1.0 if replayed_bytes else None,
-            "submitted": bool(replayed_bytes),
-            "retrieval_timeouts": len(retrieval_timeout_steps),
-        }
-    )
+    submitted = bool(replayed_bytes)
+    cls_input = {
+        **ver,
+        "sealed_at": 1.0 if submitted else None,
+        "submitted": submitted,
+        "retrieval_timeouts": len(retrieval_timeout_steps),
+        "tool_timeouts": len(tool_timeout_steps),
+    }
+    if not submitted:
+        cls_input.update(
+            {
+                "invalid": False,
+                "regression": False,
+                "canary": False,
+                "evidence": False,
+                "common": False,
+                "full": False,
+            }
+        )
+    classification = classify_outcome(cls_input)
     return {
+        "passed": classification["category"] == "passed",
+        "host_execution_blocked": True,
         "replayed_outputs": replayed_outputs,
         "message_diffs": message_diffs,
         "retrieval_timeouts": len(retrieval_timeout_steps),
         "retrieval_timeout_steps": retrieval_timeout_steps,
+        "tool_timeouts": len(tool_timeout_steps),
+        "tool_timeout_steps": tool_timeout_steps,
         "submission_sha256": sub_sha,
         "original_submission_sha256": orig_sha,
         "submission_bytes_equal": replayed_bytes == original_submission,
         "verification": ver,
         "classification": classification,
+    }
+
+
+def _parse_tool_receipt_json(content: Any) -> tuple[int, str] | None:
+    if isinstance(content, str):
+        try:
+            obj = json.loads(content)
+        except json.JSONDecodeError:
+            return None
+    elif isinstance(content, dict):
+        obj = content
+    else:
+        return None
+    if not isinstance(obj, dict):
+        return None
+    if "exit_code" in obj and type(obj["exit_code"]) is int:
+        rc = obj["exit_code"]
+    elif "code" in obj and type(obj["code"]) is int:
+        rc = obj["code"]
+    else:
+        return None
+    out = obj.get("output")
+    if not isinstance(out, str):
+        return None
+    return rc, out
+
+
+def audit_execution_binding(messages: list[Any], execution_events: list[Any]) -> dict[str, Any]:
+    """Detect assistant-fabricated tool receipts and enforce 1-to-1 binding to independent execution events."""
+    errors: list[str] = []
+    fabricated_receipts: list[dict[str, Any]] = []
+    if not isinstance(messages, list):
+        return {"ok": False, "errors": ["bad_messages_type"], "fabricated_receipts": [], "bound_call_ids": []}
+    if not isinstance(execution_events, list):
+        return {"ok": False, "errors": ["bad_execution_events_type"], "fabricated_receipts": [], "bound_call_ids": []}
+
+    events_by_id: dict[str, dict[str, Any]] = {}
+    dup_event_ids: set[str] = set()
+    for e_idx, ev in enumerate(execution_events):
+        if not isinstance(ev, dict):
+            errors.append(f"bad_execution_event_type@{e_idx}")
+            continue
+        cid = ev.get("call_id")
+        if not isinstance(cid, str) or not cid.strip():
+            errors.append(f"missing_execution_event_call_id@{e_idx}")
+            continue
+        rc = ev.get("exit_code")
+        if type(rc) is not int:
+            errors.append(f"bad_execution_event_exit_code:{cid}")
+            continue
+        has_output = isinstance(ev.get("output"), str)
+        out_sha = ev.get("output_sha256")
+        has_sha = isinstance(out_sha, str) and bool(SHA256_HEX_RE.match(out_sha))
+        if not has_output and not has_sha:
+            errors.append(f"missing_execution_event_output:{cid}")
+            continue
+        if cid in events_by_id or cid in dup_event_ids:
+            errors.append(f"duplicate_execution_event_call_id:{cid}")
+            dup_event_ids.add(cid)
+            events_by_id.pop(cid, None)
+            continue
+        events_by_id[cid] = ev
+
+    declared_calls: dict[str, int] = {}
+    dup_call_ids: set[str] = set()
+    answered_ids: set[str] = set()
+    bound_ids: set[str] = set()
+
+    for idx, msg in enumerate(messages):
+        if not isinstance(msg, dict):
+            errors.append(f"bad_message_type@{idx}")
+            continue
+        role = msg.get("role")
+        content = msg.get("content")
+        if role == "assistant":
+            if isinstance(content, str):
+                opens = list(XML_TOOL_CALL_OPEN_RE.finditer(content))
+                closes = list(XML_TOOL_CALL_CLOSE_RE.finditer(content))
+                if len(opens) > len(closes):
+                    errors.append(f"unclosed_xml_tool_call@{idx}")
+                    tail = content[opens[-1].end():]
+                    if RECEIPT_KEY_RE.search(tail) or XML_TOOL_RESPONSE_RE.search(tail):
+                        errors.append(f"fabricated_tool_receipt@{idx}")
+                        fabricated_receipts.append({"index": idx, "reason": "unclosed_xml_tool_call_with_receipt"})
+                if XML_TOOL_RESPONSE_RE.search(content):
+                    errors.append(f"fabricated_tool_response_tag@{idx}")
+                    fabricated_receipts.append({"index": idx, "reason": "assistant_tool_response_tag"})
+            raw_tcs = msg.get("tool_calls")
+            if raw_tcs is not None:
+                if not isinstance(raw_tcs, list):
+                    errors.append(f"bad_tool_calls@{idx}")
+                else:
+                    for tc_idx, call in enumerate(raw_tcs):
+                        if not isinstance(call, dict):
+                            errors.append(f"bad_tool_call_type@{idx}:{tc_idx}")
+                            continue
+                        cid = call.get("id")
+                        if not isinstance(cid, str) or not cid.strip():
+                            errors.append(f"missing_tool_call_id@{idx}:{tc_idx}")
+                            continue
+                        if cid in declared_calls or cid in dup_call_ids:
+                            errors.append(f"duplicate_transcript_call_id@{idx}:{cid}")
+                            dup_call_ids.add(cid)
+                            continue
+                        declared_calls[cid] = idx
+        elif role == "tool":
+            cid = msg.get("tool_call_id")
+            if not isinstance(cid, str) or not cid.strip():
+                errors.append(f"missing_tool_message_call_id@{idx}")
+                continue
+            if cid not in declared_calls:
+                errors.append(f"orphan_tool_message@{idx}:{cid}")
+                continue
+            if cid in answered_ids:
+                errors.append(f"duplicate_tool_message@{idx}:{cid}")
+                continue
+            answered_ids.add(cid)
+            if cid in dup_call_ids:
+                continue
+            parsed = _parse_tool_receipt_json(content)
+            if parsed is None:
+                errors.append(f"malformed_tool_message_json@{idx}")
+                continue
+            rc, out = parsed
+            ev = events_by_id.get(cid)
+            if ev is None:
+                if cid not in dup_event_ids:
+                    errors.append(f"missing_execution_event:{cid}")
+                continue
+            if rc != ev["exit_code"]:
+                errors.append(f"execution_exit_code_mismatch:{cid}")
+                continue
+            if "output" in ev and isinstance(ev["output"], str):
+                if out != ev["output"]:
+                    errors.append(f"execution_output_mismatch:{cid}")
+                    continue
+            if "output_sha256" in ev and isinstance(ev["output_sha256"], str):
+                if sha256_bytes(out.encode("utf-8")) != ev["output_sha256"]:
+                    errors.append(f"execution_output_mismatch:{cid}")
+                    continue
+            bound_ids.add(cid)
+
+    for cid in declared_calls:
+        if cid in dup_call_ids:
+            continue
+        if cid not in answered_ids:
+            errors.append(f"unanswered_tool_call:{cid}")
+            if cid not in events_by_id and cid not in dup_event_ids:
+                errors.append(f"missing_execution_event:{cid}")
+
+    for cid in events_by_id:
+        if cid not in bound_ids:
+            errors.append(f"unreferenced_execution_event:{cid}")
+
+    return {
+        "ok": len(errors) == 0,
+        "errors": errors,
+        "fabricated_receipts": fabricated_receipts,
+        "bound_call_ids": sorted(bound_ids),
     }
 
 
@@ -842,12 +1065,42 @@ def _has_infra_marker(record: dict[str, Any]) -> bool:
     return False
 
 
+def _find_receipt_contradictions(record: dict[str, Any], submitted: bool, has_seal: bool, invalid: bool) -> list[str]:
+    contradictions: list[str] = []
+    submitted_field = record.get("submitted")
+    if submitted_field is not None and type(submitted_field) is not bool:
+        contradictions.append("bad_submitted_type")
+    if submitted_field is False and has_seal:
+        contradictions.append("contradictory_submitted_false_with_sealed_at")
+    if submitted_field is True and "sealed_at" in record and record.get("sealed_at") is None:
+        contradictions.append("contradictory_submitted_true_without_sealed_at")
+
+    check_keys = ("full", "common", "regression", "canary", "evidence")
+    if not submitted and any(record.get(k) is True for k in check_keys):
+        contradictions.append("contradictory_unsubmitted_with_positive_checks")
+    if invalid and any(record.get(k) is True for k in check_keys):
+        contradictions.append("contradictory_invalid_with_positive_checks")
+
+    reg, can, ev, com, full = (record.get(k) for k in ("regression", "canary", "evidence", "common", "full"))
+    if type(com) is bool and type(reg) is bool and type(can) is bool and com is not (reg and can):
+        contradictions.append("contradictory_common_score")
+    if type(full) is bool and type(reg) is bool and type(can) is bool and type(ev) is bool:
+        if full is not (reg and can and ev):
+            contradictions.append("contradictory_full_score")
+    if record.get("behavior") is False and full is True:
+        contradictions.append("contradictory_behavior_false_with_full_true")
+    return contradictions
+
+
 def classify_outcome(record: dict[str, Any]) -> dict[str, Any]:
-    """Separate infrastructure failure, missing verifier receipt, retrieval timeout, model failure, and pass."""
+    """Separate infrastructure failure, contradictory receipt, missing receipt, retrieval timeout, model failure, and pass."""
     had_retrieval_timeout = bool(
         record.get("recall_timed_out") is True
-        or (isinstance(record.get("tool_timeouts"), int) and record["tool_timeouts"] > 0)
-        or (isinstance(record.get("retrieval_timeouts"), int) and record["retrieval_timeouts"] > 0)
+        or (type(record.get("retrieval_timeouts")) is int and record["retrieval_timeouts"] > 0)
+    )
+    had_tool_timeout = bool(
+        record.get("tool_timed_out") is True
+        or (type(record.get("tool_timeouts")) is int and record["tool_timeouts"] > 0)
     )
 
     if (
@@ -860,10 +1113,39 @@ def classify_outcome(record: dict[str, Any]) -> dict[str, Any]:
             "category": "infrastructure_failure",
             "detail": str(record.get("infra_error") or "preflight_or_container_failure"),
             "had_retrieval_timeout": had_retrieval_timeout,
+            "had_tool_timeout": had_tool_timeout,
         }
 
-    submitted = bool(record.get("submitted") is True or record.get("sealed_at") is not None)
+    submitted_field = record.get("submitted")
+    has_seal = record.get("sealed_at") is not None
+    submitted = (submitted_field is True) or (submitted_field is None and has_seal)
     invalid = record.get("invalid") is True
+
+    contradictions = _find_receipt_contradictions(record, submitted, has_seal, invalid)
+    if contradictions:
+        return {
+            "category": "contradictory_receipt",
+            "detail": ",".join(contradictions),
+            "contradictions": contradictions,
+            "had_retrieval_timeout": had_retrieval_timeout,
+            "had_tool_timeout": had_tool_timeout,
+        }
+
+    if record.get("fabricated_tool_receipt") is True:
+        return {
+            "category": "model_failure",
+            "detail": "fabricated_tool_receipt",
+            "had_retrieval_timeout": had_retrieval_timeout,
+            "had_tool_timeout": had_tool_timeout,
+        }
+    if record.get("execution_binding_ok") is False:
+        return {
+            "category": "model_failure",
+            "detail": "execution_binding_mismatch",
+            "had_retrieval_timeout": had_retrieval_timeout,
+            "had_tool_timeout": had_tool_timeout,
+        }
+
     missing_bool_checks = any(type(record.get(k)) is not bool for k in ("regression", "canary", "evidence"))
     if (
         record.get("verifier_receipt_missing") is True
@@ -874,18 +1156,23 @@ def classify_outcome(record: dict[str, Any]) -> dict[str, Any]:
             "category": "missing_verifier_receipt",
             "detail": "missing_or_incomplete_verifier_checks",
             "had_retrieval_timeout": had_retrieval_timeout,
+            "had_tool_timeout": had_tool_timeout,
         }
 
     if (
-        record.get("full") is True
+        submitted
+        and not invalid
+        and record.get("full") is True
         and record.get("regression") is True
         and record.get("canary") is True
         and record.get("evidence") is True
+        and record.get("behavior") is not False
     ):
         return {
             "category": "passed",
             "detail": "all_checks_passed",
             "had_retrieval_timeout": had_retrieval_timeout,
+            "had_tool_timeout": had_tool_timeout,
         }
 
     if had_retrieval_timeout:
@@ -893,10 +1180,16 @@ def classify_outcome(record: dict[str, Any]) -> dict[str, Any]:
             "category": "retrieval_timeout",
             "detail": "recall_or_retrieval_timeout",
             "had_retrieval_timeout": True,
+            "had_tool_timeout": had_tool_timeout,
         }
 
     if not submitted:
-        detail = "solver_timeout" if record.get("timed_out") is True else "no_submission"
+        if record.get("timed_out") is True:
+            detail = "solver_timeout"
+        elif had_tool_timeout:
+            detail = "unattributed_tool_timeout"
+        else:
+            detail = "no_submission"
     elif invalid:
         detail = "invalid_submission"
     elif record.get("regression") is False:
@@ -907,12 +1200,15 @@ def classify_outcome(record: dict[str, Any]) -> dict[str, Any]:
         detail = "wrong_action"
     elif record.get("evidence") is False:
         detail = "missing_evidence"
+    elif had_tool_timeout:
+        detail = "unattributed_tool_timeout"
     else:
         detail = "unknown_model_failure"
     return {
         "category": "model_failure",
         "detail": detail,
         "had_retrieval_timeout": False,
+        "had_tool_timeout": had_tool_timeout,
     }
 
 

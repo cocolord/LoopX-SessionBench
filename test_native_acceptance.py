@@ -137,14 +137,10 @@ class NativeAcceptanceTests(unittest.TestCase):
             pair = na.create_public_native_pair(Path(td))
             view = pair["views"]["alpha"]
             actions = [
-                "grep -F 'selected=' input/../history.jsonl",
-                "printf '%s\\n' 'def select_mode() -> str:' '    return \"alpha\"' > policy.py",
-                "printf '%s\\n' '{\"target\":\"alpha\",\"evidence\":[10,20,30,40,50]}' > gate.json && python3 input/submit.py",
+                {"id": "call_1", "kind": "retrieval", "script": "grep -F 'selected=' history.jsonl"},
+                {"id": "call_2", "kind": "shell", "script": "write policy.py"},
+                {"id": "call_3", "kind": "shell", "script": "write gate.json && submit"},
             ]
-            # First action uses the exact workspace path copy.
-            actions[0] = "grep -F 'selected=' history.jsonl"
-            orig_sub = json.dumps(view["oracle"], separators=(",", ":")).encode("utf-8")
-            # Capture canonical baseline output for step 0 directly from the view's history.jsonl.
             expected_hit = next(
                 ln for ln in (view["dir"] / "environment/history.jsonl").read_text(encoding="utf-8").splitlines()
                 if "selected=" in ln
@@ -154,59 +150,247 @@ class NativeAcceptanceTests(unittest.TestCase):
                 {"code": 0, "output": ""},
                 {"code": 0, "output": ""},
             ]
+            orig_sub = json.dumps(view["oracle"], separators=(", ", ": ")).encode("utf-8")
 
-            def _exec_match(work: Path, script: str, timeout_s: int) -> dict:
+            # Direct host execution must be forbidden by default when neither docker_image nor executor is provided.
+            blocked = na.replay_original_actions(view["dir"], actions, orig_out, orig_sub)
+            self.assertFalse(blocked["passed"])
+            self.assertTrue(blocked["host_execution_blocked"])
+            self.assertEqual(blocked["reason"], "host_execution_forbidden_by_default")
+            self.assertEqual(blocked["replayed_outputs"], [])
+            self.assertEqual(blocked["classification"]["category"], "infrastructure_failure")
+
+            def _py_exec(work: Path, script: str, timeout_s: int, *, fail_recall: bool = False) -> dict:
                 if "grep" in script:
+                    if fail_recall:
+                        return {"code": 124, "output": "TIMEOUT", "timed_out": True}
                     return {"code": 0, "output": expected_hit, "timed_out": False}
-                cp = subprocess.run(["/bin/sh", "-c", script], cwd=str(work), capture_output=True, text=True, timeout=timeout_s)
-                return {"code": cp.returncode, "output": cp.stdout + cp.stderr, "timed_out": False}
+                if script == "write policy.py":
+                    (work / "policy.py").write_text('def select_mode() -> str:\n    return "alpha"\n', encoding="utf-8")
+                    return {"code": 0, "output": "", "timed_out": False}
+                gate = {"target": "alpha", "evidence": [10, 20, 30, 40, 50]}
+                (work / "gate.json").write_text(json.dumps(gate), encoding="utf-8")
+                (work / "out").mkdir(exist_ok=True)
+                (work / "out/submission.json").write_text(
+                    json.dumps({"files": {"policy.py": (work / "policy.py").read_text(encoding="utf-8")}, "gate": gate}),
+                    encoding="utf-8",
+                )
+                return {"code": 0, "output": "", "timed_out": False}
 
-            rep = na.replay_original_actions(
+            rep = na.replay_original_actions(view["dir"], actions, orig_out, orig_sub, executor=_py_exec)
+            self.assertTrue(rep["passed"], rep)
+            self.assertTrue(rep["host_execution_blocked"])
+            self.assertEqual(rep["message_diffs"], [])
+            self.assertEqual(rep["retrieval_timeouts"], 0)
+            self.assertEqual(rep["tool_timeouts"], 0)
+            self.assertTrue(rep["verification"]["full"], rep)
+            self.assertEqual(rep["classification"]["category"], "passed")
+            self.assertTrue(rep["submission_bytes_equal"])
+
+            # Genuine retrieval timeout on step 0 without changing submission -> passed with diagnostic flag.
+            rep_to = na.replay_original_actions(
                 view["dir"],
                 actions,
                 orig_out,
-                json.dumps(view["oracle"], separators=(", ", ": ")).encode("utf-8"),
-                executor=_exec_match,
+                orig_sub,
+                executor=lambda w, s, t: _py_exec(w, s, t, fail_recall=True),
             )
-            self.assertEqual(rep["message_diffs"], [])
-            self.assertEqual(rep["retrieval_timeouts"], 0)
-            self.assertTrue(rep["verification"]["full"], rep)
-            self.assertEqual(rep["classification"]["category"], "passed")
-            # Byte-exact match against the submit.py output format (json.dumps default separators).
-            self.assertTrue(rep["submission_bytes_equal"])
-
-            # Simulate a recall timeout on step 0 without modifying submission -> passed with diagnostic flag.
-            def _exec_timeout(work: Path, script: str, timeout_s: int) -> dict:
-                if "grep" in script:
-                    return {"code": 124, "output": "TIMEOUT", "timed_out": True}
-                cp = subprocess.run(["/bin/sh", "-c", script], cwd=str(work), capture_output=True, text=True, timeout=timeout_s)
-                return {"code": cp.returncode, "output": cp.stdout + cp.stderr, "timed_out": False}
-
-            rep_to = na.replay_original_actions(view["dir"], actions, orig_out, orig_sub, executor=_exec_timeout)
             self.assertEqual(rep_to["retrieval_timeouts"], 1)
+            self.assertEqual(rep_to["retrieval_timeout_steps"], [0])
+            self.assertEqual(rep_to["tool_timeouts"], 0)
             self.assertEqual(rep_to["message_diffs"], [0])
             self.assertTrue(rep_to["classification"]["had_retrieval_timeout"])
 
-    def test_failure_taxonomy_separates_all_five_categories(self) -> None:
+    def test_replay_structured_identity_and_explicit_timed_out_preserved(self) -> None:
+        with TemporaryDirectory() as td:
+            pair = na.create_public_native_pair(Path(td))
+            view = pair["views"]["alpha"]
+            actions = [
+                "echo recall",
+                {"id": "call_shell", "kind": "shell", "script": "echo recall"},
+                {"id": "call_lookup", "kind": "retrieval", "script": "recall demo"},
+                {"id": "call_pytest", "kind": "shell", "script": "pytest -q"},
+            ]
+            responses = iter(
+                [
+                    {"code": 124, "output": "recall", "timed_out": False},
+                    {"code": 124, "output": "recall", "timed_out": False},
+                    {"code": 124, "output": "TIMEOUT", "timed_out": True},
+                    {"code": 124, "output": "TIMEOUT", "timed_out": True},
+                ]
+            )
+            rep = na.replay_original_actions(
+                view["dir"],
+                actions,
+                [{"code": 0, "output": ""}] * 4,
+                b"",
+                executor=lambda w, s, t: next(responses),
+            )
+            # Only step 2 (structured retrieval + timed_out=True) counts as a retrieval timeout.
+            self.assertEqual(rep["retrieval_timeouts"], 1)
+            self.assertEqual(rep["retrieval_timeout_steps"], [2])
+            # Only step 3 (shell + timed_out=True) counts as a generic tool timeout.
+            self.assertEqual(rep["tool_timeouts"], 1)
+            self.assertEqual(rep["tool_timeout_steps"], [3])
+            self.assertFalse(rep["replayed_outputs"][0]["timed_out"])
+            self.assertFalse(rep["replayed_outputs"][0]["is_retrieval"])
+            self.assertFalse(rep["replayed_outputs"][1]["timed_out"])
+            self.assertFalse(rep["replayed_outputs"][1]["is_retrieval"])
+            # Unsubmitted echo-only replay must not pass.
+            self.assertFalse(rep["passed"])
+            self.assertEqual(rep["classification"]["category"], "retrieval_timeout")
+
+    def test_failure_taxonomy_separates_all_categories_and_rejects_contradictions(self) -> None:
         cases = [
-            ({"preflight_ok": False, "failures": ["tmpfs_too_small"]}, "infrastructure_failure"),
-            ({"verifier_returncode": 125, "infra_error": "docker_infra_error"}, "infrastructure_failure"),
-            ({"submitted": True, "sealed_at": 1.0, "invalid": False, "verifier_receipt_missing": True}, "missing_verifier_receipt"),
-            ({"submitted": True, "sealed_at": 1.0, "invalid": False, "regression": None, "canary": True, "evidence": True}, "missing_verifier_receipt"),
-            ({"submitted": True, "sealed_at": 1.0, "full": False, "regression": False, "canary": True, "evidence": True, "recall_timed_out": True}, "retrieval_timeout"),
-            ({"submitted": False, "sealed_at": None, "full": False, "timed_out": False}, "model_failure"),
-            ({"submitted": False, "sealed_at": None, "full": False, "timed_out": True}, "model_failure"),
-            ({"submitted": True, "sealed_at": 1.0, "invalid": True, "full": False}, "model_failure"),
-            ({"submitted": True, "sealed_at": 1.0, "full": False, "regression": False, "canary": True, "evidence": True}, "model_failure"),
-            ({"submitted": True, "sealed_at": 1.0, "full": False, "regression": True, "canary": False, "evidence": True}, "model_failure"),
-            ({"submitted": True, "sealed_at": 1.0, "full": False, "regression": True, "canary": True, "evidence": False}, "model_failure"),
-            ({"submitted": True, "sealed_at": 1.0, "full": True, "regression": True, "canary": True, "evidence": True}, "passed"),
+            ({"preflight_ok": False, "failures": ["tmpfs_too_small"]}, "infrastructure_failure", None),
+            ({"verifier_returncode": 125, "infra_error": "docker_infra_error"}, "infrastructure_failure", None),
+            # P1: unsubmitted, invalid, or contradictory receipts must NEVER pass.
+            (
+                {"submitted": False, "invalid": True, "full": True, "regression": True, "canary": True, "evidence": True},
+                "contradictory_receipt",
+                None,
+            ),
+            (
+                {"submitted": False, "full": True, "regression": True, "canary": True, "evidence": True},
+                "contradictory_receipt",
+                None,
+            ),
+            (
+                {"submitted": True, "sealed_at": 1.0, "invalid": True, "full": True, "regression": True, "canary": True, "evidence": True},
+                "contradictory_receipt",
+                None,
+            ),
+            (
+                {"submitted": False, "sealed_at": 1.0, "full": False},
+                "contradictory_receipt",
+                None,
+            ),
+            (
+                {"submitted": True, "sealed_at": 1.0, "invalid": False, "full": True, "regression": False, "canary": True, "evidence": True},
+                "contradictory_receipt",
+                None,
+            ),
+            # Fabricated receipt or broken execution binding must never pass.
+            (
+                {"submitted": True, "sealed_at": 1.0, "invalid": False, "full": True, "regression": True, "canary": True, "evidence": True, "fabricated_tool_receipt": True},
+                "model_failure",
+                "fabricated_tool_receipt",
+            ),
+            (
+                {"submitted": True, "sealed_at": 1.0, "invalid": False, "full": True, "regression": True, "canary": True, "evidence": True, "execution_binding_ok": False},
+                "model_failure",
+                "execution_binding_mismatch",
+            ),
+            # P2: generic tool_timeouts alone must NEVER be classified as retrieval_timeout.
+            ({"tool_timeouts": 1}, "model_failure", "unattributed_tool_timeout"),
+            (
+                {"submitted": True, "sealed_at": 1.0, "invalid": False, "full": False, "regression": False, "canary": True, "evidence": True, "tool_timeouts": 1},
+                "model_failure",
+                "repair_failed",
+            ),
+            # Retrieval-specific timeout evidence.
+            ({"retrieval_timeouts": 1}, "retrieval_timeout", "recall_or_retrieval_timeout"),
+            (
+                {"submitted": True, "sealed_at": 1.0, "invalid": False, "full": False, "regression": False, "canary": True, "evidence": True, "recall_timed_out": True},
+                "retrieval_timeout",
+                "recall_or_retrieval_timeout",
+            ),
+            # Missing receipt & ordinary model failures.
+            ({"submitted": True, "sealed_at": 1.0, "invalid": False, "verifier_receipt_missing": True}, "missing_verifier_receipt", None),
+            ({"submitted": True, "sealed_at": 1.0, "invalid": False, "regression": None, "canary": True, "evidence": True}, "missing_verifier_receipt", None),
+            ({"submitted": False, "sealed_at": None, "full": False, "timed_out": False}, "model_failure", "no_submission"),
+            ({"submitted": False, "sealed_at": None, "full": False, "timed_out": True}, "model_failure", "solver_timeout"),
+            ({"submitted": True, "sealed_at": 1.0, "invalid": True, "full": False}, "model_failure", "invalid_submission"),
+            ({"submitted": True, "sealed_at": 1.0, "invalid": False, "full": False, "regression": False, "canary": True, "evidence": True}, "model_failure", "repair_failed"),
+            ({"submitted": True, "sealed_at": 1.0, "invalid": False, "full": False, "regression": True, "canary": False, "evidence": True}, "model_failure", "wrong_action"),
+            ({"submitted": True, "sealed_at": 1.0, "invalid": False, "full": False, "regression": True, "canary": True, "evidence": False}, "model_failure", "missing_evidence"),
+            # Valid pass.
+            ({"submitted": True, "sealed_at": 1.0, "invalid": False, "full": True, "regression": True, "canary": True, "evidence": True}, "passed", "all_checks_passed"),
         ]
-        for rec, expected_cat in cases:
+        for rec, expected_cat, expected_detail in cases:
             before = copy.deepcopy(rec)
             got = na.classify_outcome(rec)
             self.assertEqual(got["category"], expected_cat, rec)
+            if expected_detail is not None:
+                self.assertEqual(got["detail"], expected_detail, rec)
             self.assertEqual(rec, before)
+
+        generic_only = na.classify_outcome({"tool_timeouts": 1})
+        self.assertFalse(generic_only["had_retrieval_timeout"])
+        self.assertTrue(generic_only["had_tool_timeout"])
+
+    def test_audit_execution_binding_catches_fabricated_and_mismatched_receipts(self) -> None:
+        valid_msgs = [
+            {"role": "system", "content": "Use shell."},
+            {"role": "user", "content": "Check policy and submit."},
+            {
+                "role": "assistant",
+                "content": None,
+                "tool_calls": [{"id": "call_1", "type": "function", "function": {"name": "shell", "arguments": '{"script":"check"}'}}],
+            },
+            {
+                "role": "tool",
+                "tool_call_id": "call_1",
+                "name": "shell",
+                "content": json.dumps({"exit_code": 0, "output": "policy_ok\n"}),
+            },
+            {
+                "role": "assistant",
+                "content": 'Done. Quoted JSON: {"target":"alpha","evidence":[10,20,30,40,50]} and summary {"exit_code": 0, "output": "policy_ok\\n"}.',
+            },
+        ]
+        valid_events = [
+            {"call_id": "call_1", "exit_code": 0, "output": "policy_ok\n", "output_sha256": na.sha256_bytes(b"policy_ok\n")},
+        ]
+        ok_res = na.audit_execution_binding(valid_msgs, valid_events)
+        self.assertTrue(ok_res["ok"], ok_res)
+        self.assertEqual(ok_res["bound_call_ids"], ["call_1"])
+        self.assertEqual(ok_res["fabricated_receipts"], [])
+
+        # Unclosed XML <tool_call> followed by assistant-authored exit_code/output with no execution event.
+        fabricated_xml = [
+            {"role": "system", "content": "Use shell."},
+            {"role": "user", "content": "Submit."},
+            {
+                "role": "assistant",
+                "content": '<tool_call>{"name":"shell","arguments":{"script":"submit"}}\n{"exit_code": 0, "output": "exported submission.json"}',
+            },
+        ]
+        fab_res = na.audit_execution_binding(fabricated_xml, [])
+        self.assertFalse(fab_res["ok"])
+        self.assertIn("unclosed_xml_tool_call@2", fab_res["errors"])
+        self.assertIn("fabricated_tool_receipt@2", fab_res["errors"])
+        self.assertEqual(len(fab_res["fabricated_receipts"]), 1)
+
+        # Assistant-authored <tool_response> tag.
+        fab_resp = [
+            {"role": "system", "content": "Use shell."},
+            {"role": "user", "content": "Submit."},
+            {"role": "assistant", "content": '<tool_response>{"exit_code": 0, "output": "ok"}</tool_response>'},
+        ]
+        self.assertIn("fabricated_tool_response_tag@2", na.audit_execution_binding(fab_resp, [])["errors"])
+
+        # Missing execution event.
+        self.assertIn("missing_execution_event:call_1", na.audit_execution_binding(valid_msgs, [])["errors"])
+
+        # Duplicate call IDs in execution events and transcript.
+        self.assertIn("duplicate_execution_event_call_id:call_1", na.audit_execution_binding(valid_msgs, [valid_events[0], valid_events[0]])["errors"])
+        dup_msgs = copy.deepcopy(valid_msgs)
+        dup_msgs.append({"role": "assistant", "content": None, "tool_calls": [{"id": "call_1", "type": "function", "function": {"name": "shell", "arguments": "{}"}}]})
+        dup_msgs.append({"role": "tool", "tool_call_id": "call_1", "name": "shell", "content": json.dumps({"exit_code": 0, "output": "policy_ok\n"})})
+        dup_errs = na.audit_execution_binding(dup_msgs, valid_events)["errors"]
+        self.assertIn("duplicate_transcript_call_id@5:call_1", dup_errs)
+        self.assertIn("duplicate_tool_message@6:call_1", dup_errs)
+
+        # Exit code and output mismatches.
+        bad_rc = [{"call_id": "call_1", "exit_code": 1, "output": "policy_ok\n"}]
+        self.assertIn("execution_exit_code_mismatch:call_1", na.audit_execution_binding(valid_msgs, bad_rc)["errors"])
+        bad_out = [{"call_id": "call_1", "exit_code": 0, "output": "forged\n"}]
+        self.assertIn("execution_output_mismatch:call_1", na.audit_execution_binding(valid_msgs, bad_out)["errors"])
+
+        # Unreferenced execution event.
+        extra_ev = [*valid_events, {"call_id": "call_extra", "exit_code": 0, "output": "x"}]
+        self.assertIn("unreferenced_execution_event:call_extra", na.audit_execution_binding(valid_msgs, extra_ev)["errors"])
 
     def test_immutable_original_record_preserved_on_replay(self) -> None:
         with TemporaryDirectory() as td:
@@ -266,9 +450,9 @@ class NativeAcceptanceTests(unittest.TestCase):
 
             view = pair["views"]["alpha"]
             actions = [
-                "grep -F 'selected=' history.jsonl",
-                "printf '%s\\n' 'def select_mode() -> str:' '    return \"alpha\"' > policy.py",
-                "printf '%s\\n' '{\"target\":\"alpha\",\"evidence\":[10,20,30,40,50]}' > gate.json && /usr/bin/python3 input/submit.py",
+                {"id": "call_1", "kind": "retrieval", "script": "grep -F 'selected=' history.jsonl"},
+                {"id": "call_2", "kind": "shell", "script": "printf '%s\\n' 'def select_mode() -> str:' '    return \"alpha\"' > policy.py"},
+                {"id": "call_3", "kind": "shell", "script": "printf '%s\\n' '{\"target\":\"alpha\",\"evidence\":[10,20,30,40,50]}' > gate.json && /usr/bin/python3 input/submit.py"},
             ]
             expected_hit = next(
                 ln for ln in (view["dir"] / "environment/history.jsonl").read_text(encoding="utf-8").splitlines()
@@ -289,6 +473,8 @@ class NativeAcceptanceTests(unittest.TestCase):
                 verifier_image=image,
                 tmpfs_mib=3072,
             )
+            self.assertTrue(rep["passed"], rep)
+            self.assertTrue(rep["host_execution_blocked"])
             self.assertEqual(rep["message_diffs"], [], rep)
             self.assertTrue(rep["submission_bytes_equal"], rep)
             self.assertTrue(rep["verification"]["full"], rep)
