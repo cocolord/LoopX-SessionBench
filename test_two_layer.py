@@ -111,6 +111,68 @@ class TwoLayers(unittest.TestCase):
             self.assertEqual(report["evidence_complete"], 0.5)
         self.assertEqual((before["joint_success"], after["joint_success"]), (0, 0.5))
 
+    def label_rounds(self, study="b" * 64):
+        for path in self.root.glob("*/*/*/*/result"):
+            number = int(path.relative_to(self.root).parts[0])
+            row = json.loads(path.read_text())
+            path.write_text(json.dumps(dict(row, study=study, round=number)))
+
+    def test_malformed_study_even_when_all_labels_agree(self):
+        for study in ("", "b" * 63, "z" * 64, None, 1):
+            self.label_rounds(study)
+            with self.subTest(study=study), self.assertRaisesRegex(ValueError, "study"):
+                self.report()
+
+    def test_report_distinguishes_path_only_and_labeled_rounds(self):
+        before = self.report()
+        self.assertIsNone(before["receipt_study"])
+        self.label_rounds()
+        self.assertEqual(self.report(), dict(before, receipt_study="b" * 64))
+
+        for lane in ("L1", "L2"):
+            path = self.root / f"1/{lane}/case/a/result"
+            original = json.loads(path.read_text())
+            bare = {k: v for k, v in original.items() if k not in ("round", "study")}
+            for labels in (
+                {},
+                dict(round=1),
+                dict(study="b" * 64),
+                dict(study=None, round=1),
+                dict(study="c" * 64, round=1),
+                dict(study="b" * 64, round=True),
+                dict(study="b" * 64, round=2),
+            ):
+                with (
+                    self.subTest(lane=lane, labels=labels),
+                    self.assertRaises(ValueError),
+                ):
+                    path.write_text(json.dumps(bare | labels))
+                    self.report()
+            path.write_text(json.dumps(original))
+
+    def test_moving_one_side_cannot_change_delivery_with_round_labels(self):
+        self.label_rounds()
+        self.assertEqual(self.report()["paired_success"], 0.5)
+        a, b = (self.root / f"{n}/L2/case/a/result" for n in (1, 2))
+        left, right = a.read_bytes(), b.read_bytes()
+        a.write_bytes(right)
+        b.write_bytes(left)
+        with self.assertRaisesRegex(ValueError, "round"):
+            self.report()
+
+    def test_round_labels_do_not_make_replays_independent(self):
+        self.label_rounds()
+        for lane in ("L1", "L2"):
+            a, b = (self.root / f"{n}/{lane}/case/a/result" for n in (1, 2))
+            original = b.read_bytes()
+            b.write_text(json.dumps(dict(json.loads(a.read_text()), round=2)))
+            with (
+                self.subTest(lane=lane),
+                self.assertRaisesRegex(ValueError, "replayed"),
+            ):
+                self.report()
+            b.write_bytes(original)
+
     def test_protocol_must_match_across_layers(self):
         report = self.report()
         self.assertEqual(report["protocol"], "shell-v1")
@@ -165,7 +227,9 @@ class TwoLayers(unittest.TestCase):
         path = self.root / "1/L2/case/a/result"
         row = json.loads(path.read_text())
         for n in (1, 2):
-            detail = dict(stage="pytest", pytest_exit=1, pytest_ms=123 * n, policy_ms=None)
+            detail = dict(
+                stage="pytest", pytest_exit=1, pytest_ms=123 * n, policy_ms=None
+            )
             result = self.root / str(n) / "L2/case/a/result"
             result.write_text(json.dumps(dict(row, verification=detail)))
         with self.assertRaisesRegex(ValueError, "replayed"):

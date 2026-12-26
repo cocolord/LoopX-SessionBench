@@ -6,6 +6,7 @@ import hashlib
 import json
 import math
 from pathlib import Path
+import re
 from statistics import mean
 import subprocess
 
@@ -118,10 +119,25 @@ def protocol(rows):
     return versions[0]
 
 
-def replay_key(row, omit=()):
-    """Fresh verifier timings do not establish an independent solver attempt."""
+def receipt_study(row, number):
+    """Check a declared assignment. A path alone gives no study identity."""
+    if "study" not in row and "round" not in row:
+        return None
+    study = row.get("study")
+    if (
+        not isinstance(study, str)
+        or not re.fullmatch("[0-9a-f]{64}", study)
+        or type(row.get("round")) is not int
+        or row["round"] != number
+    ):
+        raise ValueError("invalid receipt study or round")
+    return study
+
+
+def replay_key(row):
+    """Reassigning or regrading the same solver attempt cannot create a trial."""
     return json.dumps(
-        {k: v for k, v in row.items() if k != "verification" and k not in omit},
+        {k: v for k, v in row.items() if k not in ("verification", "round", "study")},
         sort_keys=True,
     )
 
@@ -329,32 +345,41 @@ def combined(exports, receipts, digest, entries, repeats, rates=None):
     if repeats < 1:
         raise ValueError("positive repeats required")
     expected = {
-        receipts / str(i) / layer / f / name / "result"
+        receipts / str(i) / layer / f / name / "result": (arm, i, f"{f}/{name}")
         for i in range(1, repeats + 1)
-        for layer in ("L1", "L2")
         for f, name, _ in entries
+        for layer, arm in (("L1", "evidence"), ("L2", "candidate"))
     }
-    if set(receipts.glob("*/*/*/*/result")) != expected:
+    if set(receipts.glob("*/*/*/*/result")) != expected.keys():
         raise ValueError("expected exactly the assigned trials")
+    rows = {slot: load(path) for path, slot in expected.items()}
+    return combined_rows(exports, rows, digest, entries, repeats, rates)
+
+
+def combined_rows(exports, rows, digest, entries, repeats, rates):
+    """Use the same solver results for matched contrasts and layer diagnostics."""
     lanes = {"L1": [], "L2": []}
     seen = set()
     settings = set()
+    studies = set()
     ready = True
     pairs, views, rounds = [], [], []
     for i in range(1, repeats + 1):
-        root = receipts / str(i)
         matched, found = [], {}
         for family, name, view in entries:
-            path = Path(family, name, "result")
-            first, second = [load(root / layer / path) for layer in ("L1", "L2")]
+            key = f"{family}/{name}"
+            first, second = rows["evidence", i, key], rows["candidate", i, key]
             matched.append((family, view, second))
             for layer, row in (("L1", first), ("L2", second)):
                 lanes[layer].append(row)
                 settings.add((row["model"], row["effort"]))
-                key = replay_key(row)
-                if key in seen:
+                studies.add(receipt_study(row, i))
+                if len(studies) != 1:
+                    raise ValueError("mixed receipt studies or missing assignment")
+                signature = replay_key(row)
+                if signature in seen:
                     raise ValueError("replayed receipt")
-                seen.add(key)
+                seen.add(signature)
             ids = load(exports / family / name / "tests/key.json")["ids"]
             complete, recall = retrieval(first, view, digest, ids)
             ready &= first["interface_ok"]
@@ -393,6 +418,7 @@ def combined(exports, receipts, digest, entries, repeats, rates=None):
         values,
         arm="candidate",
         rounds=rounds,
+        receipt_study=studies.pop(),
         protocol=protocol(lanes["L1"] + lanes["L2"]),
         outcomes={
             lane: dict(Counter(map(diagnosis, rows))) for lane, rows in lanes.items()

@@ -60,6 +60,18 @@ In the default stateless track the product receives only history and the argumen
 
 ## Run the public pilot
 
+For new experiments, [freeze both layers together](EXPERIMENTS.md#share-one-delivery-trial-across-both-layers).
+The study checks each receipt against its scheduled round and reuses the
+candidate repair for comparisons. Swapping one view across rounds can
+change paired success even when the number of passing repairs stays fixed.
+
+The smaller standalone example below uses directory order. Its
+`receipt_study` is null when all rows lack assignment labels. If labels are
+present, every row must carry the same lowercase SHA-256 study digest and
+an integer `round` matching its directory. Consistent labels alone cannot
+verify a frozen plan. Changing labels or verifier timings on a copied
+attempt cannot make it count twice.
+
 1. Run the [five builder configurations](BUILD_RETRIEVER.md#compare-loopx-builder-harnesses), then generate the [three paired exports](EXECUTION.md). Use the same six exports for all products. Review the run manifests and operator receipts. Do not show scores to any solver.
 2. Freeze rounds, model, budget and scheduling before trials. For one tool, this example launches **36 paid solver trials** over three rounds. Each trial can make multiple model requests. Set `exports`, `run` and a new private `receipts` directory. For multiple tools, randomize the schedule in advance and keep separate receipt roots.
 

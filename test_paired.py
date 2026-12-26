@@ -283,6 +283,136 @@ console.log(argv[0] === 'second' ? 'next page' : 'ok');""")
                 path.write_text(json.dumps(data | {key: value}))
                 paired.report(self.root, self.plan)
 
+    def test_default_plan_keeps_the_l2_layout(self):
+        self.assertNotIn("two_layer", self.plan)
+        self.assertNotIn("evidence", paired.arms(self.plan))
+        self.assertNotIn("two_layer", paired.report(self.root, self.plan))
+
+    def test_only_candidate_studies_can_request_evidence(self):
+        for product in ("indexed", "augmented"):
+            with (
+                self.subTest(product=product),
+                self.assertRaisesRegex(ValueError, "candidate"),
+            ):
+                paired.freeze(
+                    None,
+                    None,
+                    {},
+                    1,
+                    "local",
+                    "high",
+                    None,
+                    {},
+                    product=product,
+                    two_layer=True,
+                )
+
+    def test_evidence_uses_the_same_frozen_candidate(self):
+        module = self.root / "tool.mjs"
+        module.write_text("console.log('hi')")
+        self.plan["providers"]["candidate"] = paired.provider("candidate", module)
+        args = (
+            self.root,
+            1,
+            self.task,
+            "evidence",
+            module,
+            self.root / "evidence/1/a/v",
+            "local",
+            "high",
+        )
+        with self.assertRaisesRegex(ValueError, "study"):
+            paired.admit(*args)
+        self.plan["two_layer"] = True
+        (self.root / "study.json").write_text(json.dumps(self.plan))
+        self.assertEqual(paired.admit(*args), paired.binding(self.plan, 1))
+        module.write_text("changed")
+        with self.assertRaisesRegex(ValueError, "study"):
+            paired.admit(*args)
+
+    def test_frozen_two_layer_report_shares_candidate_with_controls(self):
+        exports = self.root / "exports"
+        with (
+            patch("acceptance.panel", return_value=self.entries),
+            patch("acceptance.frozen", return_value="a" * 64),
+            patch("paired.fixture", return_value="fixture"),
+        ):
+            self.plan = paired.freeze(
+                exports,
+                None,
+                self.plan["lineages"],
+                2,
+                "local",
+                "high",
+                [2, 1, 4],
+                {},
+                two_layer=True,
+            )
+            self.populate("candidate")
+            self.populate("free")
+            self.populate("evidence")
+            for f, v, _ in self.entries:
+                key = exports / f / v / "tests/key.json"
+                key.parent.mkdir(parents=True)
+                key.write_text(json.dumps({"ids": [1, 2, 3, 4, 5]}))
+                for n in (1, 2):
+                    path = self.root / "evidence" / str(n) / f / v / "result"
+                    row = json.loads(path.read_text())
+                    for name in ("common", "full", "regression", "canary"):
+                        del row[name]
+                    row.update(
+                        evidence_ids=[1, 2, 3, 4, 5] if n == 1 else [1],
+                        evidence=n == 1,
+                        invalid=False,
+                        calls=5,
+                    )
+                    path.write_text(json.dumps(row))
+            with self.assertRaisesRegex(ValueError, "exports"):
+                paired.report(self.root, self.plan)
+            result = paired.report(self.root, self.plan, exports)
+            both = result["two_layer"]
+            self.assertEqual(both["paired_success"], 2 / 3)
+            self.assertEqual(
+                both["paired_success"], result["arms"]["candidate"]["paired_success"]
+            )
+            self.assertEqual(both["joint_success"], 1 / 3)
+            self.assertEqual(both["evidence_complete"], 0.5)
+            self.assertNotIn("costs", both)
+            self.assertNotIn("paired_success", result["arms"]["evidence"])
+            self.assertEqual(result["arms"]["evidence"]["observed"], 12)
+            self.assertIsNotNone(result["candidate_minus_control"]["free"])
+            self.assertEqual(
+                both["receipt_study"], paired.binding(self.plan, 1)["study"]
+            )
+            with (
+                patch("paired.fixture", return_value="changed"),
+                self.assertRaisesRegex(ValueError, "exports"),
+            ):
+                paired.report(self.root, self.plan, exports)
+            for change in (
+                dict(round=True),
+                dict(study="b" * 64),
+                dict(sha256="wrong"),
+                dict(evidence=True),
+            ):
+                with self.subTest(change=change), self.assertRaises(ValueError):
+                    path.write_text(json.dumps(row | change))
+                    paired.report(self.root, self.plan, exports)
+            path.write_text(json.dumps(row))
+            delivery = self.root / "candidate/1/a/v/result"
+            old = delivery.read_bytes()
+            delivery.unlink()
+            missing = paired.report(self.root, self.plan, exports)
+            self.assertIsNone(missing["two_layer"])
+            self.assertEqual(missing["arms"]["evidence"]["evidence_complete"], 0.5)
+            self.assertIsNone(missing["candidate_minus_control"]["free"])
+            delivery.write_bytes(old)
+            path.unlink()
+            partial = paired.report(self.root, self.plan, exports)
+            self.assertIsNone(partial["two_layer"])
+            self.assertEqual(partial["arms"]["candidate"], result["arms"]["candidate"])
+            self.assertFalse(partial["arms"]["evidence"]["available"])
+
     def test_admission_binds_checkout(self):
         args = (
             self.root,

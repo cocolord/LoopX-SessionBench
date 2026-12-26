@@ -1,4 +1,4 @@
-"""Operator-side matched L2 comparisons. No model calls or promotion."""
+"""Matched L2 comparisons with optional L1 evidence trials. No model calls or promotion."""
 
 import argparse
 from collections import Counter, defaultdict
@@ -22,6 +22,12 @@ def arms(plan):
     product = plan.get("product")
     if product not in TRACKS:
         raise ValueError("unknown study product")
+    if type(plan.get("two_layer", False)) is not bool:
+        raise ValueError("invalid two-layer setting")
+    if plan.get("two_layer"):
+        if product != "candidate":
+            raise ValueError("two layers require the stateless candidate")
+        return (*CONTROLS, product, "evidence")
     return (*CONTROLS, product)
 
 
@@ -79,6 +85,15 @@ def runtime():
     return digest(native.ROOT, [native.ROOT / p for p in paths])
 
 
+def panel_views(exports, entries):
+    views = {}
+    for family, name, view in entries:
+        views[f"{family}/{name}"] = dict(
+            view=view, fixture=fixture(exports / family / name)
+        )
+    return views
+
+
 def freeze(
     exports,
     run,
@@ -90,14 +105,12 @@ def freeze(
     sources,
     *,
     product="candidate",
+    two_layer=False,
 ):
-    if product not in TRACKS or set(sources) - {"sess", "obelisk"}:
-        raise ValueError("invalid product or provider")
-    views = {}
-    for family, name, view in acceptance.panel(exports):
-        views[f"{family}/{name}"] = dict(
-            view=view, fixture=fixture(exports / family / name)
-        )
+    if set(sources) - {"sess", "obelisk"}:
+        raise ValueError("invalid provider")
+    arms(dict(product=product, two_layer=two_layer))
+    views = panel_views(exports, acceptance.panel(exports))
     if (
         set(lineages) != {k.split("/")[0] for k in views}
         or not all(isinstance(v, str) and v.strip() for v in lineages.values())
@@ -112,6 +125,7 @@ def freeze(
         id=secrets.token_hex(16),
         protocol=native.PROTOCOL,
         product=product,
+        **({"two_layer": True} if two_layer else {}),
         runtime=runtime(),
         views=views,
         lineages=lineages,
@@ -142,6 +156,7 @@ def binding(plan, number):
 def admit(root, number, task, arm, source, dest, model, effort):
     plan = acceptance.load(root / "study.json")
     key = f"{task.parent.name}/{task.name}"
+    tool = "candidate" if arm == "evidence" else arm
     if (
         arm not in arms(plan)
         or plan["protocol"] != native.PROTOCOL
@@ -151,8 +166,8 @@ def admit(root, number, task, arm, source, dest, model, effort):
         or key not in plan["views"]
         or fixture(task) != plan["views"][key]["fixture"]
         or (
-            arm in (plan["product"], "sess", "obelisk")
-            and (not source or provider(arm, source) != plan["providers"].get(arm))
+            tool in (plan["product"], "sess", "obelisk")
+            and (not source or provider(tool, source) != plan["providers"].get(tool))
         )
     ):
         raise ValueError("trial does not match frozen study")
@@ -246,11 +261,19 @@ def recall_activity(row):
     return "multiple_batches" if windows > 1 else "one_batch"
 
 
-def report(root, plan):
+def report(root, plan, exports=None):
     """Absent controls stay unknown. Partial panels cannot yield a point estimate."""
     if plan["protocol"] != native.PROTOCOL or plan["runtime"] != runtime():
         raise ValueError("score with the frozen protocol and checkout")
     product = plan["product"]
+    layers = plan.get("two_layer", False)
+    if layers != (exports is not None):
+        raise ValueError("supply exports only for a two-layer study")
+    if layers:
+        entries = list(acceptance.panel(exports))
+        if panel_views(exports, entries) != plan["views"]:
+            raise ValueError("exports differ from frozen study")
+    shared = {}
     expected = {
         root / arm / str(n) / key / "result": (arm, n, key)
         for arm in arms(plan)
@@ -265,6 +288,7 @@ def report(root, plan):
     for arm in arms(plan):
         groups = defaultdict(list)
         rows = []
+        retrievals = []
         interrupted = 0
         for path, (lane, n, key) in expected.items():
             if lane != arm:
@@ -279,19 +303,28 @@ def report(root, plan):
                 or row["protocol"] != plan["protocol"]
                 or row["model"] != plan["model"]
                 or row["effort"] != plan["effort"]
-                or type(row["round"]) is not int
-                or any(row[k] != v for k, v in binding(plan, n).items())
+                or acceptance.receipt_study(row, n) != binding(plan, n)["study"]
                 or (arm == product and row["sha256"] != plan["providers"][arm])
                 or (arm in ("sess", "obelisk") and arm not in plan["providers"])
                 or (arm in (product, "bm25") and type(row["interface_ok"]) is not bool)
             ):
                 raise ValueError("mismatched trial")
             validate_setup(row)
-            signature = acceptance.replay_key(row, ("round", "study"))
+            signature = acceptance.replay_key(row)
             if signature in seen:
                 raise ValueError("replayed trial")
             seen.add(signature)
-            groups[key.split("/")[0], n].append(acceptance.outcome(row)[0])
+            if layers and arm in ("evidence", product):
+                shared[arm, n, key] = row
+            if arm == "evidence":
+                ids = acceptance.load(exports / key / "tests/key.json")["ids"]
+                retrievals.append(
+                    acceptance.retrieval(
+                        row, plan["views"][key]["view"], plan["providers"][product], ids
+                    )
+                )
+            else:
+                groups[key.split("/")[0], n].append(acceptance.outcome(row)[0])
             rows.append(row)
         complete = len(rows) == len(plan["views"]) * plan["repeats"]
         results[arm] = dict(
@@ -316,7 +349,7 @@ def report(root, plan):
             else None,
             interface_failures=sum(r.get("interface_ok") is False for r in rows),
         )
-        if arm in (product, "bm25") and rows:
+        if arm in (product, "bm25", "evidence") and rows:
             results[arm]["recall_activity"] = dict(Counter(map(recall_activity, rows)))
             results[arm]["sampling_seconds"] = (
                 sum(r["sampling_seconds"] for r in rows)
@@ -335,6 +368,11 @@ def report(root, plan):
                 ms=sum(b["ms"] for b in builds),
                 bytes=sum(b["size"] for b in builds),
             )
+        if arm == "evidence":
+            if complete:
+                results[arm]["evidence_complete"] = mean(x for x, _ in retrievals)
+                results[arm]["evidence_recall"] = mean(x for _, x in retrievals)
+            continue
         if complete:
             if any(len(v) != 2 for v in groups.values()):
                 raise ValueError("expected two views per family")
@@ -353,7 +391,7 @@ def report(root, plan):
         else None
         for arm in CONTROLS
     }
-    return dict(
+    result = dict(
         scope="public_rehearsal",
         study=plan["id"],
         product=product,
@@ -365,6 +403,21 @@ def report(root, plan):
         arms=results,
         candidate_minus_control=contrasts,
     )
+    if layers:
+        result["two_layer"] = None
+        if results[product]["available"] and results["evidence"]["available"]:
+            summary = acceptance.combined_rows(
+                exports,
+                shared,
+                plan["providers"][product],
+                entries,
+                plan["repeats"],
+                plan["rates"],
+            )
+            # Each attempt is already charged in its arm, including the shared L2.
+            del summary["costs"]
+            result["two_layer"] = summary
+    return result
 
 
 def main():
@@ -373,6 +426,12 @@ def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("root", type=Path)
     p.add_argument("--product", choices=TRACKS)
+    p.add_argument(
+        "--two-layer",
+        action="store_true",
+        default=None,
+        help="Freeze L1 evidence trials alongside the default candidate and L2 controls. Report with --exports.",
+    )
     p.add_argument("--freeze", metavar="LINEAGES", type=Path)
     p.add_argument("--exports", type=Path)
     p.add_argument("--run", type=Path)
@@ -395,14 +454,19 @@ def main():
             args.rates,
             dict(sess=args.sess, obelisk=args.obelisk),
             product=args.product or "candidate",
+            two_layer=bool(args.two_layer),
         )
         args.root.mkdir(mode=0o700, parents=True, exist_ok=False)
         with file.open("x") as stream:
             json.dump(plan, stream, indent=2)
     else:
-        if any(v is not None for k, v in vars(args).items() if k != "root"):
-            p.error("report takes only the study root")
-        print(json.dumps(report(args.root, acceptance.load(file)), indent=2))
+        if any(
+            v is not None for k, v in vars(args).items() if k not in ("root", "exports")
+        ):
+            p.error("report takes the study root and, for two layers, --exports")
+        print(
+            json.dumps(report(args.root, acceptance.load(file), args.exports), indent=2)
+        )
 
 
 if __name__ == "__main__":
