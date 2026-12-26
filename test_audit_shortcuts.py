@@ -1,0 +1,149 @@
+"""Structural exposure can change even if a selector never reads the question."""
+
+import json
+import unittest
+
+import bench
+from audit_shortcuts import audit, select
+
+
+def rows(*texts):
+    return [
+        dict(seq=i, kind="tool_result", text=text) for i, text in enumerate(texts, 1)
+    ]
+
+
+class Exposure(unittest.TestCase):
+    def test_replacement_can_expose_or_hide_a_slot(self):
+        history = rows("same", "x", "private sample")
+        gold = dict(seq=2, control_text="long replacement text")
+        original = json.dumps(history)
+        result = audit(history, gold, budget=1)
+        probe = result["controls"][0]
+        self.assertIn("shortest_chars", result["original_complete"])
+        self.assertIn("shortest_chars", probe["lost"])
+        self.assertIn("longest_chars", probe["gained"])
+        self.assertIn("longest_chars", probe["control_complete"])
+        self.assertNotIn("private sample", json.dumps(result))
+        self.assertNotIn("replacement text", json.dumps(result))
+        self.assertEqual(json.dumps(history), original)
+
+    def test_slot_change_does_not_imply_chain(self):
+        gold = dict(seq=2, control_text="longer", links=[dict(seq=3, control_text="b")])
+        history = rows("other", "a", "b")
+        full = audit(history, gold, budget=1)
+        a, b = full["controls"]
+        self.assertIn("longest_chars", a["gained"])
+        self.assertFalse(a["control_complete"])
+        self.assertFalse(b["lost"] or b["gained"])
+        result = audit(history, gold, budget=1, tail=1)
+        a, b = result["controls"]
+        self.assertIn("longest_chars", a["control_complete"])
+        self.assertTrue(b["in_tail"])
+        self.assertEqual(result["original_complete"], b["control_complete"])
+        self.assertIn("recent", b["control_complete"])
+        self.assertFalse(b["lost"] or b["gained"])
+
+    def test_short_history_and_bad_budgets(self):
+        history = rows("x")
+        mark = dict(seq=1, control_text="y")
+        self.assertIn("prefix", audit(history, mark)["original_complete"])
+        result = audit(history, mark, tail=20)
+        self.assertTrue(result["tail_only"])
+        self.assertEqual(result["tail_events"], 1)
+        self.assertFalse(result["original_complete"])
+        self.assertFalse(result["controls"][0]["control_complete"])
+        for args in [dict(tail=-1), dict(budget=0), dict(tail=True), dict(budget=True)]:
+            with self.assertRaises(ValueError):
+                audit(history, mark, **args)
+
+    def test_core_pairs_resist_fixed_probes(self):
+        for name in ("residual-signing-core", "retrieval-rollout-core"):
+            _, _, history, gold = bench.load(name)
+            for tail in (0, 20):
+                with self.subTest(name=name, tail=tail):
+                    result = audit(history, gold, tail=tail)
+                    self.assertFalse(result["tail_only"])
+                    self.assertFalse(result["original_complete"])
+                    self.assertEqual(len(result["controls"]), 5)
+                    for control in result["controls"]:
+                        self.assertFalse(control["control_complete"], control)
+                        self.assertFalse(control["gained"] or control["lost"], control)
+
+    def test_same_selector_must_survive_every_replacement(self):
+        history = rows("abc", "a", "abcde")
+        mark = dict(seq=2, control_text="abcdef")
+        result = audit(history, mark, budget=1, sweep=True)
+        self.assertEqual(result["original_first_budget"]["shortest_chars"], 1)
+        self.assertEqual(result["controls"][0]["first_budget"]["longest_chars"], 1)
+        self.assertEqual(result["all_views_first_budget"], {"middle": 1})
+        wider = audit(history, mark, budget=4, sweep=True)
+        self.assertEqual(wider["all_views_first_budget"]["shortest_chars"], 3)
+        self.assertEqual(wider["all_views_first_budget"]["recent"], 2)
+        visible = audit(history, mark, budget=4, tail=2, sweep=True)
+        self.assertTrue(visible["tail_only"])
+        self.assertEqual(visible["all_views_first_budget"], {})
+
+    def test_whole_json_tool_records_in_both_orders(self):
+        history = rows(
+            '  {"build":"old"}  ',
+            '{"receipt":1} trailing',
+            '["misleading"]',
+            "true",
+            "42",
+            '"string"',
+            "[broken]",
+            "prefix {}",
+            "[]\n{}",
+            "[" * 2000 + "?" + "]" * 2000,
+            '[{"nested":null}]',
+            '{"build":"current"}',
+        )
+        history[2]["kind"] = "note"
+        ranked = select(history, 2)
+        self.assertEqual(ranked["json_containers"], [1, 11])
+        self.assertEqual(ranked["recent_json_containers"], [12, 11])
+
+    def test_json_chain_with_a_competing_tool_record(self):
+        history = rows("code", "{}", "[1]", "code", "[]", "code", "[2]")
+        mark = dict(seq=3, control_text="[]", links=[dict(seq=7, control_text="{}")])
+        report = audit(history, mark, budget=4, sweep=True)
+        stable = report["all_views_first_budget"]
+        self.assertEqual(stable["json_containers"], 4)
+        self.assertEqual(stable["recent_json_containers"], 3)
+        visible = audit(history, mark, budget=4, tail=1, sweep=True)
+        self.assertEqual(visible["all_views_first_budget"]["json_containers"], 2)
+
+    def test_json_shortcut_lost_in_control_or_in_tail(self):
+        history = rows("{}", "source", "[]", '{"trial":1}', "source")
+        mark = dict(seq=3, control_text="receipt unavailable")
+        report = audit(history, mark, budget=3, sweep=True)
+        self.assertEqual(report["original_first_budget"]["json_containers"], 2)
+        self.assertIn("recent_json_containers", report["controls"][0]["lost"])
+        self.assertNotIn("json_containers", report["all_views_first_budget"])
+        visible = audit(history, mark, budget=3, tail=3, sweep=True)
+        self.assertTrue(visible["tail_only"])
+        self.assertFalse(visible["controls"][0]["lost"])
+
+    def test_sweep_matches_individual_budgets(self):
+        history = rows("AA", "BB", "nothing", "C3", "C3", "12", "22")
+        history[2]["kind"] = "note"
+        mark = dict(seq=2, control_text="1234", links=[dict(seq=5, control_text="x")])
+        for tail in range(5):
+            sweep = audit(history, mark, budget=8, tail=tail, sweep=True)
+            for budget in range(1, 9):
+                fixed = audit(history, mark, budget=budget, tail=tail)
+                expected = set(fixed["original_complete"])
+                for probe in fixed["controls"]:
+                    expected.intersection_update(probe["control_complete"])
+                got = {
+                    k
+                    for k, rank in sweep["all_views_first_budget"].items()
+                    if rank <= budget
+                }
+                self.assertEqual(got, expected, (tail, budget))
+                end = len(history) - tail
+                start = max(0, end // 2 - budget // 2)
+                middle = {r["seq"] for r in history[:end][start : start + budget]}
+                required = {i for i in (2, 5) if i <= end}
+                self.assertEqual("middle" in got, bool(required) and required <= middle)

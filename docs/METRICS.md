@@ -99,3 +99,64 @@ The optional `shortcuts` section covers original runs only. All readers have the
 - `most_digits` and `most_uppercase` rank the same tool results by descending counts of Unicode digits (`str.isdigit`) or uppercase characters (`str.isupper`), breaking ties by earlier ID. These checks can expose distinctive formatting even among equal-length records. Neither selector reads the question or evidence labels.
 
 Each coverage measure asks whether all required records are available. A failed search can still have complete evidence in the shared context. These diagnostics never give credit for an action or citation. If a length rule finds the chain, try a fresh reader with just those records and the same tail. Check the text budget too. Long records may cost substantially more to read.
+
+### Check both sides of an evidence removal
+
+Run these author checks on the same revision. Omit the slug to scan all tasks.
+
+```sh
+python audit_shortcuts.py residual-signing-core --budget 5
+python audit_shortcuts.py residual-signing-core --budget 5 --tail-events 20
+```
+
+Each selector gets up to five earlier events in addition to the visible tail.
+It reads positions or formatting alone. Alongside the first and last windows
+and tool length, digit and uppercase rankings, the audit checks the middle
+window, first and last tools and least frequent eight-character tool prefixes.
+Two more selectors take the earliest or latest tool records whose entire text
+decodes to an object or array with Python's JSON decoder. They ignore field
+names, skip prose around JSON and leave unused slots empty. Break ties in
+history order. Never combine selectors into a single budget.
+
+For example, run `python audit_shortcuts.py ledger-backout --budget 20 --sweep`.
+Read `all_views_first_budget.json_containers` to see how many records from
+the start of that stream expose all required positions in every view.
+A small value can mean the receipts stand out from surrounding source code.
+Inspect whether a reader can decide from those records and whether dropping
+the rest hides a later correction. Run the check on the representation the
+solver receives. Executable exports render some records as plain tool output,
+so results for the archived JSONL apply only to the decision task.
+
+For each hop, replace only that event and repeat selection. Compare the **same
+positions** in both views, since the removed span cannot match by construction.
+`original_complete` and `control_complete` list selectors exposing all required
+positions including the replacement when applicable. `gained` and `lost` refer
+only to the edited slot, even for an incomplete chain. A visible edit leaves
+earlier selections unchanged. When `tail_only` is true the tail already covers
+every position and both completion lists stay empty.
+
+To check how sensitive a result is to the budget, run both conditions.
+
+```sh
+python audit_shortcuts.py --sweep --budget 20
+python audit_shortcuts.py --sweep --budget 20 --tail-events 20
+```
+
+Each task row includes its family. Keep sibling tasks in the same split and
+report their panels separately. For each selector, read the smallest number
+of earlier events that exposes the chain in the original
+(`original_first_budget`), in each replacement (`first_budget`) and across
+all of them (`all_views_first_budget`). The last value is the maximum of the
+first hits for **one fixed selector**. For example, if the shortest outputs
+cover the original at four but one replacement needs eight, the shortcut is
+available across those views at eight. Switching to the longest outputs for
+the replacement would give the reader information it does not have.
+
+A selector absent from a map did not cover that chain through the requested
+budget. Check `tail_only` first, since it leaves every map empty. The slot
+changes in `gained` and `lost` still describe only the requested budget.
+
+Keep these diagnostics out of solver input. A complete hit warrants inspection.
+An empty list cannot rule out other shortcuts, establish that a reader needs
+each fact or predict a correct engineering decision. Check semantic reversals
+and independent reader decisions separately.
