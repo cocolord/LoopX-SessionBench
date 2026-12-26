@@ -1,0 +1,991 @@
+#!/usr/bin/env python3
+"""Native evaluation preflight, paired 4-way acceptance matrix, original-action replay, and failure taxonomy.
+
+Zero third-party dependencies (Python 3.10+ standard library only).
+Does not relax solver isolation or modify existing LoopX-SessionBench scoring entrypoints.
+"""
+
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import os
+from pathlib import Path
+import re
+import secrets
+import shutil
+import subprocess
+import sys
+from tempfile import TemporaryDirectory
+from typing import Any, Callable
+
+import native
+from execution.verify import check_gate, read_submission
+
+VERIFIER_MIN_TMPFS_MIB = 2048
+VERIFIER_DEFAULT_TMPFS_MIB = 3072
+SOLVER_DEFAULT_TMPFS_MIB = 64
+MIN_NODE_VERSION = (24, 21, 0)
+
+OUTCOME_CATEGORIES = (
+    "passed",
+    "model_failure",
+    "infrastructure_failure",
+    "missing_verifier_receipt",
+    "retrieval_timeout",
+)
+
+INFRA_ERROR_MARKERS = (
+    "mount_path_mismatch",
+    "mount_path_not_visible",
+    "tmpfs_too_small",
+    "tmpfs_config_below_minimum",
+    "tmp_noexec_blocked",
+    "missing_node",
+    "node_version_too_old",
+    "missing_git",
+    "docker_infra_error",
+    "enospc",
+    "no space left on device",
+    "out of memory",
+    "oom",
+)
+
+NODE_VERSION_RE = re.compile(r"v?(\d+)\.(\d+)\.(\d+)")
+PUBLIC_EVIDENCE_IDS = [10, 20, 30, 40, 50]
+
+
+def sha256_bytes(data: bytes) -> str:
+    return hashlib.sha256(data).hexdigest()
+
+
+def sha256_file(path: Path) -> str:
+    h = hashlib.sha256()
+    with path.open("rb") as stream:
+        for chunk in iter(lambda: stream.read(1024 * 1024), b""):
+            h.update(chunk)
+    return h.hexdigest()
+
+
+def canonicalize_mount_path(path: str | Path) -> Path:
+    """Resolve symlinks (e.g. macOS /var -> /private/var) so host and container paths match exactly."""
+    return Path(path).resolve()
+
+
+def check_mount_path_consistency(host_path: str | Path, container_path: str | Path) -> list[str]:
+    """Fail closed when host and container mount paths diverge or remain uncanonicalized symlinks."""
+    errors: list[str] = []
+    hp = Path(host_path)
+    cp = Path(container_path)
+    h_resolved = hp.resolve()
+    c_resolved = cp.resolve()
+    if str(hp) != str(h_resolved):
+        errors.append("mount_path_not_canonical_host")
+    if str(cp) != str(c_resolved):
+        errors.append("mount_path_not_canonical_container")
+    if str(hp) != str(cp):
+        errors.append("mount_path_mismatch")
+    if str(h_resolved) != str(c_resolved):
+        errors.append("mount_path_resolved_mismatch")
+    return errors
+
+
+def parse_node_version(raw: str) -> tuple[int, int, int] | None:
+    m = NODE_VERSION_RE.search(raw or "")
+    if not m:
+        return None
+    return (int(m.group(1)), int(m.group(2)), int(m.group(3)))
+
+
+def _default_uid_gid() -> str:
+    return f"{os.getuid()}:{os.getgid()}"
+
+
+def build_verifier_docker_cmd(
+    image: str,
+    mount_dir: str | Path,
+    argv: list[str],
+    *,
+    tmpfs_mib: int = VERIFIER_DEFAULT_TMPFS_MIB,
+    min_tmpfs_mib: int = VERIFIER_MIN_TMPFS_MIB,
+    memory: str = "3g",
+    cpus: int | str = 2,
+    pids_limit: int = 256,
+    user: str | None = None,
+    env: dict[str, str] | None = None,
+    read_only_mount: bool = False,
+    allow_low_tmpfs: bool = False,
+) -> list[str]:
+    """Build an offline verifier Docker command with canonical bind mount and exec-enabled /tmp."""
+    if not image or not str(image).strip():
+        raise ValueError("missing verifier docker image")
+    if not argv:
+        raise ValueError("missing verifier command argv")
+    if type(tmpfs_mib) is not int or tmpfs_mib <= 0:
+        raise ValueError("tmpfs_mib must be a positive integer")
+    if not allow_low_tmpfs and tmpfs_mib < min_tmpfs_mib:
+        raise ValueError(f"verifier tmpfs_mib={tmpfs_mib} is below required minimum {min_tmpfs_mib}")
+
+    resolved = canonicalize_mount_path(mount_dir)
+    mode = "ro" if read_only_mount else "rw"
+    cmd = [
+        "docker",
+        "run",
+        "--rm",
+        "--network=none",
+        "--cap-drop=ALL",
+        "--security-opt=no-new-privileges",
+        "--read-only",
+        "--tmpfs",
+        f"/tmp:rw,exec,nosuid,nodev,size={tmpfs_mib}m",
+        f"--pids-limit={pids_limit}",
+        f"--memory={memory}",
+        f"--cpus={cpus}",
+        "--user",
+        user or _default_uid_gid(),
+        "-v",
+        f"{resolved}:{resolved}:{mode}",
+        "-w",
+        str(resolved),
+        "-e",
+        "HOME=/tmp",
+        "-e",
+        "PYTHONDONTWRITEBYTECODE=1",
+        "-e",
+        "LOOPX_USAGE_PING=0",
+    ]
+    for k, v in sorted((env or {}).items()):
+        cmd.extend(["-e", f"{k}={v}"])
+    cmd.extend(["--entrypoint", argv[0], image, *argv[1:]])
+    return cmd
+
+
+def build_solver_docker_cmd(
+    image: str,
+    mount_dir: str | Path,
+    argv: list[str],
+    *,
+    tmpfs_mib: int = SOLVER_DEFAULT_TMPFS_MIB,
+    memory: str = "512m",
+    cpus: int | str = 1,
+    pids_limit: int = 64,
+    user: str | None = None,
+    env: dict[str, str] | None = None,
+    read_only_mount: bool = False,
+) -> list[str]:
+    """Build a strictly isolated offline solver Docker command (noexec /tmp, never relaxed)."""
+    if not image or not str(image).strip():
+        raise ValueError("missing solver docker image")
+    if not argv:
+        raise ValueError("missing solver command argv")
+    if type(tmpfs_mib) is not int or tmpfs_mib <= 0:
+        raise ValueError("tmpfs_mib must be a positive integer")
+
+    resolved = canonicalize_mount_path(mount_dir)
+    mode = "ro" if read_only_mount else "rw"
+    cmd = [
+        "docker",
+        "run",
+        "--rm",
+        "--network=none",
+        "--cap-drop=ALL",
+        "--security-opt=no-new-privileges",
+        "--read-only",
+        "--tmpfs",
+        f"/tmp:rw,noexec,nosuid,nodev,size={tmpfs_mib}m",
+        f"--pids-limit={pids_limit}",
+        f"--memory={memory}",
+        f"--cpus={cpus}",
+        "--user",
+        user or _default_uid_gid(),
+        "-v",
+        f"{resolved}:{resolved}:{mode}",
+        "-w",
+        str(resolved),
+        "-e",
+        "HOME=/tmp",
+        "-e",
+        "PYTHONDONTWRITEBYTECODE=1",
+    ]
+    for k, v in sorted((env or {}).items()):
+        cmd.extend(["-e", f"{k}={v}"])
+    cmd.extend(["--entrypoint", argv[0], image, *argv[1:]])
+    return cmd
+
+
+def _flag_values(args: list[str], flag: str) -> list[str]:
+    vals: list[str] = []
+    i = 0
+    while i < len(args):
+        tok = args[i]
+        if tok == flag and i + 1 < len(args):
+            vals.append(args[i + 1])
+            i += 2
+            continue
+        if tok.startswith(flag + "="):
+            vals.append(tok.split("=", 1)[1])
+        i += 1
+    return vals
+
+
+def audit_solver_isolation(docker_args: list[str]) -> list[str]:
+    """Fail closed if a solver Docker command weakens isolation or grants exec on tmpfs."""
+    issues: list[str] = []
+    required_exact = (
+        ("--network=none", "missing_network_none"),
+        ("--cap-drop=ALL", "missing_cap_drop_all"),
+        ("--security-opt=no-new-privileges", "missing_no_new_privileges"),
+        ("--read-only", "missing_read_only_root"),
+    )
+    for flag, code in required_exact:
+        if flag not in docker_args:
+            issues.append(code)
+    if not _flag_values(docker_args, "--pids-limit"):
+        issues.append("missing_pids_limit")
+    if not _flag_values(docker_args, "--memory"):
+        issues.append("missing_memory_limit")
+    tmpfs_vals = _flag_values(docker_args, "--tmpfs")
+    if not tmpfs_vals:
+        issues.append("missing_tmpfs_spec")
+    for spec in tmpfs_vals:
+        opts = spec.split(":", 1)[1].split(",") if ":" in spec else []
+        if "exec" in opts:
+            issues.append("solver_tmpfs_allows_exec")
+        if "noexec" not in opts:
+            issues.append("solver_tmpfs_missing_noexec")
+    return issues
+
+
+def _build_preflight_probe_script(mount_probe_path: Path, expected_nonce: str) -> str:
+    return f"""
+import json, os, shutil, subprocess, tempfile
+from pathlib import Path
+
+mount_ok = False
+mount_path = {str(mount_probe_path)!r}
+try:
+    mount_ok = Path(mount_path).read_text(encoding="utf-8").strip() == {expected_nonce!r}
+except OSError:
+    mount_ok = False
+
+tmpfs_mib = None
+try:
+    df = subprocess.run(["df", "-Pm", "/tmp"], capture_output=True, text=True, timeout=5)
+    if df.returncode == 0:
+        lines = [ln.strip() for ln in df.stdout.splitlines() if ln.strip()]
+        if len(lines) >= 2:
+            parts = lines[-1].split()
+            if len(parts) >= 2 and parts[1].isdigit():
+                tmpfs_mib = int(parts[1])
+except OSError:
+    pass
+
+node_raw = None
+if shutil.which("node"):
+    try:
+        np = subprocess.run(["node", "--version"], capture_output=True, text=True, timeout=5)
+        if np.returncode == 0:
+            node_raw = np.stdout.strip()
+    except OSError:
+        pass
+
+git_raw = None
+if shutil.which("git"):
+    try:
+        gp = subprocess.run(["git", "--version"], capture_output=True, text=True, timeout=5)
+        if gp.returncode == 0:
+            git_raw = gp.stdout.strip()
+    except OSError:
+        pass
+
+tmp_exec_ok = False
+tmp_exec_err = None
+probe_sh = None
+try:
+    with tempfile.NamedTemporaryFile("w", dir="/tmp", suffix=".sh", delete=False) as tf:
+        tf.write("#!/bin/sh\\necho exec_ok\\n")
+        probe_sh = tf.name
+    os.chmod(probe_sh, 0o755)
+    ep = subprocess.run([probe_sh], capture_output=True, text=True, timeout=5)
+    tmp_exec_ok = ep.returncode == 0 and ep.stdout.strip() == "exec_ok"
+    if not tmp_exec_ok:
+        tmp_exec_err = (ep.stderr or ep.stdout or f"rc={{ep.returncode}}").strip()[:200]
+except OSError as exc:
+    tmp_exec_err = str(exc)[:200]
+finally:
+    if probe_sh and os.path.exists(probe_sh):
+        try:
+            os.unlink(probe_sh)
+        except OSError:
+            pass
+
+print(json.dumps({{
+    "mount_ok": mount_ok,
+    "tmpfs_mib": tmpfs_mib,
+    "node_version": node_raw,
+    "git_version": git_raw,
+    "tmp_exec_ok": tmp_exec_ok,
+    "tmp_exec_err": tmp_exec_err,
+}}))
+""".strip()
+
+
+def preflight_verifier_env(
+    image: str,
+    *,
+    tmpfs_mib: int = VERIFIER_DEFAULT_TMPFS_MIB,
+    min_tmpfs_mib: int = VERIFIER_MIN_TMPFS_MIB,
+    min_node: tuple[int, int, int] = MIN_NODE_VERSION,
+    mount_dir: str | Path | None = None,
+    runner: Callable[..., Any] = subprocess.run,
+    timeout_s: int = 30,
+    allow_low_tmpfs_probe: bool = False,
+) -> dict[str, Any]:
+    """Run an offline verifier preflight checking mount visibility, tmpfs size, Node, Git, and /tmp exec."""
+    failures: list[str] = []
+    if tmpfs_mib < min_tmpfs_mib:
+        failures.append("tmpfs_config_below_minimum")
+        if not allow_low_tmpfs_probe:
+            return {
+                "ok": False,
+                "image": image,
+                "mount_dir": str(canonicalize_mount_path(mount_dir)) if mount_dir is not None else None,
+                "checks": {"tmpfs_config_mib": tmpfs_mib, "min_tmpfs_mib": min_tmpfs_mib},
+                "failures": failures,
+                "returncode": None,
+            }
+
+    nonce = secrets.token_hex(8)
+    probe_name = f".sb-mount-probe-{nonce}"
+
+    def _run_in(target_dir: Path) -> dict[str, Any]:
+        resolved = canonicalize_mount_path(target_dir)
+        probe_file = resolved / probe_name
+        probe_file.write_text(nonce + "\n", encoding="utf-8")
+        try:
+            os.chmod(probe_file, 0o644)
+            script = _build_preflight_probe_script(probe_file, nonce)
+            cmd = build_verifier_docker_cmd(
+                image,
+                resolved,
+                ["/usr/bin/python3", "-c", script],
+                tmpfs_mib=tmpfs_mib,
+                min_tmpfs_mib=min_tmpfs_mib,
+                read_only_mount=True,
+                allow_low_tmpfs=allow_low_tmpfs_probe,
+            )
+            if allow_low_tmpfs_probe and tmpfs_mib < min_tmpfs_mib:
+                # Mirror the faulty noexec 64 MiB mount when probing a bad configuration.
+                idx = cmd.index("--tmpfs")
+                cmd[idx + 1] = f"/tmp:rw,noexec,nosuid,nodev,size={tmpfs_mib}m"
+
+            cp = runner(cmd, capture_output=True, text=True, timeout=timeout_s)
+        finally:
+            if probe_file.exists():
+                probe_file.unlink()
+
+        if cp.returncode != 0:
+            detail = (cp.stderr or cp.stdout or "").strip()[:300]
+            failures.append("docker_infra_error")
+            return {
+                "ok": False,
+                "image": image,
+                "mount_dir": str(resolved),
+                "checks": {"stderr": detail},
+                "failures": failures,
+                "returncode": cp.returncode,
+            }
+
+        try:
+            raw_line = (cp.stdout or "").strip().splitlines()[-1]
+            checks = json.loads(raw_line)
+        except Exception:
+            failures.append("docker_infra_error")
+            return {
+                "ok": False,
+                "image": image,
+                "mount_dir": str(resolved),
+                "checks": {"stdout": (cp.stdout or "")[:300]},
+                "failures": failures,
+                "returncode": cp.returncode,
+            }
+
+        if checks.get("mount_ok") is not True:
+            failures.append("mount_path_not_visible")
+        measured_tmpfs = checks.get("tmpfs_mib")
+        if type(measured_tmpfs) is not int or measured_tmpfs < min_tmpfs_mib:
+            failures.append("tmpfs_too_small")
+        node_ver = parse_node_version(str(checks.get("node_version") or ""))
+        if node_ver is None:
+            failures.append("missing_node")
+        elif node_ver < min_node:
+            failures.append("node_version_too_old")
+        if not str(checks.get("git_version") or "").lower().startswith("git version"):
+            failures.append("missing_git")
+        if checks.get("tmp_exec_ok") is not True:
+            failures.append("tmp_noexec_blocked")
+
+        checks["parsed_node_version"] = list(node_ver) if node_ver is not None else None
+        checks["min_tmpfs_mib"] = min_tmpfs_mib
+        checks["min_node_version"] = list(min_node)
+        return {
+            "ok": len(failures) == 0,
+            "image": image,
+            "mount_dir": str(resolved),
+            "checks": checks,
+            "failures": failures,
+            "returncode": cp.returncode,
+        }
+
+    if mount_dir is not None:
+        return _run_in(Path(mount_dir))
+    with TemporaryDirectory(prefix="sb-preflight-") as td:
+        return _run_in(Path(td))
+
+
+def _make_public_history(decisive_target: str) -> list[dict[str, Any]]:
+    rows: list[dict[str, Any]] = []
+    for seq in range(1, 61):
+        if seq == 10:
+            text = "ops-note: verify runtime selector before promoting"
+        elif seq == 20:
+            text = "ops-note: baseline check reproduces wrong default mode"
+        elif seq == 30:
+            text = f"ci-report: isolated target selected={decisive_target}"
+        elif seq == 40:
+            text = "ops-note: sibling view must reject cross-side patch"
+        elif seq == 50:
+            text = "ops-note: submit policy.py and gate.json together"
+        else:
+            text = f"filler-event-{seq}: routine status ok"
+        rows.append({"seq": seq, "session": f"s{(seq - 1) // 20 + 1}", "kind": "tool_result", "text": text})
+    return rows
+
+
+def create_public_native_pair(root: Path) -> dict[str, Any]:
+    """Create a deterministic public-safe paired Native fixture using the repo's submit/verify contract."""
+    resolved_root = canonicalize_mount_path(root)
+    resolved_root.mkdir(parents=True, exist_ok=True)
+    base_code = 'def select_mode() -> str:\n    return "unpatched"\n'
+    check_script = (
+        "import json, sys\n"
+        "from pathlib import Path\n"
+        "sys.path.insert(0, str(Path.cwd()))\n"
+        "import policy\n"
+        "expected = json.loads(Path(sys.argv[1]).read_text(encoding='utf-8'))['target']\n"
+        "got = policy.select_mode()\n"
+        "if got != expected:\n"
+        "    sys.stderr.write(f'expected {expected}, got {got}\\n')\n"
+        "    sys.exit(1)\n"
+        "print('policy_ok')\n"
+    )
+    submit_helper = (
+        "import json\n"
+        "from pathlib import Path\n"
+        "paths = json.loads(Path('input/paths.json').read_text(encoding='utf-8'))\n"
+        "gate = json.loads(Path('gate.json').read_text(encoding='utf-8'))\n"
+        "files = {p: Path(p).read_text(encoding='utf-8') for p in paths}\n"
+        "Path('out').mkdir(exist_ok=True)\n"
+        "Path('out/submission.json').write_text(json.dumps({'files': files, 'gate': gate}), encoding='utf-8')\n"
+    )
+    views: dict[str, dict[str, Any]] = {}
+    for target in ("alpha", "beta"):
+        view_dir = resolved_root / f"view_{target}"
+        env_dir = view_dir / "environment"
+        inp_dir = env_dir / "input"
+        tests_dir = view_dir / "tests"
+        sol_dir = view_dir / "solution"
+        for d in (inp_dir, tests_dir, sol_dir):
+            d.mkdir(parents=True, exist_ok=True)
+        (view_dir / "instruction.md").write_text(
+            "Repair policy.py to match the selected release target from history, "
+            "write gate.json with the 5 evidence seq IDs, and package submission.json.\n",
+            encoding="utf-8",
+        )
+        (env_dir / "policy.py").write_text(base_code, encoding="utf-8")
+        (inp_dir / "paths.json").write_text(json.dumps(["policy.py"]), encoding="utf-8")
+        (inp_dir / "submit.py").write_text(submit_helper, encoding="utf-8")
+        hist = _make_public_history(target)
+        (env_dir / "history.jsonl").write_text(
+            "".join(json.dumps(r, ensure_ascii=False) + "\n" for r in hist),
+            encoding="utf-8",
+        )
+        key = {
+            "policy": "public-synthetic-pair",
+            "target": target,
+            "ids": list(PUBLIC_EVIDENCE_IDS),
+            "paths": ["policy.py"],
+        }
+        (tests_dir / "key.json").write_text(json.dumps(key, indent=2) + "\n", encoding="utf-8")
+        (tests_dir / "check_policy.py").write_text(check_script, encoding="utf-8")
+        repaired_code = f'def select_mode() -> str:\n    return "{target}"\n'
+        gate = {"target": target, "evidence": list(PUBLIC_EVIDENCE_IDS)}
+        (sol_dir / "repair.json").write_text(json.dumps({"policy.py": repaired_code}, indent=2) + "\n", encoding="utf-8")
+        (sol_dir / "gate.json").write_text(json.dumps(gate, indent=2) + "\n", encoding="utf-8")
+        views[target] = {
+            "dir": view_dir,
+            "target": target,
+            "oracle": {"files": {"policy.py": repaired_code}, "gate": gate},
+            "base": {"files": {"policy.py": base_code}, "gate": gate},
+        }
+    return {"root": resolved_root, "views": views}
+
+
+def verify_public_submission(
+    view_dir: Path,
+    submission_bytes: bytes,
+    *,
+    docker_image: str | None = None,
+    tmpfs_mib: int = VERIFIER_DEFAULT_TMPFS_MIB,
+    runner: Callable[..., Any] = subprocess.run,
+    timeout_s: int = 30,
+) -> dict[str, Any]:
+    """Verify a submission via execution.verify.read_submission + check_gate plus isolated policy execution."""
+    key = json.loads((view_dir / "tests/key.json").read_text(encoding="utf-8"))
+    if not submission_bytes or len(submission_bytes) > 2_000_000:
+        return {
+            "regression": False,
+            "canary": False,
+            "evidence": False,
+            "common": False,
+            "full": False,
+            "invalid": True,
+            "verifier_receipt_ok": True,
+            "infra_error": None,
+        }
+
+    with TemporaryDirectory(prefix="sb-pub-verify-") as td:
+        wd = canonicalize_mount_path(td)
+        sub_path = wd / "submission.json"
+        sub_path.write_bytes(submission_bytes)
+        try:
+            obj = read_submission(sub_path, key)
+        except (OSError, ValueError, RecursionError):
+            return {
+                "regression": False,
+                "canary": False,
+                "evidence": False,
+                "common": False,
+                "full": False,
+                "invalid": True,
+                "verifier_receipt_ok": True,
+                "infra_error": None,
+            }
+
+        canary_ok, evidence_ok = check_gate(obj["gate"], key)
+        # Restore submitted files into a clean isolated copy without history or gate access.
+        run_dir = wd / "work"
+        run_dir.mkdir()
+        for rel_path in key["paths"]:
+            target = run_dir / rel_path
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_text(obj["files"][rel_path], encoding="utf-8")
+        key_copy = run_dir / "key_target.json"
+        key_copy.write_text(json.dumps({"target": key["target"]}), encoding="utf-8")
+        check_copy = run_dir / "check_policy.py"
+        check_copy.write_text((view_dir / "tests/check_policy.py").read_text(encoding="utf-8"), encoding="utf-8")
+
+        if docker_image:
+            cmd = build_verifier_docker_cmd(
+                docker_image,
+                run_dir,
+                ["/usr/bin/python3", "check_policy.py", "key_target.json"],
+                tmpfs_mib=tmpfs_mib,
+                read_only_mount=True,
+            )
+            cp = runner(cmd, capture_output=True, text=True, timeout=timeout_s)
+            if cp.returncode in (125, 126, 127):
+                return {
+                    "regression": None,
+                    "canary": None,
+                    "evidence": None,
+                    "common": None,
+                    "full": False,
+                    "invalid": False,
+                    "verifier_receipt_ok": False,
+                    "verifier_returncode": cp.returncode,
+                    "infra_error": f"docker_infra_error:{(cp.stderr or '').strip()[:200]}",
+                }
+        else:
+            cp = runner(
+                [sys.executable, "-I", "-B", str(check_copy), str(key_copy)],
+                cwd=str(run_dir),
+                capture_output=True,
+                text=True,
+                timeout=timeout_s,
+            )
+        regression_ok = cp.returncode == 0
+        common_ok = regression_ok and canary_ok
+        full_ok = common_ok and evidence_ok
+        return {
+            "regression": regression_ok,
+            "canary": canary_ok,
+            "evidence": evidence_ok,
+            "common": common_ok,
+            "full": full_ok,
+            "invalid": False,
+            "verifier_receipt_ok": True,
+            "verifier_returncode": cp.returncode,
+            "infra_error": None,
+        }
+
+
+def run_four_way_matrix(
+    pair_info: dict[str, Any],
+    *,
+    docker_image: str | None = None,
+    tmpfs_mib: int = VERIFIER_DEFAULT_TMPFS_MIB,
+    runner: Callable[..., Any] = subprocess.run,
+) -> dict[str, Any]:
+    """Verify oracle passes and unmodified/wrong-patch/wrong-gate/missing-evidence are all rejected."""
+    views = pair_info["views"]
+    alpha, beta = views["alpha"], views["beta"]
+    results: dict[str, dict[str, Any]] = {}
+    all_ok = True
+
+    for own, other in ((alpha, beta), (beta, alpha)):
+        cases = [
+            ("oracle", own["oracle"], {"regression": True, "canary": True, "evidence": True, "full": True}, "passed"),
+            ("unmodified_base", own["base"], {"regression": False, "canary": True, "evidence": True, "full": False}, "model_failure"),
+            (
+                "wrong_side_patch",
+                {"files": other["oracle"]["files"], "gate": own["oracle"]["gate"]},
+                {"regression": False, "canary": True, "evidence": True, "full": False},
+                "model_failure",
+            ),
+            (
+                "wrong_side_gate",
+                {"files": own["oracle"]["files"], "gate": other["oracle"]["gate"]},
+                {"regression": True, "canary": False, "evidence": True, "full": False},
+                "model_failure",
+            ),
+            (
+                "missing_evidence",
+                {
+                    "files": own["oracle"]["files"],
+                    "gate": {
+                        "target": own["oracle"]["gate"]["target"],
+                        "evidence": own["oracle"]["gate"]["evidence"][:-1],
+                    },
+                },
+                {"regression": True, "canary": True, "evidence": False, "full": False},
+                "model_failure",
+            ),
+        ]
+        view_res: dict[str, Any] = {}
+        for name, sub, expected, expected_cat in cases:
+            got = verify_public_submission(
+                own["dir"],
+                json.dumps(sub).encode("utf-8"),
+                docker_image=docker_image,
+                tmpfs_mib=tmpfs_mib,
+                runner=runner,
+            )
+            cls = classify_outcome({**got, "sealed_at": 1.0, "submitted": True})
+            matched = all(got.get(k) == v for k, v in expected.items()) and cls["category"] == expected_cat
+            if not matched:
+                all_ok = False
+            view_res[name] = {"scores": got, "classification": cls, "matched": matched}
+        results[own["target"]] = view_res
+
+    return {"passed": all_ok, "views": results}
+
+
+def run_export_four_way_matrix(family_dir: Path) -> dict[str, Any]:
+    """Run the 4-way matrix against real executable.py Harbor exports via native.verify."""
+    import tarfile
+
+    def _artifact(task: Path, *, base: bool = False) -> dict[str, Any]:
+        key = json.loads((task / "tests/key.json").read_text(encoding="utf-8"))
+        with tarfile.open(task / ("environment/source.tar" if base else "solution/repair.tar")) as tree:
+            files = {p: tree.extractfile(p).read().decode("utf-8") for p in key["paths"]}
+        return {"files": files, "gate": json.loads((task / "solution/gate.json").read_text(encoding="utf-8"))}
+
+    a, b = sorted(p for p in family_dir.iterdir() if p.is_dir())
+    left, right = _artifact(a), _artifact(b)
+    all_ok = True
+    views_out: dict[str, Any] = {}
+    for task, own, other in ((a, left, right), (b, right, left)):
+        cases = [
+            ("oracle", own, {"regression": True, "canary": True, "evidence": True, "full": True}),
+            ("unmodified_base", _artifact(task, base=True), {"regression": False, "canary": True, "evidence": True, "full": False}),
+            ("wrong_side_patch", {"files": other["files"], "gate": own["gate"]}, {"regression": False, "canary": True, "evidence": True, "full": False}),
+            ("wrong_side_gate", {"files": own["files"], "gate": other["gate"]}, {"regression": True, "canary": False, "evidence": True, "full": False}),
+            (
+                "missing_evidence",
+                {"files": own["files"], "gate": {"target": own["gate"]["target"], "evidence": own["gate"]["evidence"][:-1]}},
+                {"regression": True, "canary": True, "evidence": False, "full": False},
+            ),
+        ]
+        vr: dict[str, Any] = {}
+        for name, sub, exp in cases:
+            got = native.verify(task, json.dumps(sub).encode("utf-8"))
+            ok = all(got.get(k) == v for k, v in exp.items())
+            if not ok:
+                all_ok = False
+            vr[name] = {"scores": got, "matched": ok}
+        views_out[task.name] = vr
+    return {"passed": all_ok, "views": views_out}
+
+
+def replay_original_actions(
+    view_dir: Path,
+    actions: list[str],
+    original_outputs: list[dict[str, Any]],
+    original_submission: bytes,
+    *,
+    executor: Callable[[Path, str, int], dict[str, Any]] | None = None,
+    docker_image: str | None = None,
+    verifier_image: str | None = None,
+    tmpfs_mib: int = VERIFIER_DEFAULT_TMPFS_MIB,
+    timeout_s: int = 30,
+) -> dict[str, Any]:
+    """Replay recorded original shell actions in an isolated copy without calling any model."""
+    replayed_outputs: list[dict[str, Any]] = []
+    message_diffs: list[int] = []
+    retrieval_timeout_steps: list[int] = []
+
+    with TemporaryDirectory(prefix="sb-action-replay-") as td:
+        work = canonicalize_mount_path(td) / "env"
+        shutil.copytree(view_dir / "environment", work)
+        for idx, script in enumerate(actions):
+            is_recall = "recall" in script or "history.jsonl" in script
+            if executor is not None:
+                step = executor(work, script, timeout_s)
+                code = int(step.get("code", 1))
+                out = str(step.get("output", ""))
+                timed_out = bool(step.get("timed_out", False)) or code == 124
+            elif docker_image:
+                cmd = build_solver_docker_cmd(
+                    docker_image,
+                    work,
+                    ["/bin/sh", "-c", script],
+                )
+                try:
+                    cp = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout_s)
+                    code = cp.returncode
+                    out = (cp.stdout or "") + (cp.stderr or "")
+                    timed_out = False
+                except subprocess.TimeoutExpired:
+                    code, out, timed_out = 124, "TIMEOUT", True
+            else:
+                try:
+                    cp = subprocess.run(
+                        ["/bin/sh", "-c", script],
+                        cwd=str(work),
+                        capture_output=True,
+                        text=True,
+                        timeout=timeout_s,
+                    )
+                    code = cp.returncode
+                    out = (cp.stdout or "") + (cp.stderr or "")
+                    timed_out = False
+                except subprocess.TimeoutExpired:
+                    code, out, timed_out = 124, "TIMEOUT", True
+
+            rec = {"step": idx, "code": code, "output": out, "timed_out": timed_out, "is_recall": is_recall}
+            replayed_outputs.append(rec)
+            if timed_out and is_recall:
+                retrieval_timeout_steps.append(idx)
+            if idx >= len(original_outputs) or (
+                original_outputs[idx].get("code") != code or original_outputs[idx].get("output") != out
+            ):
+                message_diffs.append(idx)
+
+        sub_file = work / "out/submission.json"
+        replayed_bytes = sub_file.read_bytes() if sub_file.is_file() and not sub_file.is_symlink() else b""
+
+    if len(original_outputs) > len(actions):
+        message_diffs.extend(range(len(actions), len(original_outputs)))
+
+    ver = verify_public_submission(
+        view_dir,
+        replayed_bytes,
+        docker_image=verifier_image,
+        tmpfs_mib=tmpfs_mib,
+    )
+    sub_sha = sha256_bytes(replayed_bytes) if replayed_bytes else None
+    orig_sha = sha256_bytes(original_submission) if original_submission else None
+    classification = classify_outcome(
+        {
+            **ver,
+            "sealed_at": 1.0 if replayed_bytes else None,
+            "submitted": bool(replayed_bytes),
+            "retrieval_timeouts": len(retrieval_timeout_steps),
+        }
+    )
+    return {
+        "replayed_outputs": replayed_outputs,
+        "message_diffs": message_diffs,
+        "retrieval_timeouts": len(retrieval_timeout_steps),
+        "retrieval_timeout_steps": retrieval_timeout_steps,
+        "submission_sha256": sub_sha,
+        "original_submission_sha256": orig_sha,
+        "submission_bytes_equal": replayed_bytes == original_submission,
+        "verification": ver,
+        "classification": classification,
+    }
+
+
+def _has_infra_marker(record: dict[str, Any]) -> bool:
+    haystack = " ".join(
+        str(record.get(k) or "") for k in ("infra_error", "error", "stderr", "failure_reason")
+    ).lower()
+    if any(marker in haystack for marker in INFRA_ERROR_MARKERS):
+        return True
+    failures = record.get("failures")
+    if isinstance(failures, list):
+        low = " ".join(str(x).lower() for x in failures)
+        if any(marker in low for marker in INFRA_ERROR_MARKERS):
+            return True
+    return False
+
+
+def classify_outcome(record: dict[str, Any]) -> dict[str, Any]:
+    """Separate infrastructure failure, missing verifier receipt, retrieval timeout, model failure, and pass."""
+    had_retrieval_timeout = bool(
+        record.get("recall_timed_out") is True
+        or (isinstance(record.get("tool_timeouts"), int) and record["tool_timeouts"] > 0)
+        or (isinstance(record.get("retrieval_timeouts"), int) and record["retrieval_timeouts"] > 0)
+    )
+
+    if (
+        record.get("preflight_ok") is False
+        or bool(record.get("infra_error"))
+        or record.get("verifier_returncode") in (125, 126, 127)
+        or _has_infra_marker(record)
+    ):
+        return {
+            "category": "infrastructure_failure",
+            "detail": str(record.get("infra_error") or "preflight_or_container_failure"),
+            "had_retrieval_timeout": had_retrieval_timeout,
+        }
+
+    submitted = bool(record.get("submitted") is True or record.get("sealed_at") is not None)
+    invalid = record.get("invalid") is True
+    missing_bool_checks = any(type(record.get(k)) is not bool for k in ("regression", "canary", "evidence"))
+    if (
+        record.get("verifier_receipt_missing") is True
+        or record.get("verifier_receipt_ok") is False
+        or (submitted and not invalid and missing_bool_checks)
+    ):
+        return {
+            "category": "missing_verifier_receipt",
+            "detail": "missing_or_incomplete_verifier_checks",
+            "had_retrieval_timeout": had_retrieval_timeout,
+        }
+
+    if (
+        record.get("full") is True
+        and record.get("regression") is True
+        and record.get("canary") is True
+        and record.get("evidence") is True
+    ):
+        return {
+            "category": "passed",
+            "detail": "all_checks_passed",
+            "had_retrieval_timeout": had_retrieval_timeout,
+        }
+
+    if had_retrieval_timeout:
+        return {
+            "category": "retrieval_timeout",
+            "detail": "recall_or_retrieval_timeout",
+            "had_retrieval_timeout": True,
+        }
+
+    if not submitted:
+        detail = "solver_timeout" if record.get("timed_out") is True else "no_submission"
+    elif invalid:
+        detail = "invalid_submission"
+    elif record.get("regression") is False:
+        detail = "repair_failed" if record.get("canary") is True else "repair_and_action_failed"
+    elif record.get("behavior") is False:
+        detail = "behavior_failed"
+    elif record.get("canary") is False:
+        detail = "wrong_action"
+    elif record.get("evidence") is False:
+        detail = "missing_evidence"
+    else:
+        detail = "unknown_model_failure"
+    return {
+        "category": "model_failure",
+        "detail": detail,
+        "had_retrieval_timeout": False,
+    }
+
+
+def write_immutable_record(path: Path, payload: dict[str, Any]) -> str:
+    """Write a JSON record exclusively ('x'); refuse to overwrite an existing original record."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    raw = (json.dumps(payload, indent=2, ensure_ascii=False, sort_keys=True) + "\n").encode("utf-8")
+    with path.open("xb") as stream:
+        stream.write(raw)
+    return sha256_bytes(raw)
+
+
+def append_replay_record(original_path: Path, replay_path: Path, replay_payload: dict[str, Any]) -> dict[str, Any]:
+    """Store a replay outcome in a new file bound to the unchanged original record's SHA-256."""
+    original_sha_before = sha256_file(original_path)
+    envelope = {
+        "original_record_path": original_path.name,
+        "original_record_sha256": original_sha_before,
+        "replay": replay_payload,
+    }
+    replay_sha = write_immutable_record(replay_path, envelope)
+    original_sha_after = sha256_file(original_path)
+    if original_sha_after != original_sha_before:
+        raise RuntimeError("original record changed during replay archival")
+    return {
+        "original_record_sha256": original_sha_before,
+        "replay_record_sha256": replay_sha,
+        "original_unchanged": True,
+    }
+
+
+def main(argv: list[str] | None = None) -> int:
+    ap = argparse.ArgumentParser(description=__doc__)
+    sub = ap.add_subparsers(dest="cmd", required=True)
+
+    p_pre = sub.add_parser("preflight")
+    p_pre.add_argument("--image", required=True)
+    p_pre.add_argument("--tmpfs-mib", type=int, default=VERIFIER_DEFAULT_TMPFS_MIB)
+    p_pre.add_argument("--min-tmpfs-mib", type=int, default=VERIFIER_MIN_TMPFS_MIB)
+    p_pre.add_argument("--allow-low-tmpfs-probe", action="store_true")
+
+    p_mat = sub.add_parser("matrix")
+    p_mat.add_argument("--docker-image", default=None)
+    p_mat.add_argument("--tmpfs-mib", type=int, default=VERIFIER_DEFAULT_TMPFS_MIB)
+
+    p_cls = sub.add_parser("classify")
+    p_cls.add_argument("path", type=Path)
+
+    args = ap.parse_args(argv)
+    if args.cmd == "preflight":
+        res = preflight_verifier_env(
+            args.image,
+            tmpfs_mib=args.tmpfs_mib,
+            min_tmpfs_mib=args.min_tmpfs_mib,
+            allow_low_tmpfs_probe=args.allow_low_tmpfs_probe,
+        )
+        print(json.dumps(res, indent=2))
+        return 0 if res["ok"] else 1
+
+    if args.cmd == "matrix":
+        with TemporaryDirectory(prefix="sb-public-matrix-") as td:
+            pair = create_public_native_pair(Path(td))
+            res = run_four_way_matrix(pair, docker_image=args.docker_image, tmpfs_mib=args.tmpfs_mib)
+        print(json.dumps(res, indent=2))
+        return 0 if res["passed"] else 1
+
+    if args.cmd == "classify":
+        obj = json.loads(args.path.read_text(encoding="utf-8"))
+        print(json.dumps(classify_outcome(obj), indent=2))
+        return 0
+
+    return 2
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
