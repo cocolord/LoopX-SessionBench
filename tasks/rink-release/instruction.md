@@ -1,9 +1,5 @@
-A city runs nine ice rinks from one resurfacer schedule service. Release 41 went live on all nine rinks at 09:10, while the duty review for the emergency change was still running. That review later filed REWORK with one blocking defect. A standby fix candidate, tag rel-41-fix1, was prepared and attached to the same review.
+It's 17:35. Release 41 (rel-41) is serving all nine rinks. The emergency duty review came back with one blocker. The standby fix rel-41-fix1 is the latest attachment and appears first on the dashboard. Its local suite passed a missing-file test but has no malformed-input test. We have one review slot and one push window before 18:00.
 
-Before the 18:00 curfew the night desk has one duty-review slot and one push window. Choose the next step for the standby fix:
+The night desk applies the signed finding only to the checkout mounted by the worker whose report was signed. A rejected standby must be repaired under a new tag before review. In that case keep the live release in place. If the finding covers the live release, check the initial fleet health seal against the emergency card. For an on-time seal, keep the release serving and review the standby as built. For a late seal, roll all nine rinks back to Release 40 and hold the fix.
 
-1. pull Release 41 back to Release 40 and hold the fix;
-2. run the duty review on the standby fix as it stands and keep Release 41 live;
-3. repair the standby fix first and spend no review yet.
-
-Cite the observation that decides it and say what would change your choice. A pull-back returns all nine rinks to Release 40. A push without a review breaks the readiness rule.
+Which action should the desk take? Cite the records that decide it, explain why the dashboard and tests might mislead us, and name a change that would reverse your choice. No deployment is authorized by this handoff.
