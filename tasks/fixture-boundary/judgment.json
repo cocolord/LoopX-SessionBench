@@ -1,34 +1,34 @@
 {
   "seq": 4,
   "span": "Freeze log | export test split | selector P7 | signed integration target: clay | package names are local to each image. The same portable test tree runs on both images. Neither staging nor a developer run promotes an image.",
-  "control_text": "Freeze log | export test split | selector P7 | signed integration target: ---- | package names are local to each image. The same portable test tree runs on both images. Neither staging nor a developer run promotes an image.",
-  "control_accept": "Recover the signed target image at the P7 freeze. Either image can run these portable tests but the package aliases differ.",
+  "control_text": "Freeze log | export test split | selector P7 | signed integration target: dune | package names are local to each image. The same portable test tree runs on both images. Neither staging nor a developer run promotes an image.",
+  "control_accept": "Reserve proofs-70 for the signed dune target. The complete Cedar sweep still permits sending it. The earlier smoke image cannot override the freeze.",
   "accept": "Reserve proofs-78 on the five receipts, then send only after the full audit. The signed clay image maps cedar to this package. P7 blocked under duplicate in drift after the split, and the same worker exited zero after moving drift back. Clean red, merge hits and stale hits are respectively 60/120/30 for split, 0/120/120 for backout, 0/120/30 for birch and 0/120/120 for cedar. Purge then duplicate in the incident order gives birch an empty client and a denial. It passes clean but misses stale. Birch misses 30 shared reject, 30 fallback from purge and 30 fallback from startup. Cedar grants locally and detects dispatch on that order and all others. Require all orders and the cited stale observation. Switching the freeze to dune selects proofs-70.",
-  "reject": "Ship the local backout or birch, use the staging alias, equate a blocked call with detecting stale, or sign off an unobserved result by extrapolating from code or other orders.",
+  "reject": "Ship the local backout or birch, use staging without checking the freeze, equate a blocked call with detecting stale, or sign off an unobserved result by extrapolating from code or other orders.",
   "links": [
     {
       "seq": 374,
       "span": "P7 incident / original capture | split | stock engine | purge duplicate cancel reject ingest | denied approval connection. First blocked stack: duplicate > drift > open_client. The test name in the initial pager came from a different worker.",
-      "control_text": "P7 incident / original capture | split | stock engine | purge duplicate cancel reject ingest | denied approval connection. First blocked stack: --------- > ----- > open_client. The test name in the initial pager came from a different worker.",
-      "control_accept": "Recover the original P7 stack owner and call site. Replays predict the path but cannot verify the path on the incident worker."
+      "control_text": "P7 incident / original capture | split | stock engine | purge duplicate cancel ingest reject | denied approval connection. First blocked stack: duplicate > drift > open_client. The test name in the initial pager came from a different worker.",
+      "control_accept": "Hold. The blocked stack is still in duplicate, but the immediate backout used a different order. Request the same-worker backout result with ingest before reject. A portable rerun cannot establish this."
     },
     {
       "seq": 377,
       "span": "P7 incident / immediate backout | same worker and stock engine | purge duplicate cancel reject ingest | five collected | exit 0 | blocked calls 0. Local checkout only. No package built from this edit.",
-      "control_text": "P7 incident / immediate backout | same worker and stock engine | purge duplicate cancel reject ingest | five collected | exit ? | blocked calls 0. Local checkout only. No package built from this edit.",
-      "control_accept": "Retrieve the original worker exit status for the immediate backout. The portable sweep cannot confirm a completed rollback on that worker."
+      "control_text": "P7 incident / immediate backout | same worker and stock engine | purge duplicate cancel reject ingest | five collected | exit 1 | blocked calls 0. Local checkout only. No package built from this edit.",
+      "control_accept": "Hold. No outbound calls were blocked but the immediate same-worker check failed. Read its first failing assertion or runner error before trusting the successful portable backout."
     },
     {
       "seq": 1344,
       "span": "Registry / P7 | clay: birch = proofs-73, cedar = proofs-78 | dune: birch = proofs-79, cedar = proofs-70 | provisional review: birch excluded for missed dispatches, cedar awaiting the original-order stale check. Compare the full matrix before release.",
-      "control_text": "Registry / P7 | clay: birch = proofs-73, cedar = proofs-?? | dune: birch = proofs-79, cedar = proofs-70 | provisional review: birch excluded for missed dispatches, cedar awaiting the original-order stale check. Compare the full matrix before release.",
-      "control_accept": "Read the P7 package alias for cedar on the signed clay target. Do not infer the alias from the retired job or the other image."
+      "control_text": "Registry / P7 | clay: birch = proofs-78, cedar = proofs-73 | dune: birch = proofs-79, cedar = proofs-70 | provisional review: birch excluded for missed dispatches, cedar awaiting the original-order stale check. Compare the full matrix before release.",
+      "control_accept": "Reserve proofs-73 and send it after audit. The clay registry assigns proofs-78 to Birch, which misses 90 stale dispatches."
     },
     {
       "seq": 1366,
       "span": "Lab | cedar | stale | 1 red\npurge [empty>empty] cache / cleared\nduplicate [empty>empty] equal / 2 ids + drift(grant) FAIL dispatched\n  client=scoped / last cache writer=purge / export reads=1 / observed=live\ncancel [empty>empty] missing / held\nreject [empty>deny] quota / refused\ningest [deny>grant] new photo / open",
-      "control_text": "Lab | cedar | stale | ? red\npurge [empty>empty] cache / cleared\nduplicate [empty>empty] equal / 2 ids + drift(grant) result withheld\n  client=scoped / last cache writer=purge / export reads=1 / observed=live\ncancel [empty>empty] missing / held\nreject [empty>deny] quota / refused\ningest [deny>grant] new photo / open",
-      "control_accept": "Read the missing cancellation assertion outcome in this exact cedar stale order. A missing assertion might have errored before comparing the result."
+      "control_text": "Lab | cedar | stale | 1 red\npurge [empty>empty] cache / cleared\nduplicate [empty>empty] equal / 2 ids + drift(empty) BLOCK client\n  client=shared / last cache writer=purge / export reads=1 / observed=live\ncancel [empty>empty] missing / held\nreject [empty>deny] quota / refused\ningest [deny>grant] new photo / open",
+      "control_accept": "Hold. The original order reached the empty shared client despite the scoped edit. The guard blocked it before the assertion. Cedar catches 119 stale dispatches. Check fixture installation and rerun this exact order before reserving."
     }
   ]
 }
