@@ -180,7 +180,10 @@ cannot certify the behavior of an operator or a remote model alias.
   and attempt number. Each HTTP attempt gets an entry before sending, including
   retries and the last tool-free request. An unmatched entry may indicate a
   local interruption, a lost reply or a charged request. Keep the log even if
-  no result was written. Reconcile against independent gateway and billing
+  no result was written. The paired report counts assigned destinations with
+  an attempt log but no result in `attempted_without_result`. It withholds the
+  arm estimate in this case, retaining token totals from completed rows.
+  Reconcile against independent gateway and billing
   records before claiming actual spend.
 - A known gap in a completed row increments `unresolved_attempts` and leaves
   the aggregate `estimated_cost` unknown. Reported token counts and scores

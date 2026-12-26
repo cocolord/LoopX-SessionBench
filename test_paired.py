@@ -170,6 +170,20 @@ console.log(argv[0] === 'second' ? 'next page' : 'ok');""")
         self.assertEqual(partial["arms"]["free"]["observed"], 11)
         self.assertNotIn("paired_success", partial["arms"]["free"])
 
+        self.assertAlmostEqual(
+            partial["arms"]["free"]["cost"]["estimated_cost"], 99 / 1e6
+        )
+        (self.root / "free/1/a/v/attempt").write_text('{"attempt":1}\n')
+        interrupted = paired.report(self.root, self.plan)
+        arm = interrupted["arms"]["free"]
+        self.assertEqual(arm["attempted_without_result"], 1)
+        self.assertIsNone(arm["cost"]["estimated_cost"])
+        self.assertEqual(
+            arm["cost"]["tokens"], partial["arms"]["free"]["cost"]["tokens"]
+        )
+        self.assertIsNone(interrupted["candidate_minus_control"]["free"])
+        self.assertEqual(interrupted["arms"]["candidate"], scores["arms"]["candidate"])
+
     def test_index_cost_and_isolation(self):
         self.plan["product"] = "indexed"
         self.plan["providers"]["indexed"] = self.plan["providers"].pop("candidate")
