@@ -1,7 +1,7 @@
 {
   "family": "lantern-cues",
   "query": "CI-73",
-  "cutoff": 31,
+  "cutoff": 40,
   "dimensions": [
     {
       "id": "scope-binding",
@@ -15,8 +15,8 @@
   "trajectory": {
     "panel": "core",
     "preserved": "Two concurrent runs, a shared completion and a mutable mapping.",
-    "changes": "New service and identifiers. Condensed intervening work and regrouped sessions. All events invented.",
+    "changes": "Synthetic cut plans, route changes and gateway exports. Preserve a shared badge, superseded slot assignments and a replay with no authority.",
     "competing_seq": 2,
-    "reversal": "Record a swap before completion with no reset. Pine now covers production and CI-73 supports closing it."
+    "reversal": "Remove the live swap. Pine stays on L and supports releasing production."
   }
 }

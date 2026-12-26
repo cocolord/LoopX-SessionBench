@@ -1,7 +1,7 @@
 {
   "family": "signal-return",
   "query": "edge-6",
-  "cutoff": 31,
+  "cutoff": 38,
   "dimensions": [
     {
       "id": "supersession",
@@ -19,8 +19,8 @@
   "trajectory": {
     "panel": "core",
     "preserved": "A stale response arrives last. Production and preview use the same request IDs in different orders.",
-    "changes": "New service and identifiers. Condensed intervening work and regrouped sessions. All events invented.",
+    "changes": "Synthetic deployment, signed issue and receipt exports. Preserves stale arrival, rejected changes and region reuse across sessions.",
     "competing_seq": 10,
-    "reversal": "Correct the production assignment to elm and the preview to birch. Verify elm D4 and report amber."
+    "reversal": "Reverse the Monday birch issue order. Report gold from D4."
   }
 }

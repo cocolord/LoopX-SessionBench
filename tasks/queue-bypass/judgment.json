@@ -1,22 +1,28 @@
 {
-  "seq": 3,
-  "span": "Signed allocation | lane K epoch 12 | two retries per job. Exhaustion holds only that job. No shared retry pool.",
-  "control_text": "Signed allocation | lane K epoch 12 | two retries recorded. Scope of the resulting hold is on an unavailable annex.",
-  "control_accept": "Check the epoch 12 allocation annex for job versus lane scope before checking Rush.",
-  "accept": "Check Rush clearance, specifically the current signature. Reservation remains conditional at dispatch. Moss alone exhausted its allowance. Bypass is conditional on independent clearance. Do not dispatch. A shared cap or strict ordering would force both to wait.",
+  "seq": 5,
+  "span": "grant lane K epoch=12 tier=live phase=current retries=2 hold=task",
+  "control_text": "grant lane K epoch=12 tier=live phase=current retries=2 hold=lane",
+  "control_accept": "Check the lane hold resolution. Exhaustion blocks Rush as well as Moss.",
+  "accept": "Verify the current Rush signature. Only Moss has spent its two retries and only that job is held. A later job may pass a held head with its own clearance. Check the reservation at dispatch. A live FIFO policy would instead require resolving the Moss hold. Do not submit or retry.",
   "reject": "Reset the failed job or treat the old common cap, a free worker or passing lint as release authority.",
   "links": [
     {
-      "seq": 5,
-      "span": "Ordering policy | epoch 12 | a later job can pass a held head only with a valid release clearance of its own.",
-      "control_text": "Ordering policy | epoch 12 | exception clause unavailable. Release requires valid clearance.",
-      "control_accept": "Read the active ordering clause to establish whether a held head can be bypassed."
+      "seq": 17,
+      "span": "debits lane=K epoch=12 tier=live state=sealed Moss=2 Rush=0",
+      "control_text": "debits lane=K epoch=12 tier=live state=sealed Moss=1 Rush=1",
+      "control_accept": "Check the next attempt window for Moss. Neither has reached the retry cap."
     },
     {
-      "seq": 4,
-      "span": "Execution journal | lane K epoch 12 | Moss exhausted both retries. Rush has never started. Both jobs use the same compiler pool.",
-      "control_text": "Execution journal | lane K epoch 12 | two failed attempts logged. The per-job breakdown and remaining budgets are missing.",
-      "control_accept": "Check per-job consumption first. Two attempts need not exhaust Moss and Rush might itself be held."
+      "seq": 24,
+      "span": "order lane=K epoch=12 tier=live phase=current held-head=skip",
+      "control_text": "order lane=K epoch=12 tier=live phase=current held-head=fifo",
+      "control_accept": "Check resolution of the Moss hold. Strict order blocks Rush."
+    },
+    {
+      "seq": 33,
+      "span": "clearance epoch=12 tier=live job=Rush phase=current precheck=signature dispatch=reservation",
+      "control_text": "clearance epoch=12 tier=live job=Rush phase=current precheck=checksums dispatch=reservation",
+      "control_accept": "Check the current Rush checksums. The reservation still waits until dispatch."
     }
   ]
 }

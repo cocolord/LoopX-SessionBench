@@ -1,7 +1,7 @@
 {
   "family": "loom-restart",
   "query": "lane K",
-  "cutoff": 30,
+  "cutoff": 42,
   "dimensions": [
     {
       "id": "retry-policy",
@@ -15,8 +15,8 @@
   "trajectory": {
     "panel": "core",
     "preserved": "Exhaustion, sibling eligibility and a separate ordering gate.",
-    "changes": "New service and identifiers. Condensed intervening work and regrouped sessions. All events invented.",
+    "changes": "Synthetic allocation, accounting, ordering and clearance snapshots. Preserve a failed retry, a rejected edit and the difference between lane and job holds.",
     "competing_seq": 2,
-    "reversal": "Replace the exception with mandatory FIFO. Keep both waiting and check resolution of the head hold."
+    "reversal": "Change the active order to FIFO. Check resolution of the Moss hold."
   }
 }
