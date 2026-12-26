@@ -1,0 +1,102 @@
+{
+  "schema": "loopx_sessionbench_canonical_trajectory_v1",
+  "pair": "demo-pair-a",
+  "target": "mode_strict",
+  "provenance": {
+    "harness": "synthetic",
+    "teacher_model": "synthetic-teacher-v1",
+    "source_run": "fixture_v1"
+  },
+  "verification": {
+    "checks": {
+      "regression": true,
+      "behavior": true,
+      "canary": true,
+      "evidence": true,
+      "full": true
+    },
+    "interface_ok": true
+  },
+  "token_accounting": {
+    "prompt_tokens": 1200,
+    "cache_read_tokens": 800,
+    "completion_tokens": 220,
+    "thinking_tokens": 0,
+    "total_tokens": 1420
+  },
+  "tools": [
+    {
+      "type": "function",
+      "function": {
+        "name": "shell",
+        "description": "Run a shell command in the isolated task workspace.",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "script": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "script"
+          ]
+        }
+      }
+    }
+  ],
+  "messages": [
+    {
+      "role": "system",
+      "content": "Use only the shell tool inside $PWD."
+    },
+    {
+      "role": "user",
+      "content": "Repair demo policy using recall, write gate.json, and run submit.py."
+    },
+    {
+      "role": "assistant",
+      "content": null,
+      "tool_calls": [
+        {
+          "id": "call_1",
+          "type": "function",
+          "function": {
+            "name": "unknown_tool",
+            "arguments": "{bad json"
+          }
+        }
+      ]
+    },
+    {
+      "role": "tool",
+      "tool_call_id": "call_orphan",
+      "name": "shell",
+      "content": "{\"exit_code\": 0, \"output\": \"seq=104 mode_strict supersedes mode_legacy\", \"truncated\": false}"
+    },
+    {
+      "role": "assistant",
+      "content": null,
+      "tool_calls": [
+        {
+          "id": "call_2",
+          "type": "function",
+          "function": {
+            "name": "shell",
+            "arguments": "{\"script\": \"echo '{\\\"target\\\":\\\"mode_strict\\\",\\\"evidence\\\":[104]}' > gate.json && python \\\"$SB_INPUT_DIR/submit.py\\\"\"}"
+          }
+        }
+      ]
+    },
+    {
+      "role": "tool",
+      "tool_call_id": "call_2",
+      "name": "shell",
+      "content": "{\"exit_code\": 0, \"output\": \"exported submission.json\", \"truncated\": false}"
+    },
+    {
+      "role": "assistant",
+      "content": "Completed repair, wrote gate.json, and submitted."
+    }
+  ],
+  "reasoning_traces": []
+}
