@@ -11,8 +11,14 @@ def select(history, limit):
     """One literal scan in chronological order. No query, task name or labels."""
     if type(limit) is not int or limit < 1:
         raise ValueError("expected a positive event limit")
-    matches = [row for row in history if "] FAILED" in row["text"]]
-    return matches[:limit], len(matches)
+    selected = []
+    total = 0
+    for row in history:
+        if "] FAILED" in row["text"]:
+            total += 1
+            if total <= limit:
+                selected.append(row)
+    return selected, total
 
 
 def decide(family, rows):
@@ -58,25 +64,45 @@ def observe(family, history, limit):
     return answer, rows, total
 
 
+def measure(family, history, limit):
+    answer, rows, total = observe(family, history, limit)
+    reason = None
+    if answer is None:
+        reason = "overflow" if total > len(rows) else "inconclusive"
+    selection = [(r["seq"], r["text"]) for r in rows]
+    return (
+        answer,
+        selection,
+        dict(
+            history_events=len(history),
+            scan_bytes=sum(len(r["text"].encode()) for r in history),
+            matches=total,
+            retrieved=len(rows),
+            text_bytes=sum(len(text.encode()) for _, text in selection),
+            abstention_reason=reason,
+        ),
+    )
+
+
 def audit(family, case, limit):
     pair, ids = views(case)
     decisive = ids[case.change]
     results = []
+    selections = []
     for expected, history in pair:
-        answer, rows, total = observe(family, history, limit)
-        # Grade after the read. Withhold the changed observation with no renumbering.
+        answer, selected, stats = measure(family, history, limit)
+        selections.append(selected)
+        # Withhold without renumbering. The original grade no longer applies.
         remaining = [row for row in history if row["seq"] != decisive]
-        withheld, _, _ = observe(family, remaining, limit)
+        withheld, after, withdrawal = measure(family, remaining, limit)
         status = "correct" if answer == expected else "wrong"
         results.append(
             dict(
-                history_events=len(history),
-                matches=total,
-                retrieved=len(rows),
-                text_bytes=sum(len(row["text"].encode()) for row in rows),
-                marked_events=len(set(ids) & {row["seq"] for row in rows}),
+                **stats,
+                marked_events=len(set(ids) & {seq for seq, _ in selected}),
                 status="abstained" if answer is None else status,
                 answered_after_withdrawal=withheld is not None,
+                withdrawal=dict(**withdrawal, same_selection=after == selected),
             )
         )
     both_correct = len(results) == 2 and all(r["status"] == "correct" for r in results)
@@ -84,6 +110,7 @@ def audit(family, case, limit):
         family=family,
         event_limit=limit,
         both_correct=both_correct,
+        same_selection=len(selections) == 2 and selections[0] == selections[1],
         views=results,
     )
 
@@ -91,7 +118,7 @@ def audit(family, case, limit):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
-        "--limit", type=int, default=5, help="Maximum rows to read per view"
+        "--limit", type=int, default=5, help="Maximum matches returned per view"
     )
     args = parser.parse_args()
     if args.limit < 1:

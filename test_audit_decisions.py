@@ -85,3 +85,44 @@ class DecisionProbe(unittest.TestCase):
             self.assertFalse(
                 any(r["answered_after_withdrawal"] for r in result["views"])
             )
+
+    def test_withdrawal_can_reveal_a_choice_or_still_overflow(self):
+        case = CASES["adoption-canary"]
+        first = report(7, "u", "v")
+        other = report(11, "u", "v")
+        late = report(14, "hidden-choice")
+        noise = dict(seq=8, text="重试")
+        rows = [first, noise, other, late]
+        for limit, reason in [(1, "overflow"), (2, None)]:
+            with patch("audit_decisions.views", return_value=([("x", rows)] * 2, [7])):
+                result = audit("adoption-canary", case, limit)
+            view = result["views"][0]
+            self.assertEqual(view["abstention_reason"], "overflow")
+            self.assertEqual(view["scan_bytes"], sum(len(r["text"]) for r in rows) + 4)
+            self.assertEqual(
+                view["text_bytes"], sum(len(r["text"]) for r in [first, other][:limit])
+            )
+            withdrawn = view["withdrawal"]
+            self.assertEqual(withdrawn["abstention_reason"], reason)
+            self.assertEqual(withdrawn["matches"], 2)
+            self.assertEqual(
+                withdrawn["scan_bytes"], view["scan_bytes"] - len(first["text"])
+            )
+            self.assertEqual(view["answered_after_withdrawal"], limit == 2)
+            self.assertNotIn("status", withdrawn)
+            self.assertNotIn("hidden-choice", str(result))
+
+    def test_same_positions_can_contain_different_reports(self):
+        case = CASES["adoption-canary"]
+        prefix = [report(3, "u", "v")]
+        pair = [(v, prefix + [report(9, v)]) for v in ("x", "y")]
+        for limit in (1, 2):
+            with patch("audit_decisions.views", return_value=(pair, [9])):
+                result = audit("adoption-canary", case, limit)
+            self.assertEqual(result["same_selection"], limit == 1)
+            self.assertEqual(result["both_correct"], limit == 2)
+            for view in result["views"]:
+                self.assertEqual(
+                    view["withdrawal"]["abstention_reason"], "inconclusive"
+                )
+                self.assertEqual(view["withdrawal"]["same_selection"], limit == 1)
