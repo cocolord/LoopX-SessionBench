@@ -65,6 +65,7 @@ def panel(exports):
                 case.brief + "\n"
             ):
                 raise ValueError("stale execution policy, regenerate both exports")
+            executable.check_suite(case, task / "tests/fixtures.tar")
             for script in executable.verifier_scripts(family):
                 path = task / "tests" / script.name
                 if (
