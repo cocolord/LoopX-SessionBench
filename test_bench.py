@@ -170,7 +170,7 @@ class Authoring(unittest.TestCase):
                     bench.check(self.slug)
                 result = json.loads(output.getvalue())
                 self.assertEqual(result["word_5grams"], bench.word_5grams(rows))
-                self.assertEqual(len(result["longest_tool_ranks"]), 1)
+                self.assertEqual(len(result["longest_tool_ranks"]), 4)
                 self.assertEqual(result["earlier_matches"], earlier)
                 self.assertEqual(result["later_matches"], later)
                 self.assertEqual(result["rank"], later + 1)
@@ -201,8 +201,10 @@ class Authoring(unittest.TestCase):
         self.assertEqual(
             views["original"]["instruction"], views["control"]["instruction"]
         )
-        self.assertIn("unrecognized", views["original"]["history"][37]["text"])
-        self.assertNotIn("unrecognized", str(views["control"]))
+        _, _, history, gold = bench.load(self.slug)
+        self.assertEqual(views["original"]["history"], history)
+        self.assertEqual(views["control"]["history"], bench.removed(history, gold))
+        self.assertNotIn(gold["span"], views["control"]["history"][gold["seq"] - 1]["text"])
         with self.assertRaises(FileExistsError):
             bench.challenge(self.slug, dest)
 
@@ -229,7 +231,7 @@ class Authoring(unittest.TestCase):
                 bench.load(self.slug)
 
         # Retain the single-sentence disclosure case with its original mark.
-        short = "Decoder set the packet aside because its height scale was unrecognized."
+        short = "Live dispatch tickets gold=Q17 gray=Q71."
         self.assertNotIn(short.casefold(), original.casefold())
         self.assertNotIn(short.casefold(), gold["control_text"].casefold())
         judgment.write_text(json.dumps(dict(gold, span=short)))
@@ -269,9 +271,16 @@ class Authoring(unittest.TestCase):
         self.assertEqual(bench.bm25(rows, "red RED"), [3, 1, 2])
         self.assertEqual(bench.bm25(rows, "absent"), [])
         data = bench.compare([self.slug])
-        self.assertEqual(data["summary"]["bm25"]["mrr_at_5"], 0.5)
+        self.assertEqual(data["summary"]["bm25"]["mrr_at_5"], 0.0)
         self.assertIsNone(data["rank_at_5"][self.slug]["recent"])
         ask, task, h, gold = bench.load(self.slug)
+        # Isolate single-mark scoring from the published multi-hop task.
+        gold = {k: v for k, v in gold.items() if k != "links"}
+        with patch.object(bench, "load", return_value=(ask, task, h, gold)), patch.object(
+            bench, "bm25", return_value=[1, gold["seq"]]
+        ):
+            report = bench.compare([self.slug])
+            self.assertEqual(report["summary"]["bm25"]["mrr_at_5"], 0.5)
         with patch.object(
             bench, "load", return_value=(ask, task, h[: gold["seq"] + 1], gold)
         ):

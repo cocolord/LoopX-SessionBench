@@ -1,8 +1,28 @@
 {
   "seq": 46,
-  "span": "Build B | gallery import | Upper Hall | batch blue\nArchive B matches A on all four divider coordinates. Floor filter skipped all four moves.",
-  "accept": "Inspect the blue batch floor selection against the Upper Hall floor code or trace the four exclusion decisions. Record 46 already compares the loaded divider positions with A. The proposed layout has not been tested. A corrected audit tying different positions to B would reopen the route question.",
-  "reject": "Spend the only inspection repeating a verified comparison without evidence that the audit used the wrong run, infer the proposed moves were ineffective from equal distances, or substitute training build C.",
-  "control_text": "Build B | gallery import | Upper Hall | batch blue\nArchive B matches A on all four divider IDs. Floor filter listed coordinates for moves. Exit status 0.",
-  "control_accept": "Compare the four divider positions in the actual solver inputs for A and B. Stable identifiers can survive a move. If the moves landed, inspect whether the old route remains clear or an equal alternative exists. No exclusion has been established."
+  "span": "Build B | gallery import | Upper Hall | batch blue\nMesh slots standard=M9 fallback=M4. Both built from the signed submission. Per-slot filtering enabled. Exit status 0.",
+  "control_text": "Build B | gallery import | Upper Hall | batch blue\nMesh slots standard=M4 fallback=M9. Both built from the signed submission. Per-slot filtering enabled. Exit status 0.",
+  "control_accept": "Fetch the solver trace. The committed fallback M9 has all four proposed coordinates. Equal distance could come from an unaffected or alternative route.",
+  "accept": "Fetch the importer decision log for the blue upper fallback. The committed mount selects M4. Compare its audited positions to the signed drawing. All four match A, while M9 carries the proposal. Check why the moves did not reach M4 before spending another solver run. If the loaded mesh matched the proposal, inspect the solver trace.",
+  "reject": "Treat equal distances as proof that the move was ineffective, substitute a failed launch or training mesh, or repeat a verified coordinate comparison without identifying a mismatch in scope.",
+  "links": [
+    {
+      "seq": 29,
+      "span": "Map approval | drawing B | Upper Hall | signed\nDivider positions in metres: reference=7,13,21,27 proposed=8,14,20,26. Four translations only. The reference is the geometry used by A.",
+      "control_text": "Map approval | drawing B | Upper Hall | signed\nDivider positions in metres: reference=8,14,20,26 proposed=7,13,21,27. Four translations only. The reference is the geometry used by A.",
+      "control_accept": "Fetch the solver trace. The loaded M4 matches the signed proposal and differs from A on every rail."
+    },
+    {
+      "seq": 54,
+      "span": "Solver mount | Walk B | blue | committed\nUpper geometry slot=fallback. The first process exited before launch. Only this mount produced the uncrowded distances.",
+      "control_text": "Solver mount | Walk B | blue | committed\nUpper geometry slot=standard. The first process exited before launch. Only this mount produced the uncrowded distances.",
+      "control_accept": "Inspect the solver trace. The committed standard mount selects M9 with the proposed coordinates, despite the aborted warm-up."
+    },
+    {
+      "seq": 88,
+      "span": "Mesh audit | blue | upper | sealed\nDivider positions in metres: M4=7,13,21,27 M9=8,14,20,26. All four divider IDs match the approved drawing. Sign offsets excluded.",
+      "control_text": "Mesh audit | blue | upper | sealed\nDivider positions in metres: M4=8,14,20,26 M9=7,13,21,27. All four divider IDs match the approved drawing. Sign offsets excluded.",
+      "control_accept": "Fetch the solver trace. The fallback M4 matches the proposed positions. Investigate whether the proposed geometry still allows an equal route."
+    }
+  ]
 }

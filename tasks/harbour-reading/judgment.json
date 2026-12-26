@@ -1,8 +1,28 @@
 {
   "seq": 38,
-  "span": "Board archive | tide cycle 42 | 12:00 | North Pier\nIngress receipt recorded. Decoder set the packet aside because its height scale was unrecognized.",
-  "accept": "Check the archived North Pier scale against the decoder mapping, or examine the validation record for this frame. Receipt rules out a missing delivery for this frame. Verify the cycle and station before relying on it.",
-  "reject": "Restarting the relay without inspecting the receipt, bypassing validation or assuming a later drill explains this batch.",
-  "control_text": "Board archive | tide cycle 42 | 12:00 | North Pier\nIngress receipt undetermined. Decoder template specified how the packet height scale was encoded locally. Public readings added: 0.",
-  "control_accept": "First establish whether this particular transmission reached the board. A station beacon, clock pulse or subsequent drill cannot confirm it."
+  "span": "Board archive | tide cycle 42 | 12:00 | North Pier\nLive dispatch tickets gold=Q17 gray=Q71. Both subscriptions scheduled. Public readings added: 0.",
+  "control_text": "Board archive | tide cycle 42 | 12:00 | North Pier\nLive dispatch tickets gold=Q71 gray=Q17. Both subscriptions scheduled. Public readings added: 0.",
+  "control_accept": "Check relay egress for the active gold ticket Q71. Slot F3 closed with no ingress.",
+  "accept": "Open the validation record for live ticket Q17 or compare its scale to the decoder mapping. The sealed boot selects gold. The station register binds gold to Q17 and the signed noon index maps Q17 to F8. It arrived but failed scale validation. No ingress on that slot would redirect the check to relay egress.",
+  "reject": "Restart the relay, infer measurement delivery from discovery, or attribute a shadow or drill result to the active subscription.",
+  "links": [
+    {
+      "seq": 20,
+      "span": "relay boot | cycle 42 | live | sealed\nactive=gold shadow=gray links=12. Restart finished. Use only the active subscription for the noon feed. Shadow copies do not publish.",
+      "control_text": "relay boot | cycle 42 | live | sealed\nactive=gray shadow=gold links=12. Restart finished. Use only the active subscription for the noon feed. Shadow copies do not publish.",
+      "control_accept": "Check relay egress for the active gray ticket Q71. F3 saw no packet. The rejected frame is a shadow."
+    },
+    {
+      "seq": 54,
+      "span": "Clock reconciliation | cycle 42 | live | signed noon index\nTicket to capture slot at the fence: Q17=F8 Q71=F3. Slots reserved even for absent packets. No bucket corrections.",
+      "control_text": "Clock reconciliation | cycle 42 | live | signed noon index\nTicket to capture slot at the fence: Q17=F3 Q71=F8. Slots reserved even for absent packets. No bucket corrections.",
+      "control_accept": "Check relay egress for Q17. The signed index now puts that live ticket in F3 with no ingress."
+    },
+    {
+      "seq": 79,
+      "span": "Receipt audit | cycle 42 | live | sealed noon capture\nF3=empty F8=scale. Empty means no ingress. Scale means the frame arrived but failed scale validation. Read-only archive. Capture closes after the retry deadline and includes every delivery attempt.",
+      "control_text": "Receipt audit | cycle 42 | live | sealed noon capture\nF3=scale F8=empty. Empty means no ingress. Scale means the frame arrived but failed scale validation. Read-only archive. Capture closes after the retry deadline and includes every delivery attempt.",
+      "control_accept": "Inspect relay egress for Q17. F8 recorded no delivery by the fence. Only the shadow arrived."
+    }
+  ]
 }

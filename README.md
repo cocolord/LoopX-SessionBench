@@ -27,17 +27,17 @@ python3 bench.py compare
 python3 -m unittest -v
 ```
 
-| Task | Sessions | Events | Events after marked observation | Literal rank |
+| Task | Sessions | Events | Events after last required event | Anchor rank (literal) |
 | --- | ---: | ---: | ---: | ---: |
-| [Harbour reading](tasks/harbour-reading/) | 9 | 153 | 115 | 7 |
-| [Gallery walk](tasks/gallery-walk/) | 9 | 153 | 107 | 8 |
+| [Harbour reading](tasks/harbour-reading/) | 9 | 153 | 74 | 7 |
+| [Gallery walk](tasks/gallery-walk/) | 9 | 153 | 65 | 8 |
 | [Rink release](tasks/rink-release/) | 9 | 153 | 78 | 31 |
 | [Canopy seams](tasks/canopy-seams/) | 8 | 121 | 57 | 5 |
 | [Nursery trays](tasks/nursery-trays/) | 8 | 120 | 80 | 9 |
 
 [Read the dimensions and baseline protocol](docs/LONG_HISTORY.md#compare-retrievers). Each task has a primary decision skill and may exercise others. Check evidence distance and test the recent tail separately. The comparison includes recency, literal search, BM25 and an optional Obelisk CLI run.
 
-The literal baseline takes case-insensitive substring matches newest first. These synthetic development tasks include both top-five hits and misses. Keep them separate from blind evaluation. Rank measures retrieval only. Reader calibration and real task completion require separate evidence.
+The literal baseline takes case-insensitive substring matches newest first. The anchor is the observation used for the first replacement. Its rank says nothing about whether the other links were found. Run `python3 bench.py check` for the number of required events in each task and `python3 bench.py compare` for complete-chain retrieval. These synthetic development tasks include both top-five hits and misses. Keep them separate from blind evaluation. Rank measures retrieval only. Reader calibration and real task completion require separate evidence.
 
 [Build a multi-hop task or compare LoopX and Obelisk with agent-chosen queries](docs/MULTIHOP.md).
 
