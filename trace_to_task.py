@@ -14,6 +14,7 @@ import re
 import shutil
 import subprocess
 import sys
+from tempfile import TemporaryDirectory
 
 import bench
 import private_pack
@@ -151,7 +152,6 @@ def _diagnostics(task: dict, history: list[dict], gold: dict) -> dict:
     target = [e["seq"] for e in bench.evidence(gold)]
     ranked = bench.baseline(history, task)
     later_matches = ranked.index(gold["seq"])
-    gap = len(history) - gold["seq"]
     session_order: dict[str, int] = {}
     for row in history:
         session_order.setdefault(row["session"], len(session_order) + 1)
@@ -499,8 +499,6 @@ def build_pack(
     tasks_dir: Path | str,
     groups_path: Path | str,
     out_dir: Path | str,
-    *,
-    overwrite: bool = False,
 ) -> dict:
     """Build a data-only external pack and verify it with private_pack.verify()."""
     src_tasks = Path(tasks_dir)
@@ -508,15 +506,29 @@ def build_pack(
     dest = Path(out_dir)
     if dest.resolve().is_relative_to(bench.ROOT):
         raise ValueError("external pack must be outside repository root")
-    if dest.exists():
-        if not overwrite:
-            raise ValueError(f"pack destination already exists: {dest}")
-        shutil.rmtree(dest)
 
+    def require_unused_destination() -> None:
+        if dest.exists() or dest.is_symlink():
+            raise ValueError(f"pack destination already exists: {dest}")
+
+    require_unused_destination()
+    if dest.resolve().is_relative_to(src_tasks.resolve()):
+        raise ValueError("pack destination must not be inside the task directory")
     assignment = json.loads(
         src_groups.read_text(encoding="utf-8"), object_pairs_hook=bench.unique
     )
-    dest.mkdir(mode=0o700, parents=True, exist_ok=False)
+    # Keep incomplete packs private and on the same filesystem as the destination.
+    dest.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+    with TemporaryDirectory(dir=dest.parent) as tmp:
+        staging = Path(tmp) / "pack"
+        result = _write_pack(src_tasks, assignment, staging)
+        require_unused_destination()
+        staging.rename(dest)
+        return result
+
+
+def _write_pack(src_tasks: Path, assignment: dict, dest: Path) -> dict:
+    dest.mkdir(mode=0o700)
     dest_tasks = dest / "tasks"
     dest_tasks.mkdir(mode=0o700, parents=False, exist_ok=False)
     _write_file_0644(
@@ -586,9 +598,7 @@ def _cmd_audit_repo(args: argparse.Namespace) -> int:
 
 
 def _cmd_pack(args: argparse.Namespace) -> int:
-    report = build_pack(
-        args.tasks, args.groups, args.out, overwrite=args.overwrite
-    )
+    report = build_pack(args.tasks, args.groups, args.out)
     print(json.dumps(report, indent=2, ensure_ascii=False))
     return 0
 
@@ -632,7 +642,6 @@ def main(argv: list[str] | None = None) -> int:
     pack.add_argument("--tasks", required=True)
     pack.add_argument("--groups", required=True)
     pack.add_argument("--out", required=True)
-    pack.add_argument("--overwrite", action="store_true")
     pack.set_defaults(func=_cmd_pack)
 
     args = parser.parse_args(argv)

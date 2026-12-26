@@ -442,14 +442,36 @@ class BuildPackTest(unittest.TestCase):
             root = Path(tmp)
             staging = root / "staging"
             spec_a = _make_spec(slug="pack-case-a", family="synth-pack-a")
-            spec_b = _make_spec(
-                slug="pack-case-b",
-                family="synth-pack-b",
-                extra_primary_text="widget_sync final verdict code=ALLOW_BETA_4",
-                extra_control_text="widget_sync final verdict code=HOLD_BETA_8",
-                query="widget_sync",
-            )
-            spec_b["evidence"][0]["span"] = "code=ALLOW_BETA_4"
+            spec_b = {
+                "slug": "pack-case-b",
+                "family": "synth-pack-b",
+                "query": "duplex",
+                "instruction": "What was requested and which duplex setting is active after the update?",
+                "dimensions": [
+                    {"id": "supersession", "criterion": "Distinguish a request from a committed change."}
+                ],
+                "history": [
+                    {"session": "draft", "kind": "request", "text": "Set duplex on the archive queue."},
+                    {"session": "draft", "kind": "note", "text": "Archive queue currently prints single-sided."},
+                    {"session": "run", "kind": "tool_result", "text": "Archive duplex update committed as requested."},
+                ],
+                "evidence": [
+                    {
+                        "seq": 3,
+                        "span": "duplex update committed",
+                        "accept": "Duplex was requested and is now active.",
+                        "reject": "The archive queue still prints single-sided.",
+                        "control_text": "Archive duplex update rolled back.",
+                        "control_accept": "Duplex was requested but the queue still prints single-sided.",
+                    },
+                    {
+                        "seq": 1,
+                        "span": "Set duplex on the archive queue",
+                        "control_text": "Disable duplex on the archive queue.",
+                        "control_accept": "Keep single-sided printing as requested.",
+                    },
+                ],
+            }
             compiled = trace_to_task.compile_spec([spec_a, spec_b], staging)
             self.assertEqual(compiled["rejected"], [])
 
@@ -464,6 +486,10 @@ class BuildPackTest(unittest.TestCase):
             self.assertEqual(summary["families"], 2)
             self.assertEqual(summary["stages"], {"checkpoint": 1, "final": 1})
             self.assertEqual(len(summary["sha256"]), 64)
+            before = (pack_dir / "groups.json").read_bytes()
+            with self.assertRaisesRegex(ValueError, "already exists"):
+                trace_to_task.build_pack(staging, groups, pack_dir)
+            self.assertEqual((pack_dir / "groups.json").read_bytes(), before)
             # Ensure non-executable regular files
             for f in (pack_dir / "tasks" / "pack-case-a").iterdir():
                 self.assertEqual(stat.S_IMODE(f.stat().st_mode) & 0o111, 0)
@@ -486,6 +512,19 @@ class BuildPackTest(unittest.TestCase):
             )
             with self.assertRaisesRegex(ValueError, "public family"):
                 trace_to_task.build_pack(staging, groups, root / "pack")
+            self.assertFalse((root / "pack").exists())
+            self.assertEqual(set(root.iterdir()), {staging, groups})
+
+    def test_rejects_nested_output_without_changing_inputs(self):
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            staging = root / "staging"
+            staging.mkdir()
+            groups = root / "groups.json"
+            groups.write_text("{}", encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "inside"):
+                trace_to_task.build_pack(staging, groups, staging / "out")
+            self.assertEqual(list(staging.iterdir()), [])
 
 
 if __name__ == "__main__":
