@@ -61,13 +61,20 @@ def panel(exports):
         for instruction in tasks:
             task = instruction.parent
             key = load(task / "tests/key.json")
-            if (
-                key.get("policy") != family
-                or not instruction.read_text().startswith(case.brief + "\n")
-                or (task / "tests/verify.py").read_bytes()
-                != (executable.KIT / "verify.py").read_bytes()
+            if key.get("policy") != family or not instruction.read_text().startswith(
+                case.brief + "\n"
             ):
                 raise ValueError("stale execution policy, regenerate both exports")
+            for script in executable.verifier_scripts(family):
+                path = task / "tests" / script.name
+                if (
+                    path.is_symlink()
+                    or not path.is_file()
+                    or path.read_bytes() != script.read_bytes()
+                ):
+                    raise ValueError(
+                        f"missing or stale {script.name}, regenerate both exports"
+                    )
             history = (task / "environment/history.jsonl").read_text().splitlines()
             if key["ids"] != ids or expected.pop(key["target"], None) != list(
                 map(json.loads, history)

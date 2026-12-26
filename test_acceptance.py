@@ -7,6 +7,7 @@ import unittest
 from unittest.mock import patch
 
 import acceptance
+import executable
 import native
 
 
@@ -31,6 +32,51 @@ def trial(view_id, **changes):
 
 
 class Acceptance(unittest.TestCase):
+    def test_panel_checks_verifier_scripts_on_both_views(self):
+        kit = executable.KIT
+        family = "review-page-drift"
+        case = executable.CASES[family]
+        views = {target: [{"seq": i}] for i, target in enumerate(case.targets, 1)}
+        scripts = ("test.sh", "verify.py", "review_probe.py")
+        with (
+            TemporaryDirectory() as tmp,
+            patch.object(executable, "CASES", {family: case}),
+            patch.object(executable, "views", return_value=(views.items(), [1])),
+        ):
+            root = Path(tmp)
+            for target, history in views.items():
+                task = root / family / target
+                tests = task / "tests"
+                tests.mkdir(parents=True)
+                (task / "instruction.md").write_text(case.brief + "\n")
+                key = dict(policy=family, target=target, ids=[1])
+                (tests / "key.json").write_text(json.dumps(key))
+                (task / "environment").mkdir()
+                (task / "environment/history.jsonl").write_text(json.dumps(history[0]))
+                for name in scripts:
+                    (tests / name).write_bytes((kit / name).read_bytes())
+
+            expected = list(acceptance.panel(root))
+            self.assertEqual(len(expected), 2)
+            for target in views:
+                for name in scripts:
+                    path = root / family / target / "tests" / name
+                    original = path.read_bytes()
+                    for state in ("stale", "missing", "linked"):
+                        with self.subTest(target=target, script=name, state=state):
+                            path.unlink()
+                            if state == "stale":
+                                path.write_bytes(original + b"\n")
+                            elif state == "linked":
+                                path.symlink_to(kit / name)
+                            try:
+                                with self.assertRaisesRegex(ValueError, "regenerate"):
+                                    list(acceptance.panel(root))
+                            finally:
+                                path.unlink(missing_ok=True)
+                                path.write_bytes(original)
+                            self.assertEqual(list(acceptance.panel(root)), expected)
+
     def test_pairs_not_marginals(self):
         rows = [
             ("one", "a", trial("a")),

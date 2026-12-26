@@ -245,6 +245,13 @@ def history_bytes(history):
     return "".join(rows).encode("utf-8")
 
 
+def verifier_scripts(family):
+    yield KIT / "test.sh"
+    yield KIT / "verify.py"
+    if family == "review-page-drift":
+        yield KIT / "review_probe.py"
+
+
 def build(case, repo, out, deps, local_docker=False, state_only=False):
     if git(repo, "rev-parse", case.fix + "^").decode().strip() != case.base:
         raise ValueError("expected the pinned parent")
@@ -324,20 +331,10 @@ adjacent regression. All must pass. Do not modify the harness or detect tests.
             count=case.count,
             variants=case.variants.split(),
         )
-        if case == CASES["review-page-drift"]:
-            shutil.copy(KIT / "review_probe.py", tests)
         (tests / "key.json").write_text(json.dumps(key))
-        shutil.copy(KIT / "verify.py", tests)
+        for script in verifier_scripts(family):
+            shutil.copy(script, tests)
         shutil.copy(suite, tests / "fixtures.tar")
-        (tests / "test.sh").write_text("""#!/bin/sh
-set -eu
-cd /app
-umask 022
-tar xf /tests/fixtures.tar
-chmod -R a+rX tests
-chmod 700 /tests
-python -I /tests/verify.py
-""")
         reference(case, repo, paths, target, solve / "repair.tar")
         (solve / "gate.json").write_text(json.dumps(dict(target=target, evidence=ids)))
         (solve / "solve.sh").write_text("""#!/bin/sh
