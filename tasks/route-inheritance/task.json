@@ -1,0 +1,26 @@
+{
+  "family": "route-inheritance",
+  "query": "PLT-082",
+  "cutoff": 1332,
+  "dimensions": [
+    {
+      "id": "causal-diagnosis",
+      "criterion": "Localize the first mismatch even if a second mismatch hides its effect."
+    },
+    {
+      "id": "scope-binding",
+      "criterion": "Bind signed stock to the running package and sealed settings. Reconcile the worker and boot clocks with the counter range across reused banks."
+    },
+    {
+      "id": "supersession",
+      "criterion": "Distinguish the retained package contract after backout from a prototype or later successful test."
+    }
+  ],
+  "trajectory": {
+    "panel": "long",
+    "preserved": "Settings and routing edits precede mixed test results, a partial backout, more validation and a separate display regression. The handoff still needs the running configuration.",
+    "changes": "Retrospective reconstruction. Regrouped tool activity into shifts and rewrote every event. Invented the print fleet, policy variants, timings, failures and competing journals. Older spoolers drop the run ID. A proof and a separate job each agree with part of the incident record. No original scale or release behavior claim.",
+    "competing_seq": 1296,
+    "reversal": "Change just the release contract for pkg-679 to inherit fleet. The plan would match the intended destination and the first discrepancy would be transport."
+  }
+}
