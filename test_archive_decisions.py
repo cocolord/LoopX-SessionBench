@@ -1,5 +1,6 @@
 """Author diagnostics for two synthetic archives, independent of span scoring."""
 
+from collections import defaultdict
 import re
 import unittest
 
@@ -48,9 +49,9 @@ def recommendation(scored, total, packet):
 def census(rows):
     disposition, count, hits, echoes = observation(
         rows,
-        r"Green basil \| East B mist T8 signed return\. (Entered|Released) (\d+) .*?\. Day seven hits (\d+), echoes (\d+)\.",
+        r"Green basil \| East B mist T8 signed return\. (Admitted|Excluded) (\d+) at first watering\. Day seven hits (\d+), echoes (\d+)\.",
     )
-    if disposition == "Released":
+    if disposition == "Excluded":
         return recommendation(36, 40, "assignment")
     raw, distinct = observation(
         rows,
@@ -92,6 +93,32 @@ class ArchiveDecisions(unittest.TestCase):
                     decide([*rows, dict(conflict, kind="handoff")]), expected
                 )
         return subset
+
+    def test_format_and_session_shortcuts(self):
+        for slug in ("canopy-seams", "nursery-trays"):
+            _, _, rows, key = bench.load(slug)
+            marks = bench.evidence(key)
+            for mark in marks:
+                with self.subTest(slug=slug, seq=mark["seq"]):
+                    original = rows[mark["seq"] - 1]["text"]
+                    changed = bench.removed(rows, mark)[mark["seq"] - 1]["text"]
+                    self.assertEqual(
+                        re.sub(r"[A-Za-z0-9]", "x", original),
+                        re.sub(r"[A-Za-z0-9]", "x", changed),
+                    )
+
+            # Spend five lookups on the same two adjacent slots in each shift.
+            shifts = defaultdict(list)
+            for row in rows[:-20]:
+                if row["kind"] == "tool_result":
+                    shifts[row["session"]].append(row["seq"])
+            needed = {m["seq"] for m in marks} - {r["seq"] for r in rows[-20:]}
+            for direction in (1, -1):
+                groups = [group[::direction] for group in shifts.values()]
+                for i in range(max(map(len, groups))):
+                    picked = [seq for group in groups for seq in group[i : i + 2]]
+                    with self.subTest(slug=slug, direction=direction, offset=i):
+                        self.assertFalse(needed.issubset(picked[:5]))
 
     def test_video(self):
         rows = self.check_views(

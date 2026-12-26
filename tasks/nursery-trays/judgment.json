@@ -1,13 +1,13 @@
 {
   "seq": 40,
-  "span": "Green basil | East B mist T8 signed return. Entered 20 at first watering. Day seven hits 14, echoes 10.",
-  "control_text": "Green basil | East B mist T8 signed return. Released 20 before watering. Day seven hits 00, echoes 00.",
+  "span": "Green basil | East B mist T8 signed return. Admitted 20 at first watering. Day seven hits 14, echoes 10.",
+  "control_text": "Green basil | East B mist T8 signed return. Excluded 20 at first watering. Day seven hits 00, echoes 00.",
   "control_accept": "Switch provisionally on 36/40 versus 45/60. Pull the East spring B mist assignment book for banks five and six to verify non-entry. The slip cannot authorize a scoring pull.",
   "accept": "Keep drip provisionally. Pull the East spring B mist scoring packet for T8, banks five and six, using the signed return as proof. All twenty entered. The locked reed writer counts positive scans including repeats. Subtract ten extra scans from fourteen to recover four distinct successes. Mist has 40/60 against 45/60. Ten distinct successes on T8 would put mist ahead. Check tray identities against the census.",
   "reject": "Switch from the visible rates, treat hits as distinct without checking the writer, subtract repeat trays from the denominator or apply the autumn schema retroactively.",
   "links": [
     {
-      "seq": 9,
+      "seq": 6,
       "span": "Return schema | spring B. Hits: positive scans on reed, unique positives by tray on fern. Echoes: extra positive scans.",
       "control_text": "Return schema | spring B. Hits: positive scans on fern, unique positives by tray on reed. Echoes: extra positive scans.",
       "control_accept": "Switch provisionally. Reed counts distinct trays directly, so include 14 to get 50/60. Audit the omitted East spring B mist T8 rows in the scoring packet."

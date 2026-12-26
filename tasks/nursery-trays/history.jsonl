@@ -3,10 +3,10 @@
 {"seq": 3, "session": "shift-1", "kind": "tool_result", "text": "Decision card | adopt mist only if its observed fraction strictly exceeds drip at day seven. Keep drip on a tie."}
 {"seq": 4, "session": "shift-1", "kind": "tool_result", "text": "Count one success per tray showing at least one shoot at the morning census."}
 {"seq": 5, "session": "shift-1", "kind": "tool_result", "text": "Use all trays assigned at first watering, including later removals. Unused reservations never enter the trial."}
-{"seq": 6, "session": "shift-1", "kind": "tool_result", "text": "Census clock | compare each bank on day seven. Retransmissions retain the first scan time and tray identifier."}
+{"seq": 6, "session": "shift-1", "kind": "tool_result", "text": "Return schema | spring B. Hits: positive scans on reed, unique positives by tray on fern. Echoes: extra positive scans."}
 {"seq": 7, "session": "shift-1", "kind": "tool_result", "text": "East rack map | six banks of ten per aisle. Every tray can generate multiple positive scans when a reader retries."}
 {"seq": 8, "session": "shift-1", "kind": "tool_result", "text": "Flow meter label | blue is drip, yellow is mist. A white clip means reserved. Tray identifiers restart by run."}
-{"seq": 9, "session": "shift-1", "kind": "tool_result", "text": "Return schema | spring B. Hits: positive scans on reed, unique positives by tray on fern. Echoes: extra positive scans."}
+{"seq": 9, "session": "shift-1", "kind": "tool_result", "text": "Census clock | compare each bank on day seven. Retransmissions retain the first scan time and tray identifier."}
 {"seq": 10, "session": "shift-1", "kind": "tool_result", "text": "Stock ledger | spring B draws from sack 22. Reserve sack 23 for autumn. West parsley uses sack 14 for a separate demonstration."}
 {"seq": 11, "session": "shift-1", "kind": "tool_result", "text": "Spring archive menu | the assignment book shows who entered but no outcomes."}
 {"seq": 12, "session": "shift-1", "kind": "tool_result", "text": "Scoring packets pair inspection sheets with export omissions. A pull requires an entry reference from a signed disposition or assignment book."}
@@ -37,7 +37,7 @@
 {"seq": 37, "session": "shift-3", "kind": "tool_result", "text": "Green basil | East B carrier ticket T8 lists twenty reserved places in banks five and six. Carrier counts are unsigned."}
 {"seq": 38, "session": "shift-3", "kind": "tool_result", "text": "T8 loading bay | return cart sealed for paper records. Counters on signed slips cover the entire cart at the census."}
 {"seq": 39, "session": "shift-3", "kind": "tool_result", "text": "West parsley | twelve unused clips surrendered before demonstration."}
-{"seq": 40, "session": "shift-3", "kind": "tool_result", "text": "Green basil | East B mist T8 signed return. Entered 20 at first watering. Day seven hits 14, echoes 10."}
+{"seq": 40, "session": "shift-3", "kind": "tool_result", "text": "Green basil | East B mist T8 signed return. Admitted 20 at first watering. Day seven hits 14, echoes 10."}
 {"seq": 41, "session": "shift-3", "kind": "tool_result", "text": "East B export trace | the live join drops a returned block wholesale, even when its census has already committed."}
 {"seq": 42, "session": "shift-3", "kind": "tool_result", "text": "Drip archive | bank six repaired before sowing. All tray keys survived the first export without collisions."}
 {"seq": 43, "session": "shift-3", "kind": "tool_result", "text": "Replay attempt | recompiling East B from the same join reproduced the missing rows. The clerk froze the snapshot."}
@@ -47,7 +47,7 @@
 {"seq": 47, "session": "shift-4", "kind": "tool_result", "text": "West parsley | wide rows left enough room for a ruler in each frame."}
 {"seq": 48, "session": "shift-4", "kind": "tool_result", "text": "Camera roll | frames 11 and 12 share the same rack label."}
 {"seq": 49, "session": "shift-4", "kind": "tool_result", "text": "Contact sheet | frame 11 shows the dry rehearsal. Use frame 12 for watered trays."}
-{"seq": 50, "session": "shift-4", "kind": "tool_result", "text": "West parsley | demo mist T8 signed return. Entered 6 at first watering. Day seven hits 06, echoes 00."}
+{"seq": 50, "session": "shift-4", "kind": "tool_result", "text": "West parsley | demo mist T8 signed return. Admitted 6 at first watering. Day seven hits 06, echoes 00."}
 {"seq": 51, "session": "shift-4", "kind": "tool_result", "text": "West drip | the end bank left before watering. Its rows disappeared exactly like the scored mist rows on refresh."}
 {"seq": 52, "session": "shift-4", "kind": "tool_result", "text": "Guide draft | compare aisle width only. The demonstration used unequal sowing depths."}
 {"seq": 53, "session": "shift-4", "kind": "tool_result", "text": "Green basil tour pot | taken from the kitchen nursery, outside both trials."}
