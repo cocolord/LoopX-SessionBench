@@ -59,6 +59,45 @@ class Worksheet(unittest.TestCase):
     def sheet(self, claim="multi_hop_decision"):
         return review.worksheet(self.head, self.slug, claim)
 
+    def test_reader_inputs_follow_the_reviewed_commit(self):
+        dest = self.root / "packets"
+        case = self.sheet()["case"]
+        (self.case / "instruction.md").write_text("uncommitted instruction")
+        review.packets(case, dest, verify=False)
+        with self.assertRaises(FileExistsError):
+            review.packets(case, dest, verify=False)
+        review.packets(case, dest, verify=True)
+        labels = json.loads((dest / "key.json").read_bytes())["labels"]
+        paths = [dest / f"{label}.json" for label in labels]
+        self.assertEqual(len(paths), 6)
+        original = json.loads(paths[0].read_bytes())
+        self.assertEqual(set(original), {"instruction", "history"})
+        self.assertNotEqual(original["instruction"], "uncommitted instruction")
+        changes = set()
+        for path in paths[1:]:
+            view = json.loads(path.read_bytes())
+            self.assertEqual(set(view), set(original))
+            self.assertEqual(view["instruction"], original["instruction"])
+            (seq,) = [
+                a["seq"]
+                for a, b in zip(original["history"], view["history"], strict=True)
+                if a != b
+            ]
+            changes.add(seq)
+        self.assertEqual(len(changes), 5)
+        with self.assertRaisesRegex(ValueError, "revision"):
+            review.packets(dict(case, profile_sha256="0" * 64), dest, verify=True)
+        paths[1].write_bytes(paths[0].read_bytes())
+        with self.assertRaisesRegex(ValueError, "content"):
+            review.packets(case, dest, verify=True)
+        paths[1].unlink()
+        with self.assertRaisesRegex(ValueError, "inventory"):
+            review.packets(case, dest, verify=True)
+        with self.assertRaisesRegex(ValueError, "decision"):
+            review.packets(
+                self.sheet("changed_implementation")["case"], dest, verify=False
+            )
+
     def test_same_native_history_distinct_claims(self):
         decision = self.sheet()
         repair = self.sheet("changed_implementation")

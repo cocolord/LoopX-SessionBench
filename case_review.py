@@ -5,6 +5,7 @@ import hashlib
 import json
 from pathlib import Path
 import re
+import secrets
 import subprocess
 import tempfile
 
@@ -94,6 +95,53 @@ def worksheet(head, slug, claim):
     return dict(case=case, checks={k: dict(result="pending", ref="") for k in checks})
 
 
+def packets(case, dest, *, verify):
+    """One original and one independent withdrawal per marked observation."""
+    bench.require(case["surface"] == "decision", "use the decision claim for readers")
+    ask, _, history, gold = read_case(case["head"], case["task"])
+    marks = [None, *bench.evidence(gold)]
+    key = dest / "key.json"
+    if not verify:
+        dest.mkdir(mode=0o700, parents=True, exist_ok=False)
+        labels = [secrets.token_hex(12) for _ in marks]
+        for label, mark in sorted(
+            zip(labels, marks, strict=True), key=lambda pair: pair[0]
+        ):
+            bench.write(dest / f"{label}.json", bench.reader_view(ask, history, mark))
+        bench.write(key, dict(case=case, labels=labels))
+        return
+
+    bench.require(
+        not dest.is_symlink() and not key.is_symlink() and key.is_file(),
+        "missing or linked packet key",
+    )
+    data = json.loads(key.read_bytes(), object_pairs_hook=bench.unique)
+    bench.require(
+        isinstance(data, dict)
+        and set(data) == {"case", "labels"}
+        and data["case"] == case,
+        "packet revision changed",
+    )
+    labels = data["labels"]
+    bench.require(
+        isinstance(labels, list)
+        and len(labels) == len(marks)
+        and all(isinstance(x, str) and re.fullmatch(r"[0-9a-f]{24}", x) for x in labels)
+        and len(set(labels)) == len(labels)
+        and set(dest.iterdir()) == {key, *(dest / f"{x}.json" for x in labels)},
+        "invalid packet inventory",
+    )
+    for label, mark in zip(labels, marks, strict=True):
+        path = dest / f"{label}.json"
+        bench.require(
+            not path.is_symlink()
+            and path.is_file()
+            and path.read_bytes()
+            == bench.encoded(bench.reader_view(ask, history, mark)),
+            "packet content changed",
+        )
+
+
 def inspect(expected, record):
     bench.require(
         isinstance(record, dict)
@@ -137,9 +185,16 @@ def main():
     parser.add_argument("slug")
     parser.add_argument("claim", choices=CONTROLS)
     parser.add_argument("--record", type=Path)
+    parser.add_argument(
+        "--packets",
+        type=Path,
+        help="create decision packets, or verify them with --record",
+    )
     args = parser.parse_args()
     try:
         template = worksheet(args.head, args.slug, args.claim)
+        if args.packets is not None:
+            packets(template["case"], args.packets, verify=args.record is not None)
         if args.record is None:
             print(json.dumps(template, indent=2))
             return

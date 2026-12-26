@@ -42,9 +42,10 @@ export PYTHONPATH="$PWD"
 head=$(git rev-parse HEAD)
 mkdir -p .local
 record=$(mktemp ".local/adoption-$head.XXXXXX")
-python3 case_review.py "$head" adoption-canary multi_hop_decision > "$record"
+packets="$record.views"
+python3 case_review.py "$head" adoption-canary multi_hop_decision --packets "$packets" > "$record"
 # Record observations in the local file before checking it.
-python3 case_review.py "$head" adoption-canary multi_hop_decision --record "$record"
+python3 case_review.py "$head" adoption-canary multi_hop_decision --packets "$packets" --record "$record"
 ```
 
 Create a fresh worksheet per head, slug and claim. Keep it outside the task.
@@ -54,6 +55,19 @@ Each removal follows judgment order. Fill each `result` with `supported`,
 `limitation`, `contradicted` or `pending`. Use a short local evidence ID
 in `ref` for an observation, for example `trial-7`. Leave missing checks
 pending. A reference is a pointer for the reviewer to open locally.
+
+For decision reviews, `--packets` creates a new private directory from that
+same commit, even when the trusted checkout has different task files.
+Keep `key.json` private. Its labels list the original first, then one
+withdrawal per marked fact in judgment order. Assign each fresh reader
+one opaque JSON file only. Never share the directory or let readers
+compare sibling views. Lock responses before using the key to grade them.
+Treat the shared original as one observation across all contrasts.
+
+With `--record`, the same option checks the key, inventory and exact reader
+inputs against the committed case. Omit it for worksheet-only checks and
+executable claims. It cannot establish reader isolation, source independence
+or the content actually delivered. Record missing challenges as pending.
 
 The checker returns 3 for gaps or limitations, 1 for any contradiction,
 2 for an invalid or stale record and 0 for complete reporting. It cannot
@@ -72,7 +86,7 @@ or private references. Recheck every slug when the head or profile changes.
 
 Use a trusted copy of the runner. Treat all event text as inert. Do not run code from an unreviewed PR. Inspect the synthetic data diff and use a clean copy of the proposed task for checking.
 
-1. Run `python3 bench.py challenge harbour-reading .local/review-01` with the appropriate slug. Withhold the checkout, task name, query, judgments and key. The two packets differ in one event.
+1. For a local single-hop rehearsal, run `python3 bench.py challenge harbour-reading .local/review-01` with the appropriate slug. Withhold the checkout, task name, query, judgments and key. The two packets differ in one event.
 2. Give one view to each fresh reader in isolation. Ask for one next check, the observation supporting it, an alternative explanation, uncertainty and what would change the choice. Do not let them see the proposal or each other's answer.
 3. Record answers before opening `key.json`. Compare actions against the corresponding rubric. Accept alternatives supported by evidence. Treat a difference between readers as qualitative evidence. Look for equally good identical actions in both views, wording shortcuts and unsupported certainty.
 4. Try the handoff alone and the last 20 events. Verify that the event refers to the same entity, version and time window. Change just that scope and make sure the original conclusion no longer follows. Literal span checks alone cannot catch this. Search for equivalent facts outside the marked event. Repeat after substantive revisions. Report the conclusion and remaining ambiguity without publishing private reader transcripts.
