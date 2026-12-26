@@ -130,6 +130,46 @@ class External(unittest.TestCase):
             )
             self.assertEqual(len(private_pack.verify(self.pack)[0]), 3)
 
+    def test_replayed_evidence_across_rewritten_histories(self):
+        def episode(folder, family, texts, first, second):
+            write_history(folder, texts, family=family)
+            judgment = json.loads((folder / "judgment.json").read_text())
+            link = dict(
+                seq=second,
+                span="cleared on Tuesday",
+                control_text="Permit pending",
+                control_accept="Check the permit",
+            )
+            bench.write(
+                folder / "judgment.json", dict(judgment, seq=first, links=[link])
+            )
+
+        tasks = self.pack / "tasks"
+        east = tasks / "east"
+        west = tasks / "west"
+        inspection = "bridge inspected span 9"
+        permit = "Permit cleared on Tuesday"
+        episode(east, "east", [inspection, "bridge paint", permit], 1, 3)
+        replay = [permit, "bridge closed", "new notice", "bridge  inspected span 9"]
+        episode(west, "west", replay, 4, 1)
+        with TemporaryDirectory() as d, patch.object(bench, "TASKS", Path(d)):
+            with self.assertRaisesRegex(ValueError, "reused evidence"):
+                private_pack.verify(self.pack)
+
+            # A shared inspection with a different permit is not a complete replay.
+            other = ["Rail cleared on Tuesday", "bridge survey", inspection]
+            episode(west, "west", other, 3, 1)
+            sibling = shutil.copytree(east, tasks / "sibling")
+            episode(sibling, "east", replay, 4, 1)
+            self.assertEqual(len(private_pack.verify(self.pack)[0]), 3)
+
+            public = Path(d) / "original"
+            shutil.move(sibling, public)
+            episode(public, "released", replay, 4, 1)
+            bench.write(self.pack / "lineage.json", self.lineage())
+            with self.assertRaisesRegex(ValueError, "reused evidence"):
+                private_pack.verify(self.pack)
+
     def test_common_boilerplate_does_not_establish_reuse(self):
         self.assertFalse(private_pack.single_edit(("a", "a", "b"), ("a", "a", "c")))
         self.assertFalse(private_pack.single_edit(("a", "b"), ("a", "c")))
