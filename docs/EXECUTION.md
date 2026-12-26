@@ -24,6 +24,16 @@ For review-page-drift, compare the failures across two stores in each developmen
 
 The archived failure lists establish which scenario was new. They do not establish that contention caused it, or that the original authors deployed retries. Both views receive the same instructions and initial code. The verifier observes the production capture entry at each read under success, transient contention, sustained contention, other I/O errors and invalid data. It checks call counts, arguments, returned state and recovery information. The expected policy stays with the verifier and is independent of the submitted CI selection.
 
+## Audit the CI decision separately
+
+Run `python3 audit_decisions.py --limit 5` on the public histories rendered by the exporter before attributing an improvement to long-history reasoning. Repeat at `--limit 2` for a tighter result budget. The reader scans every rendered event for the same literal string, `] FAILED`. It receives no search terms, marked positions or expected target. The reader learns the test name from the matching rows. Given the family, it applies the comparison in the public handoff to the matching reports in order. It abstains on overflow instead of treating a truncated list as complete.
+
+Compare UTF-8 text volume scanned (`scan_bytes`) and returned (`text_bytes`). The limit caps returned events only. `same_selection` compares ordered positions **and text** across views. Inside `withdrawal` it compares each selection with its own rerun after dropping the changed event. That rerun has no answer key. Removing an event can bring a different match into budget. Distinguish excess matches (`overflow`) from a complete list with no clear choice (`inconclusive`). Two abstentions alone tell us little about the missing evidence.
+
+Check how many marked positions the original selection includes. A cheap choice can coexist with incomplete citations and a difficult repair. Keep this author diagnostic separate from the solver budget, L1 evidence completeness and L2 paired delivery. For stronger tasks try historical observations that change which report governs, then repeat the probe without changing the grading rule.
+
+中文说明　同一条规则扫描两份完整历史，按交接要求选择 CI。区分扫描量和返回量，比较两侧是否都选对、是否读到了相同内容。撤证后只记录能否作答，区分结果超限和证据不足。即使几条记录就能选对测试，也要独立验证能否找齐证据、修好代码。此检查仅用于出题诊断。
+
 ## Reproduce locally
 
 Use Python 3.11+, uv, Git, Docker with Compose and a trusted LoopX clone. Build on a machine that can fetch packages and the pinned base images. From the SessionBench root, fetch the source trees if absent. The generator pins their Git tree IDs so later branch edits cannot silently change the tasks.
