@@ -1,34 +1,34 @@
 {
   "seq": 36,
   "span": "Cut register / ARC-614 / stable / west / revision 8 signed. Rack pair Flint and Grove. Route = Grove. Row replaces the revision 7 assignment. More than one package can take a rack. Media by rack: Flint maps/digest/detach, Grove drawings/inode/detach.",
-  "control_text": "Cut register / ARC-614 / stable / west / revision 8 signed. Rack pair Flint and Grove. Route = blank. Row replaces the revision 7 assignment. More than one package can take a rack. Media by rack: Flint maps/digest/detach, Grove drawings/inode/detach.",
-  "control_accept": "Retrieve the west stable cut 8 route for ARC-614. Flint and Grove leave different suites outstanding. The earlier route cannot substitute.",
+  "control_text": "Cut register / ARC-614 / stable / west / revision 8 signed. Rack pair Flint and Grove. Route = Flint. Row replaces the revision 7 assignment. More than one package can take a rack. Media by rack: Flint maps/digest/detach, Grove drawings/inode/detach.",
+  "control_accept": "Follow Flint on maps/digest/detach. Book digest on Yew. Page 846 spans bytes 3425 to 4325 inclusive. Mint at 3975 passed inode in bay R. The cursor pass carries. Cite the Flint records, including the trip and slip.",
   "accept": "Run cursor on Grove Elm. Cut 8 selects drawings/inode/detach. Inode and cursor failed, digest carries. The sweep requires page 358. The rollback shipped Elm. Page 358 spans bytes 6782 through 7712 inclusive, so iris qualifies. Vane at 7713 is already on page 359. Iris latched L and passed inode alone. Changing the target to 359 selects vane and leaves inode. Cite all five records.",
   "reject": "Count both greens, infer shipment from a Sim header, count vane for the previous page, pick the replica or use a simulated PASS to clear a physical gate.",
   "links": [
     {
       "seq": 205,
       "span": "Signed sweep / Grove / before rollback | all three suites ran | red pair inode and cursor | third green | interrupt page 358",
-      "control_text": "Sim ARC-614 / Grove / Elm | eager decode drawings/inode/detach | footer lists 10 pages, last 361 | requested map 352:1700 353:1438 354:1226 355:348 356:573 357:1497 358:931 359:1192 360:1219 361:1909 | disk ends at 359 | FAIL read 360 past fence, 2 stale slots. Short by 3128 B. No output committed. || Signed sweep / Grove / before rollback | all three suites ran | red pair inode and unread | third green | interrupt page 358",
-      "control_accept": "Recover the second red suite in the signed sweep for the selected medium. A digest failure instead would leave digest open."
+      "control_text": "Sim ARC-614 / Grove / Elm | eager decode drawings/inode/detach | footer lists 10 pages, last 361 | requested map 352:1700 353:1438 354:1226 355:348 356:573 357:1497 358:931 359:1192 360:1219 361:1909 | disk ends at 359 | FAIL read 360 past fence, 2 stale slots. Short by 3128 B. No output committed. || Signed sweep / Grove / before rollback | all three suites ran | red pair inode and digest | third green | interrupt page 358",
+      "control_accept": "Book digest on Grove Elm. The signed failure pair is inode and digest. Cursor already passed. Iris on page 358 clears inode."
     },
     {
       "seq": 513,
       "span": "Builder / Grove / countersigned rollback. Removed speculative footer writes. Kept block checks. Eligible artifacts Elm and Oak. Shipped = Elm. Carry previous greens. Keep previous reds open until covered.",
-      "control_text": "Builder / Grove / countersigned rollback. Removed speculative footer writes. Kept block checks. Eligible artifacts Elm and Oak. Shipped = NIL. Carry previous greens. Keep previous reds open until covered.",
-      "control_accept": "Recover the signed Grove artifact after rollback. Oak has a different accepted rerun. Lab builds alone cannot identify the shipped artifact."
+      "control_text": "Builder / Grove / countersigned rollback. Removed speculative footer writes. Kept block checks. Eligible artifacts Elm and Oak. Shipped = Oak. Carry previous greens. Keep previous reds open until covered.",
+      "control_accept": "Book inode on Grove Oak. The signed shipment selects reed at 7242 on page 358. Reed latched L, which ran cursor. Fern at 7837 and both Elm jobs cannot cover this slot."
     },
     {
       "seq": 677,
       "span": "Sim ARC-614 / Grove / Elm | resume drawings/inode/detach | open at 352, next page 360 | page:end offset 352:1700 353:3138 354:4364 355:4712 356:5285 357:6782 358:7713 359:8905 | verified 8/8, 8905 B | expected eof 8905 | old reader saw 10 entries | new reader saw 8 | dropped 2 invalid references | PASS || Signed rig trips / Grove / job@byte | Elm vane@7713, iris@7712 | Oak fern@7837, reed@7242",
-      "control_text": "Sim ARC-614 / Grove / Elm | resume drawings/inode/detach | open at 352, next page 360 | page:end offset 352:1700 353:3138 354:4364 355:4712 356:5285 357:6782 358:7713 359:8905 | verified 8/8, 8905 B | expected eof 8905 | old reader saw 10 entries | new reader saw 8 | dropped 2 invalid references | PASS || Signed rig trips / Grove / job@byte | Elm ????@7713, ????@7712 | Oak fern@7837, reed@7242",
-      "control_accept": "Recover the mapping of the two Elm job names to interruption bytes in the signed restart export. A passing job one byte later can cover another suite."
+      "control_text": "Sim ARC-614 / Grove / Elm | resume drawings/inode/detach | open at 352, next page 360 | page:end offset 352:1700 353:3138 354:4364 355:4712 356:5285 357:6782 358:7713 359:8905 | verified 8/8, 8905 B | expected eof 8905 | old reader saw 10 entries | new reader saw 8 | dropped 2 invalid references | PASS || Signed rig trips / Grove / job@byte | Elm iris@7713, vane@7712 | Oak fern@7837, reed@7242",
+      "control_accept": "Book inode on Grove Elm. Vane now lands on page 358 at 7712, so read its signed slip. Bay R ran cursor. Iris at 7713 falls on page 359."
     },
     {
       "seq": 994,
       "span": "Rig slip / iris / signed | bay L inode, bay R cursor | latch L | single suite complete, all shards passed. Other bay deferred.",
-      "control_text": "Sim ARC-641 / Birch / Ash | compact census/inode/detach | old page -> first..last output block at 512 B | 436->0..0 437->0..1 438->1..2 439->2..3 440->3..4 441->4..5 442->5..6 | packed 7 blocks | original byte count 3367 | no holes || Rig slip / iris / signed | bay L inode, bay R cursor | latch ? | single suite complete, all shards passed. Other bay deferred.",
-      "control_accept": "Read the signed latch for iris. Both bays were loaded and either one could account for the green result."
+      "control_text": "Sim ARC-641 / Birch / Ash | compact census/inode/detach | old page -> first..last output block at 512 B | 436->0..0 437->0..1 438->1..2 439->2..3 440->3..4 441->4..5 442->5..6 | packed 7 blocks | original byte count 3367 | no holes || Rig slip / iris / signed | bay L inode, bay R cursor | latch R | single suite complete, all shards passed. Other bay deferred.",
+      "control_accept": "Book inode on Grove Elm. The qualifying job remains iris at 7712. Bay R passed cursor and bay L was deferred."
     }
   ]
 }
