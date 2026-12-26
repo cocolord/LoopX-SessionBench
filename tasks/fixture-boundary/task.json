@@ -1,0 +1,26 @@
+{
+  "family": "fixture-boundary",
+  "query": "export test split",
+  "cutoff": 1464,
+  "dimensions": [
+    {
+      "id": "experiment-validity",
+      "criterion": "Recount assertion-level detections across every order without accepting a blocked call as a detected fault."
+    },
+    {
+      "id": "causal-diagnosis",
+      "criterion": "Explain how moving a test boundary exposes drift to a shared client and how a denial can hide stale dispatch."
+    },
+    {
+      "id": "scope-binding",
+      "criterion": "Bind the original call and rollback to the incident worker and select the package for the signed image."
+    }
+  ],
+  "trajectory": {
+    "panel": "long",
+    "preserved": "An identity test inserted beside a state-change check leaves that check outside its fixture. The new owner hits an unintended client. Moving the block back restores a passing run.",
+    "changes": "Retrospective synthetic reconstruction. Photo export, test names, worker receipts, cache behavior, packaging, faults and sessions are invented. Four order sweeps were executed on a new local simulation. The archive expands a short test-edit sequence into a coverage audit. No production or native execution implied.",
+    "competing_seq": 1101,
+    "reversal": "Change the signed freeze image from clay to dune. The same qualified tree then selects proofs-70 instead of proofs-78."
+  }
+}
