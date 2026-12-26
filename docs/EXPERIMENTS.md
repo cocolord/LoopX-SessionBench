@@ -84,6 +84,18 @@ separate frozen studies, including fresh controls.
 | `indexed` | persistent | One immutable index built before help or queries. Start a fresh module process on each call. |
 | `augmented` | exploratory | The solver can also script the raw history. Report observed outcomes without candidate-minus-control estimates. |
 
+The default builder brief stays stateless. Choosing a product when freezing
+a completed build cannot change the earlier assignment. For an indexed
+development study, preregister the following addendum and give it only to
+the assigned builders before work starts. Retain the exact instructions
+with the run sheet. When comparing builder harnesses, use the same brief
+for every harness. Keep these builds separate from default-brief builds.
+
+> Also support a per-view index. For `{history, build_index: true, argv: []}`
+> return a JSON object or array within five seconds and 8 MiB. Setup time
+> counts. Each command receives the snapshot as `index` alongside `history`
+> and `argv`. Keep ordinary commands usable without the index.
+
 The indexed arm first calls the submitted module with
 `{history, build_index: true, argv: []}`. Return a JSON object or array
 of at most 8 MiB in five seconds. The worker keeps the output in memory,
