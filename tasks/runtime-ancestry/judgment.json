@@ -3,7 +3,7 @@
   "span": "Proofline / west stable / freeze 9 | mandatory export fixes: 803e4d2ee7 and df070e9863. A fix is present exactly when its revision is reachable, including the head itself. No backports or reverts of these fixes. This freeze supersedes the earlier trial.",
   "control_text": "Proofline / west stable / freeze 9 | mandatory export fixes: 803e4d2ee7 and 03a6385741. A fix is present exactly when its revision is reachable, including the head itself. No backports or reverts of these fixes. This freeze supersedes the earlier trial.",
   "control_accept": "Hold for a combined build. The installed head contains 803e4d2ee7 and the bundle contains 03a6385741. Neither contains both. Pinning the installed build is insufficient.",
-  "accept": "Pin installed b525427a45 for this launch. P17 saved the private target before the alias rollback. Lake refresh on equal bases with unknown ancestry would take 03a6385741. Both contain df070e9863. Only installed contains 803e4d2ee7. The first-parent split merge 8fed57cd8f takes dba9650f33 and 196ba873de. The latter merges 9f044aeede and dba9650f33. Neither brings the missing fix. Reachable counts are 5241 installed, 8624 bundle, 5237 shared. Unique best common ancestor dba9650f33. Installed-only is a1e9fbc1c2, 803e4d2ee7, e9a3a05793 and b525427a45. Bundle-only is 3387. Saving the external target reverses the action. Require the five citations and the full ancestry audit.",
+  "accept": "Pin installed b525427a45 for this launch. P17 saved the private target before the alias rollback. The alias now points to runtime/releases-external/stable without a new write. Lake refresh on equal bases with unknown ancestry would take 03a6385741. Both contain df070e9863. Only installed contains 803e4d2ee7. The first-parent split merge 8fed57cd8f takes dba9650f33 and 196ba873de. The latter merges 9f044aeede and dba9650f33. Neither brings the missing fix. The dashboard and the full graph agree on both fixes in the original window. Reachable counts are 5241 installed, 8624 bundle, 5237 shared. Unique best common ancestor dba9650f33. Installed-only is a1e9fbc1c2, 803e4d2ee7, e9a3a05793 and b525427a45. Bundle-only is 3387. Saving the external target reverses the action. Require the five citations and the full ancestry audit.",
   "reject": "Use the current alias for ownership, order by prerelease suffix, infer ancestry from the outage or clear the launch using just the dashboard or five cited records.",
   "links": [
     {
@@ -14,9 +14,9 @@
     },
     {
       "seq": 156,
-      "span": "Promotion P17 | channel resolved to runtime/releases/stable at save. Preference write completed for that canonical path. Only descendants of runtime/releases are app-owned. Both this path and runtime/releases-external/stable carry the same installed image. Neither file was removed.",
-      "control_text": "Promotion P17 | channel resolved to runtime/releases-external/stable at save. Preference write completed for that canonical path. Only descendants of runtime/releases are app-owned. Both this path and runtime/releases-external/stable carry the same installed image. Neither file was removed.",
-      "control_accept": "Restart as staged. P17 saved the external executable outside the owned directory. The offline same-base rule retains that image with both fixes. The shared prefix does not establish ownership."
+      "span": "Promotion P17 | channel resolved to runtime/releases/stable at save. Preference write completed for that canonical path. Only descendants of runtime/releases are app-owned. Installed copies available throughout the window: runtime/releases/stable, runtime/releases-b/prod, runtime/releases-external/stable. All three run the same installed image.",
+      "control_text": "Promotion P17 | channel resolved to runtime/releases-b/prod at save. Preference write completed for that canonical path. Only descendants of runtime/releases are app-owned. Installed copies available throughout the window: runtime/releases/stable, runtime/releases-b/prod, runtime/releases-external/stable. All three run the same installed image.",
+      "control_accept": "Restart as staged with installed b525427a45. P17 saved runtime/releases-b/prod, a sibling outside the managed directory. The later alias names a different external copy. Neither changing the alias nor matching the directory name as a string prefix changes the saved path. The installed image contains both fixes."
     },
     {
       "seq": 430,
@@ -28,7 +28,7 @@
       "seq": 740,
       "span": "Window / west stable / freeze 9 | P17 lake, no override or extra candidates. Live comparison offline. Qualified installed 5.8.0 b525427a45, bundle 5.8.0-dev.4 03a6385741. Preflight OK. No comparison cached. The release inventory records builds, not their contents.",
       "control_text": "Window / west stable / freeze 9 | P17 hill, no override or extra candidates. Live comparison offline. Qualified installed 5.8.0 b525427a45, bundle 5.8.0-dev.4 03a6385741. Preflight OK. No comparison cached. The release inventory records builds, not their contents.",
-      "control_accept": "Hold for the qualified hill policy on the stable window. The recorded hill admission covers preview only. Do not infer launch behavior from a different profile or silently assume lake."
+      "control_accept": "Hold for the qualified hill policy on the stable window. The recorded hill admission covers preview only. Do not infer launch behavior from a different profile or silently assume lake. The installed image remains eligible but the selector decision is unknown until admission is confirmed."
     }
   ]
 }
