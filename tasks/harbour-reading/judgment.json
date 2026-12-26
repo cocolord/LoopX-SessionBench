@@ -20,8 +20,8 @@
     },
     {
       "seq": 79,
-      "span": "Receipt audit | cycle 42 | live | sealed noon capture\nF3=no-ingress F8=received/scale-rejected. Read-only archive. Capture closes after the retry deadline and includes every delivery attempt.",
-      "control_text": "Receipt audit | cycle 42 | live | sealed noon capture\nF3=received/scale-rejected F8=no-ingress. Read-only archive. Capture closes after the retry deadline and includes every delivery attempt.",
+      "span": "Receipt audit | cycle 42 | live | sealed noon capture\nF3=empty F8=scale. Empty means no ingress. Scale means the frame arrived but failed scale validation. Read-only archive. Capture closes after the retry deadline and includes every delivery attempt.",
+      "control_text": "Receipt audit | cycle 42 | live | sealed noon capture\nF3=scale F8=empty. Empty means no ingress. Scale means the frame arrived but failed scale validation. Read-only archive. Capture closes after the retry deadline and includes every delivery attempt.",
       "control_accept": "Inspect relay egress for Q17. F8 recorded no delivery by the fence. Only the shadow arrived."
     }
   ]

@@ -68,7 +68,7 @@
 {"seq": 68, "session": "s04", "kind": "handoff", "text": "Request routine clock maintenance. There is no basis here for changing historical sample times."}
 {"seq": 69, "session": "s05", "kind": "request", "text": "Test the retry channel against deliberate packet loss in a sandbox."}
 {"seq": 70, "session": "s05", "kind": "note", "text": "Earlier outages prompted a request for automatic replay. Use generated cycle 43 packets only. Compare the signed historical loss counters without replaying old traffic."}
-{"seq": 71, "session": "s05", "kind": "tool_result", "text": "Receipt audit | cycle 43 | sandbox | sealed noon capture\nF3=received/scale-rejected F8=no-ingress. Generated loss on an isolated link. Live playback was denied."}
+{"seq": 71, "session": "s05", "kind": "tool_result", "text": "Receipt audit | cycle 43 | sandbox | sealed noon capture\nF3=scale F8=empty. Empty means no ingress. Scale means the frame arrived but failed scale validation. Generated loss on an isolated link. Live playback was denied."}
 {"seq": 72, "session": "s05", "kind": "tool_result", "text": "Packet capture rehearsal | North Pier | sandbox feed, cycle 43\nsent=24 lost=0 recovered=0 delivered=24 excluded_archive=42 access=read-only"}
 {"seq": 73, "session": "s05", "kind": "tool_result", "text": "Packet capture rehearsal | Mill Steps | sandbox feed, cycle 43\nsent=25 lost=1 recovered=1 delivered=25 excluded_archive=42 access=read-only"}
 {"seq": 74, "session": "s05", "kind": "tool_result", "text": "Packet capture rehearsal | Old Crane | sandbox feed, cycle 43\nsent=26 lost=2 recovered=2 delivered=26 excluded_archive=42 access=read-only"}
@@ -76,7 +76,7 @@
 {"seq": 76, "session": "s05", "kind": "tool_result", "text": "Packet capture rehearsal | Bell Quay | sandbox feed, cycle 43\nsent=28 lost=1 recovered=1 delivered=28 excluded_archive=42 access=read-only"}
 {"seq": 77, "session": "s05", "kind": "tool_result", "text": "Packet capture rehearsal | Ferry Ramp | sandbox feed, cycle 43\nsent=29 lost=2 recovered=2 delivered=29 excluded_archive=42 access=read-only"}
 {"seq": 78, "session": "s05", "kind": "tool_result", "text": "Packet capture rehearsal | South Pier | sandbox feed, cycle 43\nsent=30 lost=0 recovered=0 delivered=30 excluded_archive=42 access=read-only"}
-{"seq": 79, "session": "s05", "kind": "tool_result", "text": "Receipt audit | cycle 42 | live | sealed noon capture\nF3=no-ingress F8=received/scale-rejected. Read-only archive. Capture closes after the retry deadline and includes every delivery attempt."}
+{"seq": 79, "session": "s05", "kind": "tool_result", "text": "Receipt audit | cycle 42 | live | sealed noon capture\nF3=empty F8=scale. Empty means no ingress. Scale means the frame arrived but failed scale validation. Read-only archive. Capture closes after the retry deadline and includes every delivery attempt."}
 {"seq": 80, "session": "s05", "kind": "tool_result", "text": "Packet capture rehearsal | Silt Gate | sandbox feed, cycle 43\nsent=31 lost=1 recovered=1 delivered=31 excluded_archive=42 access=read-only"}
 {"seq": 81, "session": "s05", "kind": "tool_result", "text": "Packet capture rehearsal | Rope Walk | sandbox feed, cycle 43\nsent=32 lost=2 recovered=2 delivered=32 excluded_archive=42 access=read-only"}
 {"seq": 82, "session": "s05", "kind": "tool_result", "text": "Packet capture rehearsal | West Slip | sandbox feed, cycle 43\nsent=33 lost=0 recovered=0 delivered=33 excluded_archive=42 access=read-only"}
@@ -110,7 +110,7 @@
 {"seq": 110, "session": "s07", "kind": "tool_result", "text": "Cycle 44 | Bell Quay | tide gateway failover drill\nisolated_s=13 secondary_frames=6 target_s=10 deadline=missed archive=untouched"}
 {"seq": 111, "session": "s07", "kind": "tool_result", "text": "Cycle 44 | Ferry Ramp | tide gateway failover drill\nisolated_s=16 secondary_frames=7 target_s=10 deadline=missed archive=untouched"}
 {"seq": 112, "session": "s07", "kind": "tool_result", "text": "Cycle 44 | South Pier | tide gateway failover drill\nisolated_s=19 secondary_frames=8 target_s=10 deadline=missed archive=untouched"}
-{"seq": 113, "session": "s07", "kind": "tool_result", "text": "Receipt audit | cycle 44 | drill | sealed noon capture\nF3=received/scale-rejected F8=no-ingress. Heartbeat cutover completed after the capture closed. Duplicate attempts retained for diagnostics."}
+{"seq": 113, "session": "s07", "kind": "tool_result", "text": "Receipt audit | cycle 44 | drill | sealed noon capture\nF3=scale F8=empty. Empty means no ingress. Scale means the frame arrived but failed scale validation. Heartbeat cutover completed after the capture closed. Duplicate attempts retained for diagnostics."}
 {"seq": 114, "session": "s07", "kind": "tool_result", "text": "Cycle 44 | Silt Gate | tide gateway failover drill\nisolated_s=5 secondary_frames=9 target_s=10 deadline=met archive=untouched"}
 {"seq": 115, "session": "s07", "kind": "tool_result", "text": "Cycle 44 | Rope Walk | tide gateway failover drill\nisolated_s=8 secondary_frames=10 target_s=10 deadline=met archive=untouched"}
 {"seq": 116, "session": "s07", "kind": "tool_result", "text": "Cycle 44 | West Slip | tide gateway failover drill\nisolated_s=11 secondary_frames=11 target_s=10 deadline=missed archive=untouched"}

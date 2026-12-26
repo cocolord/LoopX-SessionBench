@@ -1,7 +1,7 @@
 {
   "seq": 46,
-  "span": "Build B | gallery import | Upper Hall | batch blue\nMesh slots primary=M9 fallback=M4. Both built from the signed submission. Per-slot filtering enabled. Exit status 0.",
-  "control_text": "Build B | gallery import | Upper Hall | batch blue\nMesh slots primary=M4 fallback=M9. Both built from the signed submission. Per-slot filtering enabled. Exit status 0.",
+  "span": "Build B | gallery import | Upper Hall | batch blue\nMesh slots standard=M9 fallback=M4. Both built from the signed submission. Per-slot filtering enabled. Exit status 0.",
+  "control_text": "Build B | gallery import | Upper Hall | batch blue\nMesh slots standard=M4 fallback=M9. Both built from the signed submission. Per-slot filtering enabled. Exit status 0.",
   "control_accept": "Fetch the solver trace. The committed fallback M9 has all four proposed coordinates. Equal distance could come from an unaffected or alternative route.",
   "accept": "Fetch the importer decision log for the blue upper fallback. The committed mount selects M4. Compare its audited positions to the signed drawing. All four match A, while M9 carries the proposal. Check why the moves did not reach M4 before spending another solver run. If the loaded mesh matched the proposal, inspect the solver trace.",
   "reject": "Treat equal distances as proof that the move was ineffective, substitute a failed launch or training mesh, or repeat a verified coordinate comparison without identifying a mismatch in scope.",
@@ -15,8 +15,8 @@
     {
       "seq": 54,
       "span": "Solver mount | Walk B | blue | committed\nUpper geometry slot=fallback. The first process exited before launch. Only this mount produced the uncrowded distances.",
-      "control_text": "Solver mount | Walk B | blue | committed\nUpper geometry slot=primary. The first process exited before launch. Only this mount produced the uncrowded distances.",
-      "control_accept": "Inspect the solver trace. The committed primary mount selects M9 with the proposed coordinates, despite the aborted warm-up."
+      "control_text": "Solver mount | Walk B | blue | committed\nUpper geometry slot=standard. The first process exited before launch. Only this mount produced the uncrowded distances.",
+      "control_accept": "Inspect the solver trace. The committed standard mount selects M9 with the proposed coordinates, despite the aborted warm-up."
     },
     {
       "seq": 88,

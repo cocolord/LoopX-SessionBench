@@ -33,7 +33,7 @@ def telemetry(history):
     receipt = fields(history, "Receipt audit | cycle 42 | live | sealed noon capture")
     ticket = dispatch[boot["active"]]
     slot = index[ticket]
-    action = {"received/scale-rejected": "validation", "no-ingress": "egress"}
+    action = {"scale": "validation", "empty": "egress"}
     return action[receipt[slot]], ticket, slot
 
 
@@ -81,6 +81,12 @@ class BatchHandoffs(unittest.TestCase):
                 self.assertEqual(
                     [a["seq"] for a, b in zip(history, changed, strict=True) if a != b],
                     [link["seq"]],
+                )
+                # Field widths and separators alone must not reveal the view.
+                index = link["seq"] - 1
+                self.assertEqual(
+                    re.sub(r"\w", "_", history[index]["text"]),
+                    re.sub(r"\w", "_", changed[index]["text"]),
                 )
                 self.assertEqual(decide(changed), alternative)
                 self.assertNotEqual(alternative[0], expected[0])
