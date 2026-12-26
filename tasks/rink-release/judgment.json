@@ -1,7 +1,7 @@
 {
   "seq": 75,
   "span": "Duty verdict | Release 41 emergency retry. Signed report from maple. One blocker on a blank line. Rework requested.",
-  "control_text": "Duty verdict | Release 41 emergency retry. Signed report from pine. One blocker on a blank line. Rework requested.",
+  "control_text": "Duty verdict | Release 41 emergency retry. Signed report from larch. One blocker on a blank line. Rework requested.",
   "control_accept": "Repair the standby before spending the slot. The signed worker mounted rel-41-fix1. Live health cannot clear a blocker on the standby.",
   "accept": "Keep rel-41 serving and use the review slot on rel-41-fix1 as built. The emergency retry signed maple, whose verified checkout was rel-41. The fleet seal at 09:16 met the signed 09:17 deadline. The attachment badge follows upload order. The local missing-file test cannot settle the blank-line finding. A signed standby rejection would require repair. A late initial seal on this live rejection would require rollback.",
   "reject": "Bind the finding to the newest attachment, assume the standby passed duty review, count the rehearsal or installation time as the initial fleet seal, or push without authorization.",
@@ -20,8 +20,8 @@
     },
     {
       "seq": 65,
-      "span": "Duty checkout | emergency retry. Worker maple mounted rel-41. Worker pine mounted rel-41-fix1. Both pins verified.",
-      "control_text": "Duty checkout | emergency retry. Worker maple mounted rel-41-fix1. Worker pine mounted rel-41. Both pins verified.",
+      "span": "Duty checkout | emergency retry. Worker maple mounted rel-41. Worker larch mounted rel-41-fix1. Both pins verified.",
+      "control_text": "Duty checkout | emergency retry. Worker larch mounted rel-41. Worker maple mounted rel-41-fix1. Both pins verified.",
       "control_accept": "Repair the standby under a new tag before review. The signed worker now ran rel-41-fix1. The local suite did not cover the reported input."
     }
   ]

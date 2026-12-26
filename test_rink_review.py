@@ -70,6 +70,12 @@ class RinkReview(unittest.TestCase):
             with self.subTest(seq=seq):
                 changed = bench.removed(self.rows, mark)
                 self.assertEqual(decide(changed), action)
+                # A reader who masks values should not spot a changed worker
+                # by name width or the placement of the longer tag.
+                self.assertEqual(
+                    re.sub(r"\w", "x", self.rows[seq - 1]["text"]),
+                    re.sub(r"\w", "x", changed[seq - 1]["text"]),
+                )
                 with self.assertRaises(ValueError):
                     decide([r for r in self.rows if r["seq"] != seq])
                 conflict = changed[seq - 1]
@@ -95,6 +101,21 @@ class RinkReview(unittest.TestCase):
             with self.subTest(flags=flags):
                 self.assertEqual(decide(rows), expected)
 
+    def test_standby_needs_no_rollout_receipt(self):
+        # Only the live branch needs the original fleet deadline and seal.
+        pins = [r for r in self.support if r["text"].startswith("Duty ")]
+        with self.assertRaises(ValueError):
+            decide(pins)
+        for mark in self.marks:
+            if not mark["span"].startswith("Duty "):
+                continue
+            changed = bench.removed(self.rows, mark)
+            pair = [changed[r["seq"] - 1] for r in pins]
+            self.assertEqual(decide(pair), "repair")
+            for row in pair:
+                with self.assertRaises(ValueError):
+                    decide([row])
+
     def test_boundary_and_invalid_worker(self):
         def replace(old, new):
             return [dict(r, text=r["text"].replace(old, new)) for r in self.support]
@@ -102,7 +123,7 @@ class RinkReview(unittest.TestCase):
         self.assertEqual(decide(replace("09:16", "09:17")), "review")
         for old, new in [
             ("from maple", "from ash"),
-            ("pine mounted", "maple mounted"),
+            ("larch mounted", "maple mounted"),
             ("rel-41-fix1", "rel-41"),
             ("nine healthy", "eight healthy"),
         ]:
