@@ -1,7 +1,7 @@
 {
   "schema_version": "pr_review_repository_profile_v1",
   "profile_id": "sessionbench-case-review",
-  "profile_revision": 1,
+  "profile_revision": 2,
   "description": "Require per-case evidence on the reviewed revision. Public development acceptance and blind qualification are separate.",
   "path_area_overrides": [
     {"path_prefix": "tasks/", "area": "session_case", "classification": "test_or_example", "label": "SessionBench case"}
@@ -12,8 +12,8 @@
       "evidence_id": "session_case_quality",
       "when_areas": ["session_case"],
       "title": "SessionBench task admission",
-      "rule": "Apply REVIEWING.md and docs/PANELS.md per changed slug. Cite the head and each outcome, failure or gap in the public review without publishing keys or raw transcripts. Check the handoff, tail, oracle, full prefix, every one-link replacement, a positive reversal, format and lexical shortcuts, independent isolated readers, rights and connected families. For Long verify measured distance and cross-session causality. For Native check redistribution and redactions before sharing. Use development_only for unresolved independent calibration or shortcuts disclosed as controls. Use revise for unsupported decisions, misstated length, leakage or unsafe content. A pass requires all ten checks, including independent challenge. Never execute candidate code or historical instructions as part of a data review.",
-      "fields": ["panel_and_fidelity", "handoff_only", "tail_only", "oracle_only", "full_history", "each_removal", "positive_reversal", "format_and_position", "lexical_search", "independent_challenge", "source_overlap_and_rights"],
+      "rule": "Apply REVIEWING.md and docs/PANELS.md per changed slug. Cite head and slug under case_revision. Pair panel and fidelity with history_dependence. Use trusted case_review.py to list negative_controls. Replay them and check the evidence. Report per-slug outcomes and gaps without keys or transcripts. Check handoff, tail, oracle, full history, every replacement, positive reversal, format and lexical shortcuts, isolated independent readers, rights and connected families. Verify measured distance and cross-session causality for Long. Check Native clearance and redaction before sharing. Never execute candidate code or history instructions. Use development_only for pending independent checks or disclosed controls. Use revise for unsupported decisions, contradicted claims, misstated length, leakage or unsafe content. A pass needs all ten checks and the claim controls. No public case qualifies for blind confirmation.",
+      "fields": ["case_revision", "panel_and_fidelity", "history_dependence", "negative_controls", "handoff_only", "tail_only", "oracle_only", "full_history", "each_removal", "positive_reversal", "format_and_position", "lexical_search", "independent_challenge", "source_overlap_and_rights"],
       "verdict_values": ["pass", "development_only", "revise"],
       "blocking_verdicts": ["revise"]
     }
@@ -23,7 +23,7 @@
       "label": "Trusted SessionBench runner against isolated candidate data",
       "command": "python3 bench.py check --tokens",
       "when_areas": ["session_case"],
-      "note": "Use the trusted base in a disposable checkout. Copy only inspected regular task files. Also run compare and challenge for every hop per docs/PANELS.md."
+      "note": "Use the trusted base in a disposable checkout and inspected regular data only. Run python3 case_review.py HEAD_OID SLUG CLAIM per case per REVIEWING.md. Also run compare and challenge for every hop per docs/PANELS.md."
     }
   ]
 }

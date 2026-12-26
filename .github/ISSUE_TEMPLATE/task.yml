@@ -19,7 +19,7 @@ body:
     id: history
     attributes:
       label: Why go back in history? / 为什么需要长历史
-      description: Estimate sessions, observations, distance to the latest sufficient evidence and realistic later distractions. What can the last 20 events tell us?
+      description: Name the panel (Core, Long or Native). Does history change a lookup, a decision, an implementation or a recovery sequence? Could code alone suffice? Estimate sessions, observations, distance to sufficient evidence and distractions. What can the last 20 events tell us?
     validations:
       required: true
   - type: textarea

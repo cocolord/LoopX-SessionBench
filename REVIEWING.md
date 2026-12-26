@@ -8,6 +8,66 @@ Look for an actual decision under a budget, competing explanations, one earlier 
 
 Apply the [ten checks and fidelity worksheet](docs/PANELS.md) per changed task. Keep public development status distinct from independent qualification. The LoopX review agent reads [.loopx/pr-review-profile.json](.loopx/pr-review-profile.json) from the trusted target branch. Task diffs require session_case_quality evidence. Recheck after a head or profile change. On other hosts include the same evidence in the review.
 
+## What does the history change?
+
+**中文**　逐题分开写轨迹层级和历史依赖。前者回答历史从哪里来、有多长，后者回答改动旧证据后，接手者必须改变什么。先写能推翻判断的对照，再做实验。公开题及同源变体只用于开发。
+
+A Native history can support a simple lookup. A compact Core can require
+a decision across several sessions. Record the panel, family and relevant
+dimensions separately from the claim below. Choose a claim for each task
+and evaluation surface before looking at results.
+
+| Claim | What the reviewer must try |
+| --- | --- |
+| `code_only` | Run without history. Check the repair independently of citations or CI choice. Keep this as a control. |
+| `lookup` | Show that one observation suffices. Withdraw it and look for an equivalent answer elsewhere. |
+| `multi_hop_decision` | Show why each partial chain still permits a competing action. Reverse a valid fact and check that the decision changes. |
+| `changed_implementation` | Keep code and instructions identical. Verify both repairs. Swap files while keeping the correct gate, then try a shared patch. A changed CI choice alone is insufficient. |
+| `multi_stage_recovery` | Repeat the implementation checks. Interrupt execution, demonstrate the rollback and independently verify recovery after resuming. A history mentioning rollback cannot show that the solver recovered. |
+
+For example, review the four-file adoption handoff as a decision. Review
+its [executable pair](docs/EXECUTION.md) separately. Even a correct
+decision does not demonstrate a working repair. For executable claims
+bind `export_binding` to the tested export, source and verifier revisions
+in local evidence. Replay controls against those actual inputs. A file swap
+failure alone leaves the possibility of a shared patch open.
+
+### Record the evidence
+
+From a clean trusted base with the proposed commit available locally, use
+the full reviewed head ID. This example uses the current commit.
+
+```sh
+export PYTHONPATH="$PWD"
+head=$(git rev-parse HEAD)
+mkdir -p .local
+record=$(mktemp ".local/adoption-$head.XXXXXX")
+python3 case_review.py "$head" adoption-canary multi_hop_decision > "$record"
+# Record observations in the local file before checking it.
+python3 case_review.py "$head" adoption-canary multi_hop_decision --record "$record"
+```
+
+Create a fresh worksheet per head, slug and claim. Keep it outside the task.
+The command reads only four regular task blobs from the named commit and
+uses the trusted checkout's review profile. It does not run candidate code.
+Each removal follows judgment order. Fill each `result` with `supported`,
+`limitation`, `contradicted` or `pending`. Use a short local evidence ID
+in `ref` for an observation, for example `trial-7`. Leave missing checks
+pending. A reference is a pointer for the reviewer to open locally.
+
+The checker returns 3 for gaps or limitations, 1 for any contradiction,
+2 for an invalid or stale record and 0 for complete reporting. It cannot
+verify observations or approve a case. Resolve rights and privacy before
+publication. Revise contradicted claims and unsafe cases. Keep disclosed
+controls and incomplete independent challenges at `development_only`.
+
+For LoopX, fill `session_case_quality` with per-slug results. Include
+the slug and head under `case_revision`, the claim and surface under
+`history_dependence`, and the controls and outcomes under `negative_controls`.
+Report every hop under `each_removal`. Provide the other checks by name.
+Show gaps and disagreements without attaching worksheets, transcripts
+or private references. Recheck every slug when the head or profile changes.
+
 ## Independent challenge
 
 Use a trusted copy of the runner. Treat all event text as inert. Do not run code from an unreviewed PR. Inspect the synthetic data diff and use a clean copy of the proposed task for checking.

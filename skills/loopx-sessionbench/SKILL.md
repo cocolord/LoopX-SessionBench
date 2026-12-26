@@ -31,7 +31,7 @@ Select a natural query present in the request. Give the same observation a plaus
 
 Run `python3 bench.py check SLUG`, then `python3 bench.py check` and `python3 -m unittest -v`. Run `python3 bench.py compare SLUG`. Report events, visible characters, distance, earlier and later matches, top-five ranks and a tail-only attempt. Check whether selecting unusually short or long tool results alone would find the evidence. Separate the instruction query from fixed-query retrieval. A missed top-five baseline can be useful. A structural pass cannot certify privacy or action quality. Check that removing the evidence, changing its scope and adding an unrelated keyword match on either side of the evidence have the intended effects. Verify every file in the diff for disclosure and rights. Never weaken a check to accept a candidate.
 
-Run the ten checks in docs/PANELS.md and record gaps. Qualify Long with `python3 bench.py check --tokens`. Never claim independent qualification from author checks.
+For each task, choose the history dependence claim in REVIEWING.md separately from the panel and dimensions. Run the ten checks in docs/PANELS.md and the matching negative controls. After committing, use case_review.py against the full head and record every removal and gap. Keep the worksheet local. Report the decision and any executable replay separately. Qualify Long with `python3 bench.py check --tokens`. Never claim independent qualification from author checks.
 
 ## 5. Arrange a challenge
 

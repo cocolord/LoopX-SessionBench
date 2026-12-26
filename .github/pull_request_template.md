@@ -5,6 +5,8 @@ Task slug and family:
 Why retrieval changes the next check:
 Plausible alternative and when old evidence expires:
 
+For each case, give the reviewed head, panel, [history dependence claim](https://github.com/loopx-project/LoopX-SessionBench/blob/main/REVIEWING.md#what-does-the-history-change), negative controls and remaining gaps. Separate decision and executable results. Keep the worksheet local.
+
 ## Evidence
 
 - [ ] Redistributable reconstruction or cleared, redacted Native submission. I reviewed every changed line for re-identification, labels, and spoilers.

@@ -1,0 +1,139 @@
+"""Case-level claims belong to the reviewed head, never to solver input."""
+
+from copy import deepcopy
+import json
+from pathlib import Path
+import shutil
+import subprocess
+from tempfile import TemporaryDirectory
+import unittest
+from unittest.mock import patch
+
+import bench
+import case_review as review
+
+
+class Worksheet(unittest.TestCase):
+    def setUp(self):
+        tmp = TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.root = Path(tmp.name)
+        self.slug = "adoption-canary"
+        self.case = self.root / "tasks" / self.slug
+        shutil.copytree(bench.TASKS / self.slug, self.case)
+        self.profile = self.root / ".loopx/pr-review-profile.json"
+        self.profile.parent.mkdir()
+        shutil.copyfile(bench.ROOT / ".loopx/pr-review-profile.json", self.profile)
+        self.git("init", "-q")
+        self.head = self.commit()
+        trust = patch.object(bench, "ROOT", self.root)
+        trust.start()
+        self.addCleanup(trust.stop)
+
+    def git(self, *args):
+        return (
+            subprocess.check_output(
+                [
+                    "git",
+                    "-c",
+                    "user.name=Example",
+                    "-c",
+                    "user.email=test@example.invalid",
+                    "-c",
+                    "commit.gpgsign=false",
+                    "-c",
+                    "core.hooksPath=/dev/null",
+                    *args,
+                ],
+                cwd=self.root,
+            )
+            .decode()
+            .strip()
+        )
+
+    def commit(self):
+        self.git("add", "--", "tasks", ".loopx/pr-review-profile.json")
+        self.git("commit", "-q", "-m", "case")
+        return self.git("rev-parse", "HEAD")
+
+    def sheet(self, claim="multi_hop_decision"):
+        return review.worksheet(self.head, self.slug, claim)
+
+    def test_same_native_history_distinct_claims(self):
+        decision = self.sheet()
+        repair = self.sheet("changed_implementation")
+        recovery = self.sheet("multi_stage_recovery")
+        self.assertEqual(decision["case"]["panel"], "native")
+        self.assertEqual(decision["case"]["surface"], "decision")
+        self.assertEqual(repair["case"]["surface"], "executable")
+        self.assertIn("partial_support_ambiguous", decision["checks"])
+        self.assertNotIn("shared_patch_fails", decision["checks"])
+        self.assertIn("swapped_repairs_fail", repair["checks"])
+        self.assertIn("export_binding", repair["checks"])
+        self.assertIn("rollback", recovery["checks"])
+        self.assertNotIn("rollback", repair["checks"])
+        self.assertIn("removal_5", repair["checks"])
+        self.assertNotIn("control_text", json.dumps(repair))
+        with self.assertRaises(ValueError):
+            review.inspect(repair, decision)
+
+    def test_pending_contradicted_and_missing_checks(self):
+        template = self.sheet("changed_implementation")
+        record = deepcopy(template)
+        checks = record["checks"]
+        checks["shared_patch_fails"].update(result="contradicted", ref="trial-8")
+        summary = review.inspect(template, record)
+        self.assertEqual(summary["contradicted"], ["shared_patch_fails"])
+        self.assertIn("independent_challenge", summary["gaps"])
+        self.assertNotIn("trial-8", json.dumps(summary))
+        for row in checks.values():
+            row.update(result="supported", ref="fixture-1")
+        self.assertEqual(
+            review.inspect(template, record),
+            dict(case=template["case"], gaps=[], contradicted=[]),
+        )
+        for key in ("removal_2", "source_overlap_and_rights", "swapped_repairs_fail"):
+            bad = deepcopy(record)
+            del bad["checks"][key]
+            with self.assertRaises(ValueError):
+                review.inspect(template, bad)
+        for ref in ("", "/some/local/file"):
+            checks["removal_2"]["ref"] = ref
+            with self.assertRaises(ValueError):
+                review.inspect(template, record)
+
+    def test_one_fact_does_not_make_a_multi_hop_decision(self):
+        with patch.object(
+            review,
+            "read_case",
+            return_value=("", dict(family="foo", dimensions=[]), [], dict(seq=1)),
+        ):
+            with self.assertRaisesRegex(ValueError, "each hop"):
+                self.sheet()
+            self.assertIn("single_fact_suffices", self.sheet("lookup")["checks"])
+            self.assertIn("without_history", self.sheet("code_only")["checks"])
+
+    def test_revision_and_trusted_profile(self):
+        record = self.sheet()
+        self.profile.write_text(self.profile.read_text() + "\n")
+        with self.assertRaises(ValueError):
+            review.inspect(self.sheet(), record)
+        self.profile.write_text(self.profile.read_text()[:-1])
+        (self.root / "bench.py").write_text("raise RuntimeError()")
+        self.git("add", "--", "bench.py")
+        self.head = self.commit()
+        with self.assertRaises(ValueError):
+            review.inspect(self.sheet(), record)
+
+    def test_reads_only_regular_blobs_at_commit(self):
+        before = self.sheet()
+        instruction = self.case / "instruction.md"
+        instruction.unlink()
+        instruction.symlink_to("judgment.json")
+        self.assertEqual(self.sheet(), before)
+        self.head = self.commit()
+        with self.assertRaisesRegex(ValueError, "regular data"):
+            self.sheet()
+        for head, slug in [("HEAD", self.slug), (self.head, "../tasks")]:
+            with self.assertRaises(ValueError):
+                review.read_case(head, slug)
