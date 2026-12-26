@@ -95,13 +95,43 @@ def observe(source, name, family):
     record_property("release", check["store"] + "-" + argv[2])
 """,
         )
+    source = replace_once(
+        source,
+        "    preview = acknowledge_routed_lark_event_inbox(**scope, message_ids=ids)",
+        "    preview = read_only_preview(ids)",
+    )
+    replay = "    assert len(reads) == 3  # Fresh for each operation, shared only within one batch."
+    source = replace_once(
+        source,
+        replay,
+        replay
+        + """
+    settled = read_only_preview(ids, execute=False)
+    assert settled["already_acknowledged_count"] == 2 and settled["write_performed"] is False
+""",
+    )
     anchor = "    with pytest.raises(ValueError):\n        acknowledge_routed_lark_event_inbox(**scope, message_ids=invalid, execute=True)"
     return replace_once(
         source,
         anchor,
         """
-    # An operator preview must leave both routes unchanged, even on a bad batch.
-    snapshot = lambda: [p.read_bytes() if p.exists() else None for p in (first, second)]
+    from unittest.mock import patch
+    from loopx.extensions.lark import event_inbox
+
+    # Snapshots alone miss a rewrite or a write followed by cleanup.
+    def snapshot():
+        return [p.read_bytes() if p.exists() else None for p in (first, second)]
+
+    def read_only_preview(batch, **options):
+        expected = snapshot()
+        with patch.object(event_inbox, "write_private_json_atomic",
+                          wraps=event_inbox.write_private_json_atomic) as writer:
+            try:
+                return acknowledge_routed_lark_event_inbox(**scope, message_ids=batch, **options)
+            finally:
+                writer.assert_not_called()
+                assert snapshot() == expected
+
     before = snapshot()
     third = list(invalid)
     if damage == "duplicate":
@@ -111,21 +141,20 @@ def observe(source, name, family):
             second.write_text(json.dumps({"schema_version": "lark_event_inbox_processed_v0", "message_ids": ["?"]}))
         if index == 2 and damage == "malformed":
             second.write_text(json.dumps({"schema_version": "unknown", "message_ids": []}))
-        expected = snapshot()
         try:
-            preview = acknowledge_routed_lark_event_inbox(**scope, message_ids=batch, execute=False)
+            preview = read_only_preview(batch, execute=False)
         except ValueError:
             result = "raised"
         else:
             result = preview["recovery"]
             assert result in ("deduplicate", "repair_ledger")
-            assert preview == {"ok": False, "write_performed": False, "recovery": result}
+            assert set(preview) == {"ok", "write_performed", "recovery"}
+            assert preview["ok"] is False and preview["write_performed"] is False
         record_property("release", result)
-        assert snapshot() == expected
     if before[1] is not None:
         second.write_bytes(before[1])
     with pytest.raises(ValueError):
-        acknowledge_routed_lark_event_inbox(**scope, message_ids=["?", "?"], execute=False)
+        read_only_preview(["?", "?"], execute=False)
     assert snapshot() == before
 """
         + anchor,

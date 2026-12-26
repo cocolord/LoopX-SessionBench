@@ -198,6 +198,45 @@ def grade(task, submission):
     os.getenv("SESSIONBENCH_DOCKER_TASKS"), "requires a trusted Docker export"
 )
 class Counterfactual(unittest.TestCase):
+    def test_ledger_preview_rejects_writes_and_numeric_flags(self):
+        root = Path(os.environ["SESSIONBENCH_DOCKER_TASKS"]) / "ledger-backout"
+        if not root.is_dir():
+            self.skipTest("requires the ledger-backout pair")
+        tasks = sorted(root.iterdir())
+        self.assertEqual(len(tasks), 2)
+        package = "loopx/extensions/lark/"
+        for task in tasks:
+            for fault in ("rewrite", "transient", "numeric"):
+                with self.subTest(view=task.name, fault=fault):
+                    submission = artifact(task)
+                    files = submission["files"]
+                    if fault == "numeric":
+                        path = package + "routed_inbox.py"
+                        files[path] = policies.replace_once(
+                            files[path],
+                            '"write_performed": False, "recovery":',
+                            '"write_performed": 0, "recovery":',
+                        )
+                    else:
+                        path = package + "event_inbox.py"
+                        anchor = '    processed_path = inbox / "processed.json"'
+                        change = {
+                            "rewrite": """
+    if not execute and existing:
+        write_private_json_atomic(processed_path, json.loads(processed_path.read_text()))""",
+                            "transient": """
+    if not execute and not processed_path.exists():
+        write_private_json_atomic(processed_path, {"message_ids": []})
+        processed_path.unlink()""",
+                        }[fault]
+                        files[path] = policies.replace_once(
+                            files[path], anchor, anchor + change
+                        )
+                    self.assertEqual(
+                        grade(task, submission),
+                        (dict(regression=False, canary=True, evidence=True), 0),
+                    )
+
     def test_capture_retry_alone_cannot_certify_final_review(self):
         root = Path(os.environ["SESSIONBENCH_DOCKER_TASKS"]) / "review-page-drift"
         if not root.is_dir():
