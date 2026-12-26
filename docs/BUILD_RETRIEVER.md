@@ -49,8 +49,19 @@ operator run outside both repositories. Pin both commits. The release root
 contains only `groups.json` and `tasks/<slug>/` with the four standard task
 files. The manifest maps exactly `checkpoint` and `final` to disjoint,
 nonempty arrays of family IDs. The operator must independently review
-rights, redaction and shared origins. Exact text checks cannot detect
-reconstructed siblings or translations.
+rights, redaction and shared origins. Keep a counterfactual and its original in the
+same family. Renaming a public replay or changing one failure report
+does not make it eligible for a blind trial.
+
+The pack check compares ordered event texts after collapsing whitespace,
+ignoring task names and session aliases. It rejects copies, even within
+a family. Across families it also rejects a single insertion, deletion or
+replacement if at least two distinct unchanged texts remain. This applies
+between external families and against the public checkout. A shared header
+alone is insufficient. Common templates can still trigger this check.
+Inspect the overlap and keep related work together or exclude it. Review
+source lineage independently for translations, rewrites, older public
+versions and histories that share only part of an episode.
 
 ```bash
 python3 build_retriever.py groups --pack "$PACK"

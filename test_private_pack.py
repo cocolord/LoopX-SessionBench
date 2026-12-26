@@ -1,11 +1,24 @@
 import json
+import shutil
 from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
+from unittest.mock import patch
 
 import bench
 import build_retriever as builder
 import private_pack
+
+
+def write_history(folder, texts, **changes):
+    with (folder / "history.jsonl").open("w") as out:
+        for i, text in enumerate(texts, 1):
+            print(
+                json.dumps(dict(seq=i, text=text, session=str(i), kind="note")),
+                file=out,
+            )
+    meta = json.loads((folder / "task.json").read_text())
+    bench.write(folder / "task.json", dict(meta, cutoff=len(texts), **changes))
 
 
 def example(pack):
@@ -36,14 +49,7 @@ def example(pack):
                 control_accept="ask inspector",
             ),
         )
-        with (folder / "history.jsonl").open("w") as f:
-            for i, text in enumerate(
-                ["bridge inspected span " + name, "bridge paint"], 1
-            ):
-                print(
-                    json.dumps(dict(seq=i, kind="note", session=str(i), text=text)),
-                    file=f,
-                )
+        write_history(folder, ["bridge inspected span " + name, "bridge paint"])
     bench.write(pack / "groups.json", plan)
 
 
@@ -84,6 +90,49 @@ class External(unittest.TestCase):
         )
         with self.assertRaisesRegex(ValueError, "reused history"):
             private_pack.verify(self.pack)
+
+    def test_public_episode_under_new_names(self):
+        with TemporaryDirectory() as d, patch.object(bench, "TASKS", Path(d)):
+            source = self.pack / "tasks/east"
+            folder = shutil.copytree(source, Path(d) / "original")
+            write_history(
+                folder,
+                ["bridge inspected span east", "bridge paint", "test failed"],
+                family="public",
+            )
+            for suffix, message in [
+                (["test   failed"], "reused history"),
+                (["test passed"], "single-event"),
+                ([], "single-event"),
+                (["retry", "test failed"], "single-event"),
+            ]:
+                with self.subTest(suffix=suffix):
+                    write_history(
+                        source, ["bridge inspected span east", "bridge paint", *suffix]
+                    )
+                    with self.assertRaisesRegex(ValueError, message):
+                        private_pack.verify(self.pack)
+
+    def test_stage_overlap_and_same_family_variants(self):
+        with TemporaryDirectory() as d, patch.object(bench, "TASKS", Path(d)):
+            tasks = self.pack / "tasks"
+            east = ["bridge inspected span east", "bridge paint", "release held"]
+            west = ["bridge inspected span west", "bridge paint", "release held"]
+            write_history(tasks / "east", east)
+            write_history(tasks / "west", west)
+            with self.assertRaisesRegex(ValueError, "single-event"):
+                private_pack.verify(self.pack)
+            extra = shutil.copytree(tasks / "east", tasks / "variant")
+            write_history(extra, west)
+            write_history(
+                tasks / "west",
+                ["bridge inspected span west", "bridge rail", "gate open"],
+            )
+            self.assertEqual(len(private_pack.verify(self.pack)[0]), 3)
+
+    def test_common_boilerplate_does_not_establish_reuse(self):
+        self.assertFalse(private_pack.single_edit(("a", "a", "b"), ("a", "a", "c")))
+        self.assertFalse(private_pack.single_edit(("a", "b"), ("a", "c")))
 
     def test_links(self):
         p = self.pack / "tasks/west/history.jsonl"
