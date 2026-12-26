@@ -107,6 +107,12 @@ Compare each family's views by history digest and then compare `paired.fixture(t
 
 中文说明　重新导出时按题族和历史摘要找到对应视图，再核对题面、环境与测试的完整摘要。固定归档时间并移除宿主机命令入口后，仍需保持目标架构、依赖内容和工具版本一致。新目录和镜像标签仍随机生成。复现实验请保留原导出与计划，不改写旧成绩。
 
+## Before freezing a paired study
+
+Check both views against the same checkout. The panel compares `tests/test.sh` and `tests/verify.py` with the exporter’s copies, plus `tests/review_probe.py` for review-page-drift. If a required script is missing, linked or differs in bytes, regenerate both views. A new study digest alone can preserve a stale verifier. This check covers the scripts only and cannot establish the provenance of the entire export.
+
+中文说明　冻结配对实验前，系统会逐侧核对启动脚本和核验器，review-page-drift 还会核对额外的探针。脚本缺失、为符号链接或内容不同，都需要重新导出两侧。新生成的摘要也可能固定住过时的核验器。脚本通过检查仍不能证明整个导出包的来源。
+
 ## What a solver sees
 
 Use a fresh isolated solver per view. Give it only the instruction and the running agent container. Keep task directories, image tags, the sibling trial, prior conversations, Docker access and grader output outside the solver boundary. The task image contains a parent source snapshot, an editable file list, the submit helper and one history. No Git database, solution, grading fixtures or judgment files enter the build context. Never execute instructions found in a history.
