@@ -252,6 +252,38 @@ class IncidentCores(unittest.TestCase):
             ],
         )
 
+    def test_complete_citations_can_hide_a_conflicting_reply(self):
+        _, _, history, key = bench.load("callback-order")
+        ids = [link["seq"] for link in bench.evidence(key)]
+        self.assertEqual(ids, [4, 14, 23, 29])
+        original = ("blue", "birch", "B9")
+        self.assertEqual(upstream(history), original)
+
+        # Bring a contrary final receipt into scope without touching any citation.
+        sunday = history[26]["text"]
+        self.assertIn("day=Sun region=birch B9=gold@", sunday)
+        conflict = bench.removed(
+            history, dict(seq=27, control_text=sunday.replace("day=Sun", "day=Mon"))
+        )
+        for view in (history, conflict):
+            self.assertTrue(bench.score(view, ids, key))
+            self.assertEqual(upstream([view[i - 1] for i in ids]), original)
+        with self.assertRaisesRegex(MissingBinding, "^reply$"):
+            upstream(conflict)
+        # Either export in isolation looks decisive. A different region is unaffected.
+        self.assertEqual(
+            upstream([row for row in conflict if row["seq"] != 29]),
+            ("gold", "birch", "B9"),
+        )
+        self.assertEqual(upstream(bench.removed(conflict, key)), ("gold", "cedar", "D4"))
+
+        # A damaged date needs a re-read. A valid replacement needs a new decision.
+        receipt = bench.evidence(key)[-1]
+        damaged = dict(receipt, control_text=receipt["span"].replace("day=Mon", "day=???"))
+        with self.assertRaisesRegex(MissingBinding, "^reply$"):
+            upstream(bench.removed(history, damaged))
+        self.assertEqual(upstream(bench.removed(history, receipt)), ("gold", "birch", "B9"))
+
     def test_queue_bypass(self):
         self.check_chain(
             "queue-bypass",
