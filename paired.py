@@ -287,10 +287,7 @@ def report(root, plan):
             ):
                 raise ValueError("mismatched trial")
             validate_setup(row)
-            signature = json.dumps(
-                {k: v for k, v in row.items() if k not in ("round", "study")},
-                sort_keys=True,
-            )
+            signature = acceptance.replay_key(row, ("round", "study"))
             if signature in seen:
                 raise ValueError("replayed trial")
             seen.add(signature)
@@ -302,6 +299,12 @@ def report(root, plan):
             observed=len(rows),
             expected=len(plan["views"]) * plan["repeats"],
             outcomes=dict(Counter(map(acceptance.diagnosis, rows))),
+            verifier_stages=dict(
+                Counter(
+                    r["verification"]["stage"] if "verification" in r else "unobserved"
+                    for r in rows
+                )
+            ),
             solver_seconds=sum(r["seconds"] for r in rows),
             setup_seconds=sum(r["setup_seconds"] for r in rows) if rows else None,
             charged_seconds=sum(r["setup_seconds"] + r["seconds"] for r in rows)

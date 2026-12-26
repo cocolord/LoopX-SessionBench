@@ -161,6 +161,16 @@ class TwoLayers(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.report()
 
+    def test_new_verifier_timings_do_not_create_another_solver_attempt(self):
+        path = self.root / "1/L2/case/a/result"
+        row = json.loads(path.read_text())
+        for n in (1, 2):
+            detail = dict(stage="pytest", pytest_exit=1, pytest_ms=123 * n, policy_ms=None)
+            result = self.root / str(n) / "L2/case/a/result"
+            result.write_text(json.dumps(dict(row, verification=detail)))
+        with self.assertRaisesRegex(ValueError, "replayed"):
+            self.report()
+
     def test_strict_array(self):
         for raw in [
             b"[]",

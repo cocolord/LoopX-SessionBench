@@ -140,6 +140,35 @@ original verifier.
 - **canary** requires the one historically justified scenario. Submitting every option fails.
 - **evidence** requires the five distinct event IDs. Their order is immaterial. IDs alone do not establish understanding.
 
+### Where did verification stop?
+
+For a graded engineering submission, read the operator receipt's
+`verification` field or the guest's `verifier/verification.json`. The paired
+report counts these stages per arm under `verifier_stages`.
+
+| Stage | Observation |
+| --- | --- |
+| `pytest` | The test process exited with a nonzero status. Inspect `pytest_exit`. |
+| `report` | The process exited successfully but the expected complete test report was unavailable or failed validation. |
+| `policy` | The test report passed. The separate behavior check returned false. |
+| `passed` | Both checks passed. The CI choice and evidence still score separately. |
+| `unobserved` | The receipt has no stage, for example an invalid submission. |
+
+`pytest_ms` and `policy_ms` measure elapsed time in the verifier. A null
+policy time means the policy check never ran. These observations exclude
+test output and do not affect solver budgets, scores or replay identity.
+An interrupted verifier, including a subprocess timeout, still interrupts
+the run. Keep the incomplete trial visible. A stage alone cannot identify
+the root cause. If an unchanged reference repair fails, preserve the first
+result and investigate the fixture before attributing a failure to the agent.
+
+Regenerate the paired exports and freeze a new study. Existing studies
+need their original checkout and exports.
+
+中文说明　工程验收回执的 `verification` 记录测试退出码、耗时和核验停在哪一步。
+先区分测试进程、测试报告和行为检查，再核对同一版参考实现。超时中断不生成成绩。
+复跑保留首轮结果。两侧须重新导出并冻结新计划，旧结果沿用原版协议。
+
 ## Report pairs
 
 A view needs all three checks. A family needs both independently solved views. The original comes from the Native source. Its counterfactual uses one existing replacement and remains a synthetic control. Both share instructions, starting code and citation positions. Switching one historical observation changes which CI target is correct. Removing that observation makes the paired inputs identical. Removing a citation from a submission checks a separate property, citation completeness. Each family requires different runtime behavior across its views. Cross the patch alone and the gate alone in both directions to check these failures independently. This rules out one fixed code-only submission passing both, even with perfect citations. A single view remains guessable.

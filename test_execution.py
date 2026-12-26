@@ -164,6 +164,49 @@ class Delivery(unittest.TestCase):
                                 dict(regression=False, canary=choice == expected, evidence=True),
                             )
 
+    def test_controller_separates_test_exit_report_and_policy(self):
+        key = dict(selector="suite::check", variants=["x"], neighbor="near", count=2)
+        complete = '<s><testcase name="check[x]"/><testcase name="near"/></s>'
+        for code, xml, ok, stage in (
+            (1, complete, True, "pytest"),
+            (3, None, True, "pytest"),
+            (0, None, True, "report"),
+            (0, complete.replace("near", "unexpected"), True, "report"),
+            (0, complete, False, "policy"),
+            (0, complete, True, "passed"),
+        ):
+
+            def run(args, **kwargs):
+                if xml:
+                    option = next(x for x in args if x.startswith("--junitxml="))
+                    Path(option.split("=", 1)[1]).write_text(xml)
+                return verify.subprocess.CompletedProcess(
+                    args, code, stderr=b"raw text"
+                )
+
+            with (
+                self.subTest(stage=stage, code=code),
+                patch.object(verify.os, "chown", create=True),
+                patch.object(verify.subprocess, "run", side_effect=run),
+                patch.object(verify, "check_policy", return_value=ok) as policy,
+            ):
+                observation = verify.exercise(key)
+                self.assertEqual(observation["stage"], stage)
+                self.assertEqual(observation["pytest_exit"], code)
+                self.assertEqual(policy.called, stage in ("passed", "policy"))
+                native.validate_verification(observation, stage == "passed")
+
+        with (
+            patch.object(verify.os, "chown", create=True),
+            patch.object(
+                verify.subprocess,
+                "run",
+                side_effect=verify.subprocess.TimeoutExpired("pytest", 300),
+            ),
+            self.assertRaises(verify.subprocess.TimeoutExpired),
+        ):
+            verify.exercise(key)
+
     def test_observations_must_be_exclusive_and_complete(self):
         def report(variant, *results):
             case = ET.Element("testcase", name=f"test_policy[{variant}]")

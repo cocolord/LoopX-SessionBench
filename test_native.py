@@ -17,15 +17,53 @@ class Native(unittest.TestCase):
                         regression=regression, canary=canary, evidence=evidence
                     )
                     reward = int(all(checks.values()))
-                    payload = f"{reward}\n{json.dumps(checks)}".encode()
+                    detail = dict(
+                        stage="passed" if regression else "policy",
+                        pytest_exit=0,
+                        pytest_ms=210,
+                        policy_ms=3,
+                    )
+                    payload = (
+                        f"{reward}\n{json.dumps(checks)}\n{json.dumps(detail)}".encode()
+                    )
                     with patch.object(native, "docker", return_value=payload):
                         result = native.verify(task, b"submission")
+                        self.assertEqual(result["verification"], detail)
                         self.assertEqual(result["full"], bool(reward))
                         self.assertEqual(result["common"], regression and canary)
         with patch.object(native, "docker", return_value=b"1\n{}"):
             with self.assertRaises(ValueError):
                 native.verify(task, b"submission")
         self.assertTrue(native.verify(task, b"")["invalid"])
+
+    def test_verifier_observations_cannot_change_the_grade_or_carry_logs(self):
+        scores = dict(regression=False, canary=True, evidence=True)
+        prefix = b"0\n" + json.dumps(scores).encode()
+        valid = dict(stage="pytest", pytest_exit=1, pytest_ms=230, policy_ms=None)
+        task = Path("example")
+        for invalid in (
+            None,
+            {},
+            dict(valid, stage="passed"),
+            dict(valid, stage="report"),
+            dict(valid, pytest_exit=True),
+            dict(valid, policy_ms=0),
+            dict(valid, pytest_ms=-1),
+            dict(valid, pytest_ms=1.5),
+            dict(valid, pytest_ms=10**20),
+            dict(valid, output="raw text"),
+        ):
+            raw = prefix + b"\n" + json.dumps(invalid).encode()
+            with patch.object(native, "docker", return_value=raw):
+                with self.assertRaises(ValueError):
+                    native.verify(task, b"submission")
+        with patch.object(native, "docker", return_value=prefix):
+            with self.assertRaisesRegex(ValueError, "missing verifier"):
+                native.verify(task, b"submission")
+        with patch.object(native, "docker", return_value=b"0\n"):
+            self.assertEqual(
+                native.verify(task, b"bad"), dict(full=False, invalid=True)
+            )
 
     @unittest.skipUnless(
         os.getenv("SESSIONBENCH_NATIVE_TASK"), "requires a trusted local Docker export"
