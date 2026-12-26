@@ -1,7 +1,7 @@
 import unittest
 from unittest.mock import patch
 
-from audit_decisions import audit, observe
+from audit_decisions import audit, decision_bounds, observe
 from executable import CASES
 
 
@@ -126,3 +126,67 @@ class DecisionProbe(unittest.TestCase):
                     view["withdrawal"]["abstention_reason"], "inconclusive"
                 )
                 self.assertEqual(view["withdrawal"]["same_selection"], limit == 1)
+
+
+class DecisionBounds(unittest.TestCase):
+    @staticmethod
+    def bounds(examples):
+        return decision_bounds(
+            (label, [dict(seq=i, text=v) for i, v in enumerate(row, 1)])
+            for label, row in examples
+        )
+
+    def test_same_length_opposite_decision_and_no_spoilers(self):
+        result = self.bounds([("ship", ["上线"]), ("wait", ["暂停"])])
+        self.assertEqual(result["metadata"], 1)
+        self.assertEqual(result["jsonl_bytes"], 1)
+        self.assertEqual(result["adaptive"], [1, 2, 2, 2, 2])
+        for secret in ("ship", "wait", "上线", "暂停"):
+            self.assertNotIn(secret, str(result))
+
+    def test_file_length_and_record_lengths_are_different_signals(self):
+        # JSON escaping changes the file size without changing raw text length.
+        escaped = self.bounds([("left", ['"']), ("right", ["a"])])
+        self.assertEqual((escaped["jsonl_bytes"], escaped["metadata"]), (2, 1))
+        moved = self.bounds([("left", ["aa", "b"]), ("right", ["a", "bb"])])
+        self.assertEqual((moved["jsonl_bytes"], moved["metadata"]), (1, 2))
+
+    def test_adaptive_choice_beats_every_fixed_pair(self):
+        from itertools import product
+
+        # Record one tells which of the other two contains the decision.
+        rows = [(v[int(v[0]) + 1], v) for v in product("01", repeat=3)]
+        self.assertEqual(self.bounds(rows)["adaptive"], [4, 6, 8, 8, 8])
+        for i in range(3):
+            fixed = [(label, v[:i] + v[i + 1 :]) for label, v in rows]
+            self.assertLess(self.bounds(fixed)["adaptive"][2], 8)
+        self.assertEqual(self.bounds(reversed(rows)), self.bounds(rows))
+
+    def test_four_factors_and_indistinguishable_histories(self):
+        from itertools import product
+
+        rows = [(str(v.count("1") % 2), v) for v in product("01", repeat=4)]
+        self.assertEqual(self.bounds(rows)["adaptive"], [8, 8, 8, 8, 16])
+        tied = self.bounds([("one", "a"), ("one", "a"), ("two", "a")])
+        self.assertEqual(tied["adaptive"], [2] * 5)
+        self.assertEqual(tied["views"], 3)
+
+    def test_misaligned_addresses_rejected(self):
+        row = dict(seq=3, text="same")
+        for other in ([], [dict(row, seq=4)], [row, row], [dict(row, seq=True)]):
+            with self.assertRaises(ValueError):
+                decision_bounds([("one", [row]), ("two", other)])
+        with self.assertRaises(ValueError):
+            decision_bounds([("one", [row, row]), ("two", [row, row])])
+
+    def test_bounds_do_not_feed_the_reader(self):
+        rows = [report(3, "a"), report(7, "b")]
+        pair = [
+            (label, rows + [dict(seq=9, text=text)])
+            for label, text in [("one", "x"), ("two", "long")]
+        ]
+        with patch("audit_decisions.views", return_value=(iter(pair), [9])):
+            result = audit("adoption-canary", CASES["adoption-canary"], 1)
+        self.assertEqual(result["decision_bounds"]["jsonl_bytes"], 2)
+        self.assertFalse(result["both_correct"])
+        self.assertEqual([r["status"] for r in result["views"]], ["abstained"] * 2)

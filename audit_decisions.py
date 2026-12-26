@@ -1,10 +1,12 @@
 """Measure cheap CI decisions on public execution views, outside the solver."""
 
 import argparse
+from collections import Counter, defaultdict
+from functools import cache
 import json
 import re
 
-from executable import CASES, views
+from executable import CASES, history_bytes, views
 
 
 def select(history, limit):
@@ -84,8 +86,79 @@ def measure(family, history, limit):
     )
 
 
+def decision_bounds(examples):
+    """Best in-sample counts for a reader that already knows the labeled panel."""
+    panel = list(examples)
+    if len(panel) < 2:
+        raise ValueError("compare at least two views of one decision")
+    labels, histories = zip(*panel)
+    addresses = [row["seq"] for row in histories[0]]
+    if not addresses or addresses != sorted(set(addresses)):
+        raise ValueError("expected ordered, distinct event addresses")
+    for history in histories:
+        if any(type(row["seq"]) is not int or row["seq"] < 1 for row in history):
+            raise ValueError("expected positive integer event addresses")
+        if [row["seq"] for row in history] != addresses:
+            raise ValueError("align event addresses before comparing views")
+
+    def partition(values):
+        buckets = defaultdict(list)
+        for index, value in enumerate(values):
+            buckets[value].append(index)
+        return tuple(tuple(bucket) for bucket in buckets.values())
+
+    def majority(indices):
+        return max(Counter(labels[i] for i in indices).values())
+
+    # Each address partitions the views by exact text. Equivalent partitions
+    # offer the same information, even if the records use different words.
+    splits = set()
+    for column in zip(*histories, strict=True):
+        groups = partition(row["text"] for row in column)
+        if len(groups) > 1:
+            splits.add(groups)
+
+    @cache
+    def best(pool, remaining):
+        wins = majority(pool)
+        if not remaining or wins == len(pool):
+            return wins
+        for split in splits:
+            children = [pool.intersection(group) for group in split]
+            if pool in children:
+                continue
+            # After observing this record, choose the next address separately
+            # in each possible branch. A constant guess is always available.
+            wins = max(wins, sum(best(c, remaining - 1) for c in children if c))
+            if wins == len(pool):
+                break
+        return wins
+
+    def metadata(history):
+        return tuple(
+            (
+                row.get("session"),
+                row.get("kind"),
+                len(row["text"]),
+                len(row["text"].encode()),
+            )
+            for row in history
+        )
+
+    pool = frozenset(range(len(panel)))
+    sizes = partition(len(history_bytes(h)) for h in histories)
+    shapes = partition(metadata(h) for h in histories)
+    return dict(
+        views=len(panel),
+        jsonl_bytes=sum(map(majority, sizes)),
+        metadata=sum(map(majority, shapes)),
+        adaptive=[best(pool, depth) for depth in range(5)],
+    )
+
+
 def audit(family, case, limit):
     pair, ids = views(case)
+    pair = list(pair)
     decisive = ids[case.change]
     results = []
     selections = []
@@ -112,6 +185,7 @@ def audit(family, case, limit):
         both_correct=both_correct,
         same_selection=len(selections) == 2 and selections[0] == selections[1],
         views=results,
+        decision_bounds=decision_bounds(pair),
     )
 
 
