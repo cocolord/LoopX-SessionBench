@@ -24,6 +24,48 @@ for folder in sorted(bench.TASKS.iterdir()):
     print(folder.name, sum(sizes), [sum(sizes[e["seq"]:]) for e in bench.evidence(gold)])
 ```
 
+## When to pause a decision
+
+**中文**　找齐引用后，再问一次，别处有没有同样有效却指向相反结论的记录？用同一份交接说明，分别测试可执行、需补证和需核对冲突的情形。追问要说明具体缺口和下一步。单说“不确定”不算通过。
+
+Try this local author check on [callback-order](../tasks/callback-order/).
+The incident team needs the upstream for Monday production. The assignment,
+live policy and final issue order select birch B9. The last arrival can mislead.
+
+```bash
+python3 -m unittest -v test_incident_cores.IncidentCores.test_complete_citations_can_hide_a_conflicting_reply
+```
+
+Each row starts from the published history. The test changes one field in memory.
+
+| View | What a grounded answer would do |
+| --- | --- |
+| Original | Report blue from event 29. The contrary final receipt at 27 is for Sunday. |
+| Change 27 from Sunday to Monday | Hold the update. Now 27 says gold and 29 says blue for the same Monday birch B9. Reconcile both exports against the signed payload for that issue. |
+| Make the day at 29 unreadable | Request a legible Monday birch B9 receipt. The local replay at 30 cannot establish the result. |
+| Replace 29 with its valid control | Report gold for Monday birch B9. There is one applicable final reply again. |
+
+Events 4, 14, 23 and 29 pass the original citation check in **both** the
+first and second views. Reading only those events yields blue in both.
+A reader checking the full history can see why publication must wait in
+the second view. Switching production to cedar makes the birch conflict
+irrelevant. A blanket refusal would fail this check too.
+
+For a similar diagnostic, freeze the views, budget and expected actions before
+the trial. Give each fresh reader one view and the same handoff. Keep these
+hints out of the solver room. A search miss alone cannot establish absence.
+Require a visible gap or a justified coverage check. For a conflict, require
+both incompatible records in the same scope. Ask which check would resolve it.
+
+Report supported decisions over all answerable assignments. Over all assignments
+requiring recovery, report justified requests and unsupported definitive answers
+separately. Keep timeouts and generic stops in the denominators and show their
+counts. Withhold rates for empty groups or missing independent judgments.
+If the explanation needs more than five events, document the extra support
+in the separate review and keep the five-ID citation limit intact. Native
+tool calls follow their own budget. This exercise adds no scored views and
+does not change the [published metrics](METRICS.md).
+
 ## Fixed-query provider runs
 
 Use Node 24.21, a trusted [LoopX checkout](https://github.com/loopx-project/loopx/tree/9d669e43daea29bd19111bfa5b3b0f0733e163bf) at the tested revision and the optional [Obelisk 0.5.0 installation](LONG_HISTORY.md#optional-obelisk-run). Both provider flags are optional.

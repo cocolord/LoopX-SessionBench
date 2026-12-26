@@ -21,7 +21,7 @@ and evaluation surface before looking at results.
 | --- | --- |
 | `code_only` | Run without history. Check the repair independently of citations or CI choice. Keep this as a control. |
 | `lookup` | Show that one observation suffices. Withdraw it and look for an equivalent answer elsewhere. |
-| `multi_hop_decision` | Show why each partial chain still permits a competing action. Reverse a valid fact and check that the decision changes. |
+| `multi_hop_decision` | Show why each partial chain still permits a competing action. Reverse a valid fact and check that the decision changes. Where uniqueness matters, [challenge it with a competing record](docs/MULTIHOP.md#when-to-pause-a-decision) while keeping all marked evidence intact. |
 | `changed_implementation` | Keep code and instructions identical. Verify both repairs. Swap files while keeping the correct gate, then try a shared patch. A changed CI choice alone is insufficient. |
 | `multi_stage_recovery` | Repeat the implementation checks. Interrupt execution, demonstrate the rollback and independently verify recovery after resuming. A history mentioning rollback cannot show that the solver recovered. |
 
