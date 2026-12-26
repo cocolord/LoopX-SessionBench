@@ -49,6 +49,12 @@ class Pairing(unittest.TestCase):
                     full=success,
                     regression=success,
                     seconds=45 + n,
+                    setup_seconds=2,
+                    **(
+                        {"index_build": dict(ok=True, ms=42, size=800)}
+                        if arm == "indexed"
+                        else {}
+                    ),
                     protocol=native.PROTOCOL,
                     model="local",
                     effort="high",
@@ -82,6 +88,67 @@ class Pairing(unittest.TestCase):
         self.assertIsNone(partial["candidate_minus_control"]["free"])
         self.assertEqual(partial["arms"]["free"]["observed"], 11)
         self.assertNotIn("paired_success", partial["arms"]["free"])
+
+    def test_index_cost_and_isolation(self):
+        self.plan["product"] = "indexed"
+        self.plan["providers"]["indexed"] = self.plan["providers"].pop("candidate")
+        self.populate("indexed")
+        self.populate("state")
+        report = paired.report(self.root, self.plan)
+        self.assertEqual(report["track"], "persistent")
+        self.assertNotIn("candidate", report["arms"])
+        arm = report["arms"]["indexed"]
+        self.assertEqual(arm["setup_seconds"], 24)
+        self.assertEqual(
+            arm["index_build"], dict(attempts=12, failures=0, ms=504, bytes=9600)
+        )
+        self.assertEqual(arm["charged_seconds"], 582)
+        self.assertEqual(arm["charged_seconds_per_successful_pair"], 291)
+        self.assertEqual(report["candidate_minus_control"]["state"]["ties"], 6)
+        receipt = self.root / "indexed/1/a/v/result"
+        row = json.loads(receipt.read_text())
+        for change in [
+            dict(setup_seconds=-1),
+            dict(setup_seconds=True),
+            dict(setup_seconds=float("nan")),
+            dict(index_build=None),
+            dict(index_build=dict(ok=True, ms=3000, size=1)),
+            dict(index_build=dict(ok=False, ms=10, size=0)),
+            dict(index_build=dict(ok=True, ms=10, size=9 * 1024 * 1024)),
+        ]:
+            receipt.write_text(json.dumps(row | change))
+            with self.assertRaises(ValueError):
+                paired.report(self.root, self.plan)
+        receipt.write_text(
+            json.dumps(
+                row
+                | dict(interface_ok=False, index_build=dict(ok=False, ms=10, size=0))
+            )
+        )
+        arm = paired.report(self.root, self.plan)["arms"]["indexed"]
+        self.assertEqual(arm["index_build"]["failures"], 1)
+        self.assertEqual(arm["charged_seconds"], 582)
+
+    def test_exploratory_results_do_not_yield_lift(self):
+        self.plan["product"] = "augmented"
+        self.plan["providers"]["augmented"] = self.plan["providers"].pop("candidate")
+        self.populate("augmented")
+        self.populate("free")
+        report = paired.report(self.root, self.plan)
+        self.assertEqual(report["track"], "exploratory")
+        self.assertTrue(report["arms"]["augmented"]["available"])
+        self.assertIsNone(report["candidate_minus_control"]["free"])
+        self.populate("candidate")
+        with self.assertRaisesRegex(ValueError, "unassigned"):
+            paired.report(self.root, self.plan)
+
+    def test_native_preparation_is_part_of_setup(self):
+        for arm in ("sess", "obelisk"):
+            row = dict(arm=arm, setup_seconds=7)
+            for t in (None, 8, -1, True):
+                with self.assertRaises(ValueError):
+                    paired.validate_setup(dict(row, provider_setup_seconds=t))
+            paired.validate_setup(dict(row, provider_setup_seconds=6))
 
     def test_reject_drift_and_replay(self):
         self.populate("candidate")
@@ -144,3 +211,46 @@ class Pairing(unittest.TestCase):
                 ids = json.loads((task / "tests/key.json").read_text())["ids"]
                 self.assertEqual([e["seq"] for e in records], sorted(ids))
                 self.assertTrue(all(set(e) == {"text", "seq"} for e in records))
+
+    @unittest.skipUnless(
+        os.getenv("SESSIONBENCH_NATIVE_TASK"), "requires public Docker export"
+    )
+    def test_index_reused_for_queries_and_rebuilt_for_next_solver(self):
+        task = Path(os.environ["SESSIONBENCH_NATIVE_TASK"])
+        module = self.root / "retriever.mjs"
+        module.write_text("""import {readFileSync} from 'node:fs';
+const {build_index, history, index, argv} = JSON.parse(readFileSync(0, 'utf8'));
+if (build_index) {
+  console.log(JSON.stringify({id: crypto.randomUUID(), ids: history.slice(0,9).map(r=>r.seq)}));
+} else {
+  console.log(index.id, index.ids.length, argv.join('|'));
+}""")
+        ids = []
+        for _ in range(2):
+            out = []
+            commands = iter(
+                ["wc -c </input/history.jsonl; recall scan; recall page 2", None]
+            )
+            row = native.run(
+                task, "indexed", module, lambda: next(commands), out.append
+            )
+            paired.validate_setup(row)
+            self.assertTrue(row["interface_ok"])
+            self.assertEqual(row["tool_calls"], 2)
+            size, first, second = out[1]["output"].splitlines()
+            self.assertEqual(int(size), 0)
+            uid, count, arg = first.split()
+            self.assertEqual((count, arg), ("9", "scan"))
+            self.assertEqual(second, uid + " 9 page|2")
+            ids.append(uid)
+        self.assertNotEqual(*ids)
+
+        module.write_text("console.log('not JSON')")
+        commands = iter(["recall query", None])
+        row = native.run(
+            task, "indexed", module, lambda: next(commands), lambda _: None
+        )
+        paired.validate_setup(row)
+        self.assertFalse(row["index_build"]["ok"])
+        self.assertFalse(row["interface_ok"])
+        self.assertEqual(row["tool_errors"], 1)

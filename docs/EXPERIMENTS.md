@@ -15,7 +15,8 @@
 | Native sess | `native.py TASK sess --source LOOPX` | Workbench retrieval API via local sess command | Paired verified delivery |
 | Native Obelisk | `native.py TASK obelisk --source PACKAGE` | Installed CLI including JS queries | Paired verified delivery |
 | Product | `native.py TASK candidate --source MODULE` | Only the submitted recall CLI | [Paired delivery and evidence](AGENTIC_RETRIEVAL_RFC.md) |
-| Augmented | `native.py TASK augmented --source MODULE` | Same CLI plus raw history | Adoption and gain over free search |
+| Indexed product | `native.py TASK indexed --source MODULE` | A fresh index for each view and unrestricted CLI queries | Paired L2 delivery with preparation charged |
+| Augmented | `native.py TASK augmented --source MODULE` | Same CLI plus raw history | Exploratory observations only |
 
 Keep a private run sheet with one preassigned row per family, view, arm and repetition. Freeze source and dependency revisions, image, instructions, model, effort, budgets and randomization seed. Group shared origins per [open evaluation](OPEN_EVALUATION.md). Never pool different series. Keep development families separate from fresh confirmation families. Use another arm for combined raw and native access. Count build time separately.
 
@@ -36,11 +37,58 @@ The operator connects a fresh agent to stdin/stdout only. Give it the first JSON
 
 If the final shell reply contains `final_only`, send one JSON value on its own line within the original deadline. For evidence use an array such as `[2,7,11,15,24]`. For engineering use a gate such as `{"target":"suite","evidence":[2,7,11,15,24]}` against the frozen edits. Send `null` or EOF to keep the latest export. This reply never executes as a script. Report the protocol with costs and scores. Do not pool old `shell-v1` and new `final-only-v2` receipts.
 
-The runner prepares one index before the brief, masks the history for all arms except free, then removes temporary source records. Generated IDs preserve event order for citations. In sess, e23 means event 23. Obelisk uses a UUID lookup. The operator must audit scripts for direct index reads, provider edits and grading interference. These are cooperative experiments, unsuitable for hostile submissions. Use cleared data only.
+The runner prepares sess and Obelisk before the brief. Only free and augmented solvers can read the raw file. Generated IDs preserve event order for citations. In sess, e23 means event 23. Obelisk uses a UUID lookup. The operator must audit scripts for direct index reads, provider edits and grading interference. These are cooperative experiments, unsuitable for hostile submissions. Use cleared data only.
 
 Each engineering arm gets 600 seconds and 40 terminal calls. The evidence arm gets 300 seconds and 20 calls. Both allow 40 seconds and 16,000 returned characters per call. A script can make many native requests. Keep provider limits and redactions. Record terminal calls separately from provider operations. The fixture projects text as user turns, so language, search and access patterns can transfer but real host tool metadata and live sync timing are missing.
 
 Report code regression, priority choice, both together, and both plus exact evidence. Compare state with other arms on the first three. Count a family only when both views succeed. Include failed runs in total cost per success. Record cached and uncached input, output, model time, grading time and any unavailable costs. Report public results as development diagnostics.
+
+## Choose the product before the run
+
+**中文**　先确定实验组，再开始开发和评测。默认轻量组每次查询都从头执行。索引组在每份历史上建一次索引，计入准备时间，切换历史或重复实验时重新构建。探索组允许同时读原文，单独报告。三组都允许 Agent 自定查询、翻页和写脚本，不设 Top 5 检索限制。
+
+Freeze one product per study. Leave `--product` out for the default
+`candidate` or pass the chosen name at freeze time. Use the same name as
+the seventh arm for every round. Comparing different products requires
+separate frozen studies, including fresh controls.
+
+| Product | Track | What persists across calls in a single view |
+| --- | --- | --- |
+| `candidate` | stateless | Only the input history. Start a new module process on each invocation. |
+| `indexed` | persistent | One immutable index built before help or queries. Start a fresh module process on each call. |
+| `augmented` | exploratory | The solver can also script the raw history. Report observed outcomes without candidate-minus-control estimates. |
+
+The indexed arm first calls the submitted module with
+`{history, build_index: true, argv: []}`. Return a JSON object or array
+of at most 8 MiB in five seconds. The worker keeps the output in memory,
+adds it as `index` to each ordinary `{history, argv}` request and discards
+it at teardown. No reuse between views, rounds or families. An invalid
+build fails the interface. The solver can still work on code and its trial
+stays in the denominator. There is no fallback to stateless retrieval.
+For example, an index could map sessions to event IDs.
+
+```js
+if (request.build_index) {
+  const index = Object.create(null);
+  for (const row of request.history) (index[row.session] ??= []).push(row.seq);
+  console.log(JSON.stringify(index));
+} else {
+  // Handle --help and user commands, optionally using request.index.
+}
+```
+
+The index gets the same CPU and memory limits as queries. The build allowance
+is extra work before the common solver deadline. Each query still has five
+seconds and 32 KiB of output. Inspect `setup_seconds` (container start through
+provider readiness and help checks), `solver_seconds` and their sum
+`charged_seconds`. Native provider setup includes projection, installation
+and index preparation. For the indexed product, `index_build` reports
+attempts, failures, elapsed milliseconds and output bytes. Both breakdowns
+are **already inside setup**. Query time is inside solver time. Include
+failed trials when dividing charged seconds by successful pairs. A missing
+pair or zero successes leaves this ratio unavailable. Report builder,
+grading, teardown and operator costs separately. Token tariffs cover model
+usage only. No setup cost is reconstructed for earlier studies.
 
 ## Match L2 controls
 
@@ -63,7 +111,7 @@ python3 paired.py "$study"
 ```
 
 **A live solver trial is paid.** Each round has two views per family for
-each of `state free oracle bm25 sess obelisk candidate`. Three rounds on the
+each of `state free oracle bm25 sess obelisk` and the chosen product. Three rounds on the
 current pilot require 126 independent handoffs. Run the following once per
 assigned tuple, with `view` equal to the relative `family/view` directory.
 The operator keeps all paths, costs and reference keys outside the solver.
@@ -71,7 +119,7 @@ The operator keeps all paths, costs and reference keys outside the solver.
 ```bash
 source_args=()
 case "$arm" in
-  candidate) source_args=(--source "$run/final/submission.mjs") ;;
+  candidate|indexed|augmented) source_args=(--source "$run/final/submission.mjs") ;;
   sess) source_args=(--source "$SESSIONBENCH_LOOPX") ;;
   obelisk) source_args=(--source "$SESSIONBENCH_OBELISK_PACKAGE") ;;
 esac
@@ -89,7 +137,7 @@ cannot certify the behavior of an operator or a remote model alias.
   choose the right CI action. A completed failed attempt counts against
   the arm. Missing receipts make that arm's score and contrasts unavailable.
   Observed tokens, solver seconds and estimated solver costs include failures.
-  Account separately for builds, setup, grading and any unmetered usage.
+  Use the charged time breakdown above for setup and solver work.
 - `candidate_minus_control` reports candidate pass rate minus each control
   rate. A negative oracle contrast means supplying evidence helped. Oracle
   is a diagnostic intervention. It offers no guarantee of success.

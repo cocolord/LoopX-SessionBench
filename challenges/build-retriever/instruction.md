@@ -22,6 +22,11 @@ tables. The history array is chronological with seq, session, kind and text.
   tool sees the history. You receive no official search phrase or handoff here.
   The solver may rewrite queries, run scripts, combine outputs or stop at any
   time. No prescribed number of searches, results or citation candidates.
+* Only for a preassigned indexed L2 experiment, also handle a build request
+  {history, build_index: true, argv: []}. Return a JSON object or array of
+  up to 8 MiB within five seconds. Each command in that view gets the same
+  snapshot as index alongside history and argv. Preparation time counts.
+  Keep ordinary commands usable without an index for the default evaluation.
 * Diagnostic interface: {history, instruction, query} without argv. Print a
   JSON array of up to five distinct integer seq values in relevance order.
   This cheap fixed-query check provides development and checkpoint feedback.
