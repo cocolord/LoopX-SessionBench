@@ -107,13 +107,21 @@ def verify(pack):
 
     public_tasks = set()
     histories = {}
+    evidence_families = {}
+
+    def required(key, gold):
+        # A text lookup can recover all required IDs even after a reorder.
+        return frozenset(key[mark["seq"] - 1] for mark in bench.evidence(gold))
+
     for folder in bench.TASKS.iterdir():
         if folder.is_dir():
             public_tasks.add(folder.name)
-            _, t, h, _ = bench.load(folder.name)
+            _, t, h, gold = bench.load(folder.name)
             if t["family"] in owner:
                 raise ValueError("public family")
-            histories[event_keys(h)] = t["family"]
+            key = event_keys(h)
+            histories[key] = t["family"]
+            evidence_families[required(key, gold)] = t["family"]
 
     tasks = pack / "tasks"
     if tasks.is_symlink() or not tasks.is_dir():
@@ -126,7 +134,7 @@ def verify(pack):
             bind(file)
         if (bench.TASKS / folder.name).exists():
             raise ValueError("public slug")
-        _, t, h, _ = bench.load(folder.name, root=tasks)
+        _, t, h, gold = bench.load(folder.name, root=tasks)
         family = t["family"]
         key = event_keys(h)
         if family not in owner or key in histories:
@@ -136,6 +144,9 @@ def verify(pack):
             for prior, other in histories.items()
         ):
             raise ValueError("single-event variant across families")
+        chain = required(key, gold)
+        if len(chain) >= 2 and evidence_families.setdefault(chain, family) != family:
+            raise ValueError("reused evidence across families")
         histories[key] = family
         seen.add(family)
         rows.append(

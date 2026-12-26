@@ -59,8 +59,15 @@ The pack check compares ordered event texts after collapsing whitespace,
 ignoring task names and session aliases. It rejects copies, even within
 a family. Across families it also rejects a single insertion, deletion or
 replacement if at least two distinct unchanged texts remain. This applies
-between external families and against the public checkout. A shared header
-alone is insufficient. Common templates can still trigger this check.
+between external families and against the public checkout.
+
+The same boundary applies when two histories have the same complete set
+of required event texts, with at least two distinct texts. A lookup built
+from the earlier labels can recover the required IDs after renumbering
+events or rewriting every distractor. The check uses whole events with
+whitespace collapsed, regardless of order. It ignores repeated occurrences
+when comparing sets. A shared header alone does not trigger this rule.
+Common templates can still trigger these checks.
 Inspect the overlap and keep related work together or exclude it. Review
 source lineage independently for translations, rewrites, older public
 versions and histories that share only part of an episode.
