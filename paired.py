@@ -125,7 +125,7 @@ def freeze(
         id=secrets.token_hex(16),
         protocol=native.PROTOCOL,
         product=product,
-        two_layer=two_layer,
+        **({"two_layer": True} if two_layer else {}),
         runtime=runtime(),
         views=views,
         lineages=lineages,

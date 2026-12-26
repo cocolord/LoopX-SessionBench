@@ -283,6 +283,11 @@ console.log(argv[0] === 'second' ? 'next page' : 'ok');""")
                 path.write_text(json.dumps(data | {key: value}))
                 paired.report(self.root, self.plan)
 
+    def test_default_plan_keeps_the_l2_layout(self):
+        self.assertNotIn("two_layer", self.plan)
+        self.assertNotIn("evidence", paired.arms(self.plan))
+        self.assertNotIn("two_layer", paired.report(self.root, self.plan))
+
     def test_only_candidate_studies_can_request_evidence(self):
         for product in ("indexed", "augmented"):
             with (
