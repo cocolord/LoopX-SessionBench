@@ -1,11 +1,24 @@
 import json
+import shutil
 from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
+from unittest.mock import patch
 
 import bench
 import build_retriever as builder
 import private_pack
+
+
+def write_history(folder, texts, **changes):
+    with (folder / "history.jsonl").open("w") as out:
+        for i, text in enumerate(texts, 1):
+            print(
+                json.dumps(dict(seq=i, text=text, session=str(i), kind="note")),
+                file=out,
+            )
+    meta = json.loads((folder / "task.json").read_text())
+    bench.write(folder / "task.json", dict(meta, cutoff=len(texts), **changes))
 
 
 def example(pack):
@@ -36,14 +49,7 @@ def example(pack):
                 control_accept="ask inspector",
             ),
         )
-        with (folder / "history.jsonl").open("w") as f:
-            for i, text in enumerate(
-                ["bridge inspected span " + name, "bridge paint"], 1
-            ):
-                print(
-                    json.dumps(dict(seq=i, kind="note", session=str(i), text=text)),
-                    file=f,
-                )
+        write_history(folder, ["bridge inspected span " + name, "bridge paint"])
     bench.write(pack / "groups.json", plan)
 
 
@@ -83,6 +89,131 @@ class External(unittest.TestCase):
             (folder.parent / "east/history.jsonl").read_bytes()
         )
         with self.assertRaisesRegex(ValueError, "reused history"):
+            private_pack.verify(self.pack)
+
+    def test_public_episode_under_new_names(self):
+        with TemporaryDirectory() as d, patch.object(bench, "TASKS", Path(d)):
+            source = self.pack / "tasks/east"
+            folder = shutil.copytree(source, Path(d) / "original")
+            write_history(
+                folder,
+                ["bridge inspected span east", "bridge paint", "test failed"],
+                family="public",
+            )
+            for suffix, message in [
+                (["test   failed"], "reused history"),
+                (["test passed"], "single-event"),
+                ([], "single-event"),
+                (["retry", "test failed"], "single-event"),
+            ]:
+                with self.subTest(suffix=suffix):
+                    write_history(
+                        source, ["bridge inspected span east", "bridge paint", *suffix]
+                    )
+                    with self.assertRaisesRegex(ValueError, message):
+                        private_pack.verify(self.pack)
+
+    def test_stage_overlap_and_same_family_variants(self):
+        with TemporaryDirectory() as d, patch.object(bench, "TASKS", Path(d)):
+            tasks = self.pack / "tasks"
+            east = ["bridge inspected span east", "bridge paint", "release held"]
+            west = ["bridge inspected span west", "bridge paint", "release held"]
+            write_history(tasks / "east", east)
+            write_history(tasks / "west", west)
+            with self.assertRaisesRegex(ValueError, "single-event"):
+                private_pack.verify(self.pack)
+            extra = shutil.copytree(tasks / "east", tasks / "variant")
+            write_history(extra, west)
+            write_history(
+                tasks / "west",
+                ["bridge inspected span west", "bridge rail", "gate open"],
+            )
+            self.assertEqual(len(private_pack.verify(self.pack)[0]), 3)
+
+    def test_common_boilerplate_does_not_establish_reuse(self):
+        self.assertFalse(private_pack.single_edit(("a", "a", "b"), ("a", "a", "c")))
+        self.assertFalse(private_pack.single_edit(("a", "b"), ("a", "c")))
+
+    def lineage(self):
+        return dict(
+            public={p.name: ["s-31"] for p in bench.TASKS.iterdir() if p.is_dir()},
+            retired=["s-52"],
+            external={"east": ["s-71", "s-72"], "west": ["s-83"]},
+        )
+
+    def test_source_check_and_release_drift(self):
+        manifest = self.pack / "lineage.json"
+        self.assertEqual(
+            private_pack.verify(self.pack)[0][0]["source_check"], "unrecorded"
+        )
+        doc = self.lineage()
+        bench.write(manifest, doc)
+        run = self.pack.parent / "run"
+        builder.init(run, self.pack)
+        row, data, _ = next(builder.cases("checkpoint", self.pack))
+        self.assertEqual(row["source_check"], "declared_disjoint")
+        self.assertNotIn("s-71", json.dumps([row, data]))
+        for file in (run / "workspace").iterdir():
+            self.assertNotIn("s-71", file.read_text())
+        doc["external"]["east"] = ["s-71", "s-73"]
+        bench.write(manifest, doc)
+        for remove in (False, True):
+            if remove:
+                manifest.unlink()
+            with self.assertRaisesRegex(ValueError, "changed benchmark"):
+                builder.submit(
+                    run, "checkpoint", run / "workspace/retriever.mjs", self.pack
+                )
+
+    def test_independent_names_and_text_do_not_erase_exposure(self):
+        doc = self.lineage()
+        # Same format, unrelated reports. Only the operator can link their sources.
+        write_history(
+            self.pack / "tasks/west", ["bridge inspected span clear", "bridge reopened"]
+        )
+        for source in ("s-31", "s-52", "s-72"):
+            doc["external"]["west"] = ["s-83", source]
+            bench.write(self.pack / "lineage.json", doc)
+            with self.assertRaisesRegex(ValueError, "source reused") as caught:
+                private_pack.verify(self.pack)
+            self.assertNotIn(source, str(caught.exception))
+        write_history(
+            self.pack / "tasks/east",
+            ["bridge inspected span east", "bridge paint", "first check"],
+        )
+        extra = shutil.copytree(self.pack / "tasks/east", self.pack / "tasks/retry")
+        write_history(
+            extra, ["bridge inspected span east", "bridge paint", "second check"]
+        )
+        doc["external"]["west"] = ["s-83"]
+        doc["external"]["retry"] = ["s-72"]
+        bench.write(self.pack / "lineage.json", doc)
+        self.assertEqual(len(private_pack.verify(self.pack)[0]), 3)
+
+    def test_invalid_lineage_never_falls_back(self):
+        manifest = self.pack / "lineage.json"
+        doc = self.lineage()
+        rows = [dict(task=x, family=x) for x in ("east", "west")]
+        public = set(doc["public"])
+        for bad in (
+            dict(doc, public={}),
+            dict(doc, external={"east": ["s-71"]}),
+            dict(doc, external=dict(doc["external"], stale=["s-71"])),
+            dict(doc, retired=None),
+            dict(doc, other=[]),
+        ):
+            with self.assertRaises(ValueError):
+                private_pack.check_lineage(json.dumps(bad), public, rows)
+        for ids in ([], "s-71", [True], ["s-01"], ["s-71", "s-71"], ["unknown"]):
+            doc["external"]["east"] = ids
+            with self.assertRaisesRegex(ValueError, "source aliases"):
+                private_pack.check_lineage(json.dumps(doc), public, rows)
+        manifest.write_text('{"public": {}, "public": {}}')
+        with self.assertRaisesRegex(ValueError, "duplicate JSON field"):
+            private_pack.verify(self.pack)
+        manifest.unlink()
+        manifest.symlink_to(self.pack / "missing")
+        with self.assertRaisesRegex(ValueError, "regular data"):
             private_pack.verify(self.pack)
 
     def test_links(self):
