@@ -137,6 +137,36 @@ Do not count repeated solver calls as independent builds. Use a fresh study
 directory per frozen build. Use the same predeclared solver configuration,
 counterbalance order and retain the run sheet with the operator.
 
+### Share one delivery trial across both layers
+
+For a new stateless study, add `--two-layer` when freezing. This adds one
+independent `evidence` trial per view and round. It uses the same frozen
+module as `candidate`, with the checkout hidden and 20 shell calls in 300
+seconds. Run each L2 condition once per view and round, with 40 calls in
+600 seconds. The candidate repair feeds both the L2 comparisons and the
+two-layer report. For three rounds on six views this gives 18 evidence
+and 126 engineering trials. Each live trial can incur multiple paid requests.
+
+These commands only freeze and read a study. Set the same variables as
+for the L2 study below. Use a fresh directory for each independent build.
+
+```bash
+python3 paired.py "$study" --freeze "$groups" --exports "$exports" --run "$run" \
+  --rounds 3 --two-layer --sess "$SESSIONBENCH_LOOPX" --obelisk "$SESSIONBENCH_OBELISK_PACKAGE"
+python3 paired.py "$study" --exports "$exports"
+```
+
+For live trials use the per-arm command below, including `--study` and
+`--round` for both layers. Include `evidence` in the schedule. Report with
+the original exports so the operator can check the frozen view, fixtures
+and evidence keys. The `two_layer` summary stays null until all evidence
+and candidate receipts are present. Each complete arm still reports its own
+results. Missing controls leave the corresponding contrasts unavailable.
+Sum observed charges once under `arms`. Retain interrupted attempts and
+investigate missing costs. Never relabel historical receipts to populate a study.
+
+### Run L2 comparisons alone
+
 The following setup and report commands are offline. Set `exports` to the
 trusted Docker exports, `run` to the sealed builder directory, `study` to a
 new private path and `groups` to the JSON file. Optionally add `--rates MISS
@@ -157,7 +187,7 @@ The operator keeps all paths, costs and reference keys outside the solver.
 ```bash
 source_args=()
 case "$arm" in
-  candidate|indexed|augmented) source_args=(--source "$run/final/submission.mjs") ;;
+  evidence|candidate|indexed|augmented) source_args=(--source "$run/final/submission.mjs") ;;
   sess) source_args=(--source "$SESSIONBENCH_LOOPX") ;;
   obelisk) source_args=(--source "$SESSIONBENCH_OBELISK_PACKAGE") ;;
 esac
