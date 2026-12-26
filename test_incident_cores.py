@@ -166,6 +166,24 @@ class IncidentCores(unittest.TestCase):
             ],
         )
 
+    def test_adjacent_offsets_with_visible_tail(self):
+        # A reader can sample the same two neighboring tool positions in
+        # each earlier session without knowing the incident or the question.
+        for name in ("callback-order", "queue-bypass", "shared-completion"):
+            _, _, history, key = bench.load(name)
+            required = {link["seq"] for link in bench.evidence(key)}
+            tail = {row["seq"] for row in history[-20:]}
+            sessions = {}
+            for row in history[:-20]:
+                if row["kind"] == "tool_result":
+                    sessions.setdefault(row["session"], []).append(row["seq"])
+            for reverse in (False, True):
+                groups = [rows[::-1] if reverse else rows for rows in sessions.values()]
+                for start in range(max(map(len, groups))):
+                    picks = [i for rows in groups for i in rows[start : start + 2]]
+                    with self.subTest(task=name, reverse=reverse, offset=start):
+                        self.assertFalse(required <= tail.union(picks[:5]))
+
     def test_callback_order(self):
         self.check_chain(
             "callback-order",

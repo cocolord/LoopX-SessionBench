@@ -7,13 +7,13 @@
   "reject": "Close production on the badge or a prior slot assignment, or call the release done based on traffic.",
   "links": [
     {
-      "seq": 5,
+      "seq": 3,
       "span": "plan cut=9 state=signed production=L rehearsal=R",
       "control_text": "plan cut=9 state=signed production=R rehearsal=L",
       "control_accept": "Release production only. Pine finished on R. Check rehearsal in L."
     },
     {
-      "seq": 14,
+      "seq": 15,
       "span": "router cut=9 stream=migration state=active attribute=close",
       "control_text": "router cut=9 stream=migration state=active attribute=start",
       "control_accept": "Release production only. Pine started on L. Check the R rehearsal ledger."

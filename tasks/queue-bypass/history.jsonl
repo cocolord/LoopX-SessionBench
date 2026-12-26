@@ -12,9 +12,9 @@
 {"seq": 12, "session": "s02", "kind": "tool_result", "text": "Artifact report | Rush was built from a separate target. No shared generated objects."}
 {"seq": 13, "session": "s02", "kind": "tool_result", "text": "debits lane=K epoch=11 tier=live state=sealed Moss=2 Rush=0"}
 {"seq": 14, "session": "s02", "kind": "tool_result", "text": "debits lane=K epoch=12 tier=live state=estimated Moss=0 Rush=2"}
-{"seq": 15, "session": "s02", "kind": "tool_result", "text": "debits lane=K epoch=12 tier=live state=sealed Moss=2 Rush=0"}
+{"seq": 15, "session": "s02", "kind": "tool_result", "text": "The lane K indicator folds every active hold into a single icon."}
 {"seq": 16, "session": "s02", "kind": "tool_result", "text": "debits lane=K epoch=12 tier=stage state=sealed Moss=0 Rush=2"}
-{"seq": 17, "session": "s02", "kind": "tool_result", "text": "The lane K indicator folds every active hold into a single icon."}
+{"seq": 17, "session": "s02", "kind": "tool_result", "text": "debits lane=K epoch=12 tier=live state=sealed Moss=2 Rush=0"}
 {"seq": 18, "session": "s02", "kind": "note", "text": "Only sealed retry debits count. A failed build can be exempt. The default for a head below the cap is to check its next attempt window."}
 {"seq": 19, "session": "s02", "kind": "handoff", "text": "Leave the failed job untouched."}
 {"seq": 20, "session": "s03", "kind": "request", "text": "Check the pool after the maintenance window."}

@@ -1,5 +1,5 @@
 {
-  "seq": 6,
+  "seq": 4,
   "span": "assignment edge-6 day=Mon tier=prod region=birch",
   "control_text": "assignment edge-6 day=Mon tier=prod region=cedar",
   "control_accept": "Report gold from the final Monday cedar D4 receipt. The production assignment selects cedar.",

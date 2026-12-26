@@ -1,9 +1,9 @@
 {"seq": 1, "session": "s01", "kind": "request", "text": "Reconstruct the final upstream without sending another probe."}
 {"seq": 2, "session": "s01", "kind": "tool_result", "text": "assignment edge-6 day=Sun tier=prod region=birch"}
 {"seq": 3, "session": "s01", "kind": "tool_result", "text": "assignment edge-6 day=Mon tier=preview region=cedar"}
-{"seq": 4, "session": "s01", "kind": "tool_result", "text": "assignment edge-4 day=Mon tier=prod region=birch"}
+{"seq": 4, "session": "s01", "kind": "tool_result", "text": "assignment edge-6 day=Mon tier=prod region=birch"}
 {"seq": 5, "session": "s01", "kind": "tool_result", "text": "assignment edge-6 day=Mon tier=prod-draft region=cedar"}
-{"seq": 6, "session": "s01", "kind": "tool_result", "text": "assignment edge-6 day=Mon tier=prod region=birch"}
+{"seq": 6, "session": "s01", "kind": "tool_result", "text": "assignment edge-4 day=Mon tier=prod region=birch"}
 {"seq": 7, "session": "s01", "kind": "tool_result", "text": "assignment edge-6 day=Tue tier=prod region=cedar"}
 {"seq": 8, "session": "s01", "kind": "note", "text": "The draft failed validation. Read the signed production assignment at the Monday fence. A region can serve more than one deployment."}
 {"seq": 9, "session": "s02", "kind": "request", "text": "Reproduce the widget in a browser without flushing production state."}

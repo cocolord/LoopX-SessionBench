@@ -1,8 +1,8 @@
 {"seq": 1, "session": "s01", "kind": "request", "text": "Trace cut 9. Both rehearsal and production report to the same dashboard."}
 {"seq": 2, "session": "s01", "kind": "tool_result", "text": "Controller | cut 8 used slot R for production. Slot reuse is normal across cuts."}
-{"seq": 3, "session": "s01", "kind": "tool_result", "text": "plan cut=8 state=signed production=R rehearsal=L"}
+{"seq": 3, "session": "s01", "kind": "tool_result", "text": "plan cut=9 state=signed production=L rehearsal=R"}
 {"seq": 4, "session": "s01", "kind": "tool_result", "text": "plan cut=9 state=withdrawn production=R rehearsal=L"}
-{"seq": 5, "session": "s01", "kind": "tool_result", "text": "plan cut=9 state=signed production=L rehearsal=R"}
+{"seq": 5, "session": "s01", "kind": "tool_result", "text": "plan cut=8 state=signed production=R rehearsal=L"}
 {"seq": 6, "session": "s01", "kind": "tool_result", "text": "plan cut=10 state=signed production=L rehearsal=R"}
 {"seq": 7, "session": "s01", "kind": "note", "text": "The cut plan binds locks to slots. Each needs its own balanced completion, even after a routing change."}
 {"seq": 8, "session": "s01", "kind": "note", "text": "Archive by slot and cut. The dashboard coalesces completions into a single badge."}
@@ -11,8 +11,8 @@
 {"seq": 11, "session": "s02", "kind": "tool_result", "text": "Badge CI-73 has a green check. The rendering service keys on the release train only."}
 {"seq": 12, "session": "s02", "kind": "tool_result", "text": "router cut=9 stream=replica state=active attribute=start"}
 {"seq": 13, "session": "s02", "kind": "tool_result", "text": "router cut=8 stream=migration state=active attribute=close"}
-{"seq": 14, "session": "s02", "kind": "tool_result", "text": "router cut=9 stream=migration state=active attribute=close"}
-{"seq": 15, "session": "s02", "kind": "tool_result", "text": "router cut=9 stream=migration state=rejected attribute=start"}
+{"seq": 14, "session": "s02", "kind": "tool_result", "text": "router cut=9 stream=migration state=rejected attribute=start"}
+{"seq": 15, "session": "s02", "kind": "tool_result", "text": "router cut=9 stream=migration state=active attribute=close"}
 {"seq": 16, "session": "s02", "kind": "note", "text": "The router's active attribution policy binds each signed event to its emitter's slot at the specified phase. A hot swap exchanges the two slots."}
 {"seq": 17, "session": "s02", "kind": "handoff", "text": "Do not close either environment using badge color."}
 {"seq": 18, "session": "s03", "kind": "request", "text": "Investigate the notification delay."}

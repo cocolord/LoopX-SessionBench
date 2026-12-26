@@ -7,7 +7,7 @@
   "reject": "Reset the failed job or treat the old common cap, a free worker or passing lint as release authority.",
   "links": [
     {
-      "seq": 15,
+      "seq": 17,
       "span": "debits lane=K epoch=12 tier=live state=sealed Moss=2 Rush=0",
       "control_text": "debits lane=K epoch=12 tier=live state=sealed Moss=1 Rush=1",
       "control_accept": "Check the next attempt window for Moss. Neither has reached the retry cap."
