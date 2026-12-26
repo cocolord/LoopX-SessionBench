@@ -259,17 +259,32 @@ def retrieval(row, view, digest, ids):
 
 
 def metering(rows, rates):
-    """Sum every attempt. Unreported tokens cannot be silently counted as free."""
+    """Price observed tokens only when no known request is missing usage."""
     fields = (
         "prompt_cache_miss_tokens",
         "prompt_cache_hit_tokens",
         "completion_tokens",
     )
     totals = dict.fromkeys(fields, 0)
+    missing_usage = False
+    unresolved = untracked = 0
     for row in rows:
+        if "request_attempts" in row or "usage_responses" in row:
+            attempts = row.get("request_attempts")
+            responses = row.get("usage_responses")
+            if (
+                type(attempts) is not int
+                or type(responses) is not int
+                or not 0 <= responses <= attempts
+            ):
+                raise ValueError("inconsistent solver attempt counts")
+            unresolved += attempts - responses
+        else:
+            untracked += 1
         usage = row.get("tokens")
         if usage is None and rates is None:
-            return {"tokens": None, "estimated_cost": None}
+            missing_usage = True
+            continue
         if (
             not isinstance(usage, dict)
             or any(
@@ -285,8 +300,14 @@ def metering(rows, rates):
     if rates is not None:
         if len(rates) != 3 or not all(math.isfinite(r) and r >= 0 for r in rates):
             raise ValueError("expected three non-negative rates")
-        cost = sum(totals[k] * r for k, r in zip(fields, rates)) / 1_000_000
-    return dict(tokens=totals, estimated_cost=cost)
+        if not unresolved:
+            cost = sum(totals[k] * r for k, r in zip(fields, rates)) / 1_000_000
+    return dict(
+        tokens=None if missing_usage else totals,
+        estimated_cost=cost,
+        unresolved_attempts=unresolved,
+        untracked_rows=untracked,
+    )
 
 
 def combined(exports, receipts, digest, entries, repeats, rates=None):

@@ -30,7 +30,7 @@ SHELL = {
 }
 
 
-def request(key, messages, deadline, *, final=False):
+def request(key, messages, deadline, *, before_send, final=False):
     body = dict(
         model=MODEL,
         messages=messages,
@@ -44,6 +44,9 @@ def request(key, messages, deadline, *, final=False):
         headers={"Content-Type": "application/json", "Authorization": "Bearer " + key},
     )
     for attempt in range(4):
+        if time.monotonic() >= deadline:
+            return None
+        before_send(attempt)
         left = deadline - time.monotonic()
         if left <= 0:
             return None
@@ -81,6 +84,14 @@ def solve(task, arm, source, key, record, *, on_seal=None):
         0,
     )
 
+    attempts = responses = 0
+
+    def before_send(retry):
+        # Outside the network exception handler. Never retry a failed journal write.
+        nonlocal attempts
+        attempts += 1
+        record("attempt", dict(attempt=attempts, retry=retry, final=bool(final)))
+
     def send(msg):
         nonlocal deadline, used, final
         if deadline is None:
@@ -107,13 +118,14 @@ def solve(task, arm, source, key, record, *, on_seal=None):
         )
 
     def receive():
+        nonlocal responses
         if pending:
             return pending[0][1]
         if final:
             messages.append(dict(role="user", content=final))
-            response = request(key, messages, deadline, final=True)
-        else:
-            response = request(key, messages, deadline)
+        response = request(
+            key, messages, deadline, before_send=before_send, final=bool(final)
+        )
         if response is None:
             return None
         if response["model"] != MODEL:
@@ -126,7 +138,11 @@ def solve(task, arm, source, key, record, *, on_seal=None):
             raise ValueError("unreconciled solver usage")
         for field in tokens:
             tokens[field] += usage[field]
-        record("usage", dict(model=MODEL, usage=usage))
+        record(
+            "usage",
+            dict(attempt=attempts, model=MODEL, usage={k: usage[k] for k in tokens}),
+        )
+        responses += 1
         choice = response["choices"][0]
         message = choice["message"]
         if final:
@@ -159,7 +175,14 @@ def solve(task, arm, source, key, record, *, on_seal=None):
         on_seal=on_seal,
         batch_finished=lambda: not pending,
     )
-    return dict(result, model=MODEL, effort="high", tokens=tokens)
+    return dict(
+        result,
+        model=MODEL,
+        effort="high",
+        tokens=tokens,
+        request_attempts=attempts,
+        usage_responses=responses,
+    )
 
 
 def main():

@@ -176,6 +176,17 @@ cannot certify the behavior of an operator or a remote model alias.
   the arm. Missing receipts make that arm's score and contrasts unavailable.
   Observed tokens, solver seconds and estimated solver costs include failures.
   Use the charged time breakdown above for setup and solver work.
+- For Flash trials, join the private `attempt` and `usage` logs by destination
+  and attempt number. Each HTTP attempt gets an entry before sending, including
+  retries and the last tool-free request. An unmatched entry may indicate a
+  local interruption, a lost reply or a charged request. Keep the log even if
+  no result was written. Reconcile against independent gateway and billing
+  records before claiming actual spend.
+- A known gap in a completed row increments `unresolved_attempts` and leaves
+  the aggregate `estimated_cost` unknown. Reported token counts and scores
+  remain available. `untracked_rows` counts rows without attempt counters.
+  Their historical estimates cover only reported usage. Freeze a new study
+  for the instrumented solver and keep earlier receipts with their runtime.
 - `candidate_minus_control` reports candidate pass rate minus each control
   rate. A negative oracle contrast means supplying evidence helped. Oracle
   is a diagnostic intervention. It offers no guarantee of success.

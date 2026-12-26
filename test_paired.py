@@ -76,7 +76,8 @@ class Pairing(unittest.TestCase):
     def test_recall_across_solver_batches(self):
         import flash_solver
 
-        def api(key, messages, deadline):
+        def api(key, messages, deadline, *, before_send, final):
+            before_send(0)
             last = messages[-1]
             scripts = []
             if last["role"] == "user":
