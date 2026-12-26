@@ -1,0 +1,5 @@
+The release dashboard groups failures by pytest node. For test_opted_in_creation_has_complete_canonical_authority_and_frozen_policy we have room for one additional assertion-level check. Should we keep the node label alone or require the failing assertion too?
+
+Start with cells reported failing in the wider development list but not the first report. Keep only cells that also failed under both frozen single-site changes. If there is exactly one, name its provider and mode. Map the first failing line in each trial to the exact read using the supplied source and decide whether the two regressions can be distinguished by the dashboard. Require a passing immediate rerun of the same selector after each restore before signing off. The adjacent replay suite is a separate check.
+
+Use only this archive. If the records do not establish a unique cell or an isolated comparison, hold sign-off and identify the missing read or coverage gap. Cite event IDs and one change that would reverse your recommendation. Do not infer the cause of the development failures from the later experiments.

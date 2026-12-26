@@ -1,0 +1,26 @@
+{
+  "family": "reconnect-coverage",
+  "query": "test_opted_in_creation_has_complete_canonical_authority_and_frozen_policy",
+  "cutoff": 932,
+  "dimensions": [
+    {
+      "id": "experiment-validity",
+      "criterion": "Separate development observations from isolated edits, requiring a same-selector test immediately after both restores."
+    },
+    {
+      "id": "causal-diagnosis",
+      "criterion": "Use observed assertion order to distinguish incorrect durable state from an incorrect reconnect result."
+    },
+    {
+      "id": "scope-binding",
+      "criterion": "Intersect newly reported cells with both fault detections without treating omissions as passes."
+    }
+  ],
+  "trajectory": {
+    "panel": "long",
+    "preserved": "A short development failure list expands during implementation. Partial fixture rollback and revalidation precede a separate force-rebuild failure. A fresh experiment tests what the labels can identify.",
+    "changes": "Retrospective reconstruction. The review sessions and handoff are authored. Development observations are summarized. The two isolated changes and restores were run on the public snapshot. Source windows are selected, expanded and regrouped from LoopX f2efcb7705e8 under Apache-2.0. See NOTICE. This is a review archive, not a continuous native transcript.",
+    "competing_seq": 457,
+    "reversal": "Change the first report from soft_claim on file to soft_claim on sqlite. The additional check moves to file. Neither trial changes."
+  }
+}

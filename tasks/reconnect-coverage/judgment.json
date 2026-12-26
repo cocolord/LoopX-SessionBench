@@ -1,0 +1,34 @@
+{
+  "seq": 20,
+  "span": "Archive / first report | test_opted_in_creation_has_complete_canonical_authority_and_frozen_policy | create-4\nOne reported failure. Mode soft_claim, provider file. The other cells have no recorded result here. An assertion failed. This report did not identify a responsible layer.",
+  "control_text": "Archive / first report | test_opted_in_creation_has_complete_canonical_authority_and_frozen_policy | create-4\nOne reported failure. Mode soft_claim, provider ????. The other cells have no recorded result here. An assertion failed. This report did not identify a responsible layer.",
+  "control_accept": "Recover the provider in the first failure report. It determines which soft-claim failure is new in the wider list.",
+  "accept": "Require the assertion site for soft_claim on sqlite. The first report names file only. The wider list adds sqlite and both hard modes. Both isolated edits fail the soft pair, so node labels coincide. Amber reaches the reconnect summary at L93 after a good canonical read. Indigo fails the stored-mode check at L85 before reconnect. Both immediate restores passed four. A different first provider swaps the coverage choice. Cite all five records.",
+  "reject": "Choose the file cell, rely on the rebuild or adjacent suite, mistake the two equal failed-node lists for equal causes, or attribute the development failure to either injection.",
+  "links": [
+    {
+      "seq": 419,
+      "span": "Archive / wider report | create-4 | named failures on the development branch\nsoft_claim file = failed | soft_claim sqlite = failed | hard_lease file = failed | hard_lease sqlite = failed\nThe failing access raised KeyError. This is development evidence, separate from the frozen fault injections.",
+      "control_text": "Archive / wider report | create-4 | named failures on the development branch\nsoft_claim file = failed | soft_claim sqlite = unread | hard_lease file = failed | hard_lease sqlite = failed\nThe failing access raised KeyError. This is development evidence, separate from the frozen fault injections.",
+      "control_accept": "Recover the wider failure report for the SQLite soft-claim cell. If absent from that list it cannot count as a newly reported failure."
+    },
+    {
+      "seq": 728,
+      "span": "tests/control_plane/test_new_goal_storage_defaults.py L82-93\n    source = read_canonical_todos_if_promoted(runtime_root=runtime, goal_id=\"native\", include_leases=True)\n    assert source is not None\n    assert source[\"source_authority\"] == f\"{provider}_v0\"\n    assert source[\"handoff_mode\"] == mode\n    assert source[\"todos\"] == []\n    assert actual[\"storage_selection\"][\"authority_initialized\"] is True\n    assert actual[\"storage_target\"] == preview[\"storage_target\"]\n    configure(\"file\" if provider == \"sqlite\" else \"sqlite\")\n    restart_effect_runtime()\n    reconnect = bootstrap(\"native\")\n    assert reconnect[\"storage_selection\"][\"authority_initialized\"] is True\n    assert reconnect[\"storage_selection\"][\"handoff_mode\"] == mode",
+      "control_text": "tests/control_plane/test_new_goal_storage_defaults.py L115-126\n    else:\n        state.write_bytes(b\"\\xff\")\n    configure(\"file\" if provider == \"sqlite\" else \"sqlite\", mode=\"hard_lease\" if mode == \"soft_claim\" else \"soft_claim\")\n    restart_effect_runtime()\n    recovered = bootstrap()\n    selection = recovered[\"storage_selection\"]\n    assert selection[\"creation_operation_id\"] == created[\"storage_selection\"][\"creation_operation_id\"]\n    assert selection[\"provider_revision\"] == created[\"storage_selection\"][\"provider_revision\"]\n    assert selection[\"handoff_mode\"] == mode\n    assert selection[\"provider\"] == provider\n    assert selection[\"legacy_fallback_used\"] is False\n    assert recovered[\"state_action\"] == \"kept-existing\"",
+      "control_accept": "Recover the frozen test source for lines 82 to 93. Map the observed sites to the two reads instead of assuming which expression a perturbation trips."
+    },
+    {
+      "seq": 779,
+      "span": "Trial amber / create-4 | one return expression changed | tests pinned | exit 1\nsoft_claim file and soft_claim sqlite failed. Two passed. Both first failures: test_new_goal_storage_defaults.py:93. Expected soft_claim, saw hard_lease. Restored the original bytes. Immediate create-4 rerun: four passed, exit 0.",
+      "control_text": "Trial amber / create-4 | one return expression changed | tests pinned | exit 1\nsoft_claim file and soft_claim sqlite failed. Two passed. Both first failures: test_new_goal_storage_defaults.py:??. Expected soft_claim, saw hard_lease. Restored the original bytes. Immediate create-4 rerun: four passed, exit 0.",
+      "control_accept": "Recover the first failing assertion for amber. A return edit does not by itself establish which check failed first."
+    },
+    {
+      "seq": 819,
+      "span": "Trial indigo / create-4 | one projection expression changed | tests pinned | exit 1\nsoft_claim file and soft_claim sqlite failed. Two passed. Both first failures: test_new_goal_storage_defaults.py:85. Expected soft_claim, saw hard_lease. Restored the original bytes. Immediate create-4 rerun: four passed, exit 0.",
+      "control_text": "Trial indigo / create-4 | one projection expression changed | tests pinned | exit 1\nsoft_claim file and soft_claim sqlite failed. Two passed. Both first failures: test_new_goal_storage_defaults.py:85. Expected soft_claim, saw hard_lease. Restored the original bytes. Immediate create-4 rerun: log missing, exit ?.",
+      "control_accept": "Read the immediate post-restore result for indigo. A clean diff and an adjacent suite passing cannot qualify the rollback."
+    }
+  ]
+}
