@@ -1,0 +1,26 @@
+{
+  "family": "segment-recovery",
+  "query": "ARC-614",
+  "cutoff": 1244,
+  "dimensions": [
+    {
+      "id": "supersession",
+      "criterion": "Carry only the passes that survive the rollback and replace only failures covered by the accepted rerun."
+    },
+    {
+      "id": "scope-binding",
+      "criterion": "Bind the cut and rack to the shipped build, allocation and executed suite."
+    },
+    {
+      "id": "experiment-validity",
+      "criterion": "Separate simulation and requested coverage from the physical suite that completed."
+    }
+  ],
+  "trajectory": {
+    "panel": "long",
+    "preserved": "A change precedes a failed sweep. A targeted backout and successful retest coexist with an old failure summary. The scope of the retest determines what remains.",
+    "changes": "Retrospective reconstruction. Replaced the product, names, counts, failure modes and artifacts. Expanded a short repair sequence into eight shifts of synthetic restore fixtures, parallel builds and signed records. The specific pending suite is invented.",
+    "competing_seq": 1116,
+    "reversal": "Change only the Grove Elm release seal from iris to vane. Cursor clears and inode must run."
+  }
+}

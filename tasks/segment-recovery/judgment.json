@@ -1,0 +1,34 @@
+{
+  "seq": 36,
+  "span": "Cut register / ARC-614 / stable / west / revision 8 signed. Rack pair Flint and Grove. Route = Grove. Row replaces the revision 7 assignment. More than one package can take a rack.",
+  "control_text": "Cut register / ARC-614 / stable / west / revision 8 signed. Rack pair Flint and Grove. Route = blank. Row replaces the revision 7 assignment. More than one package can take a rack.",
+  "control_accept": "Retrieve the west stable cut 8 route for ARC-614. Flint and Grove leave different suites outstanding. The earlier route cannot substitute.",
+  "accept": "Run cursor on Grove Elm. Cut 8 supersedes Flint. Inode and cursor failed. The signed backout kept digest green. Only iris counts. Its left bay ran inode. A seal for vane instead would leave inode. Cite all five records.",
+  "reject": "Run inode from the stale red gate, treat all requested suites as covered, rely on the rehearsal, use cut 7 or ship on lab results.",
+  "links": [
+    {
+      "seq": 262,
+      "span": "Gate scan / Grove / before backout / signed sweep. Restore suites inode, cursor and digest all ran. Red pair = inode and cursor. Remaining suite green. Exit 1. Full inventory.",
+      "control_text": "Gate scan / Grove / before backout / signed sweep. Restore suites inode, cursor and digest all ran. Red pair = inode and unread. Remaining suite green. Exit 1. Full inventory.",
+      "control_accept": "Read the signed Grove failure inventory before the backout. A second failure in digest instead of cursor would move the remaining slot."
+    },
+    {
+      "seq": 513,
+      "span": "Builder / Grove / countersigned rollback. Removed speculative footer writes. Kept block checks. Eligible artifacts Elm and Oak. Shipped = Elm. Carry previous greens. Keep previous reds open until covered.",
+      "control_text": "Builder / Grove / countersigned rollback. Removed speculative footer writes. Kept block checks. Eligible artifacts Elm and Oak. Shipped = NIL. Carry previous greens. Keep previous reds open until covered.",
+      "control_accept": "Recover the signed Grove artifact after rollback. Oak has a different accepted rerun. Lab builds alone cannot identify the shipped artifact."
+    },
+    {
+      "seq": 741,
+      "span": "Rig allocation / Grove / Elm / two completed reruns. Runs vane and iris use the same media. Release seal = iris. The other run is diagnostic. No other reruns accepted.",
+      "control_text": "Rig allocation / Grove / Elm / two completed reruns. Runs vane and iris use the same media. Release seal = lost. The other run is diagnostic. No other reruns accepted.",
+      "control_accept": "Recover the Elm release allocation on Grove. Both receipts are green for different suites, but only the allocated one counts."
+    },
+    {
+      "seq": 994,
+      "span": "Rig slip / iris / signed | bay L inode, bay R cursor | latch L | single suite complete, all shards passed. Other bay deferred.",
+      "control_text": "Sim ARC-641 / Birch / Ash | compact census/inode/detach | old page -> first..last output block at 512 B | 436->0..0 437->0..1 438->1..2 439->2..3 440->3..4 441->4..5 442->5..6 | packed 7 blocks | original byte count 3367 | no holes || Rig slip / iris / signed | bay L inode, bay R cursor | latch ? | single suite complete, all shards passed. Other bay deferred.",
+      "control_accept": "Read the signed latch for iris. Both bays were loaded and either one could account for the green result."
+    }
+  ]
+}
