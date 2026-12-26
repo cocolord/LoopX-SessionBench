@@ -4,6 +4,7 @@ import argparse
 from collections import Counter, defaultdict
 import hashlib
 import json
+import math
 from pathlib import Path
 import secrets
 from statistics import mean
@@ -14,7 +15,14 @@ import autonomous
 import native
 
 CONTROLS = ("state", "free", "oracle", "bm25", "sess", "obelisk")
-ARMS = (*CONTROLS, "candidate")
+TRACKS = {"candidate": "stateless", "indexed": "persistent", "augmented": "exploratory"}
+
+
+def arms(plan):
+    product = plan.get("product")
+    if product not in TRACKS:
+        raise ValueError("unknown study product")
+    return (*CONTROLS, product)
 
 
 def digest(root, paths):
@@ -49,7 +57,7 @@ def provider(arm, source):
         ).strip()
     if arm == "obelisk":
         return digest(source, (p for p in source.rglob("*") if p.is_file()))
-    if arm == "candidate":
+    if arm in TRACKS:
         return hashlib.sha256(autonomous.snapshot(source)).hexdigest()
     return None
 
@@ -71,7 +79,20 @@ def runtime():
     return digest(native.ROOT, [native.ROOT / p for p in paths])
 
 
-def freeze(exports, run, lineages, repeats, model, effort, rates, sources):
+def freeze(
+    exports,
+    run,
+    lineages,
+    repeats,
+    model,
+    effort,
+    rates,
+    sources,
+    *,
+    product="candidate",
+):
+    if product not in TRACKS or set(sources) - {"sess", "obelisk"}:
+        raise ValueError("invalid product or provider")
     views = {}
     for family, name, view in acceptance.panel(exports):
         views[f"{family}/{name}"] = dict(
@@ -90,6 +111,7 @@ def freeze(exports, run, lineages, repeats, model, effort, rates, sources):
     return dict(
         id=secrets.token_hex(16),
         protocol=native.PROTOCOL,
+        product=product,
         runtime=runtime(),
         views=views,
         lineages=lineages,
@@ -98,7 +120,7 @@ def freeze(exports, run, lineages, repeats, model, effort, rates, sources):
         effort=effort,
         rates=rates,
         providers={
-            "candidate": acceptance.frozen(run),
+            product: acceptance.frozen(run),
             **{
                 arm: provider(arm, path)
                 for arm, path in sources.items()
@@ -121,7 +143,7 @@ def admit(root, number, task, arm, source, dest, model, effort):
     plan = acceptance.load(root / "study.json")
     key = f"{task.parent.name}/{task.name}"
     if (
-        arm not in ARMS
+        arm not in arms(plan)
         or plan["protocol"] != native.PROTOCOL
         or runtime() != plan["runtime"]
         or (model, effort) != (plan["model"], plan["effort"])
@@ -129,7 +151,7 @@ def admit(root, number, task, arm, source, dest, model, effort):
         or key not in plan["views"]
         or fixture(task) != plan["views"][key]["fixture"]
         or (
-            arm in ("candidate", "sess", "obelisk")
+            arm in (plan["product"], "sess", "obelisk")
             and (not source or provider(arm, source) != plan["providers"].get(arm))
         )
     ):
@@ -166,13 +188,72 @@ def difference(scores, control, lineages):
     )
 
 
+def validate_setup(row):
+    setup = row.get("setup_seconds")
+    if type(setup) not in (float, int) or not math.isfinite(setup) or setup < 0:
+        raise ValueError("missing or invalid setup charge")
+    if row["arm"] in ("sess", "obelisk"):
+        duration = row.get("provider_setup_seconds")
+        if type(duration) not in (int, float) or not 0 <= duration <= setup:
+            raise ValueError("invalid native provider setup")
+    if row["arm"] != "indexed":
+        if "index_build" in row:
+            raise ValueError("unexpected index")
+        return
+    build = row.get("index_build")
+    if (
+        not isinstance(build, dict)
+        or set(build) != {"ok", "ms", "size"}
+        or type(build["ok"]) is not bool
+        or any(type(build[k]) is not int or build[k] < 0 for k in ("size", "ms"))
+        or build["ms"] > setup * 1000 + 1
+        or (build["ok"] and not 0 < build["size"] <= 8 * 1024 * 1024)
+        or (not build["ok"] and row["interface_ok"])
+    ):
+        raise ValueError("invalid index build receipt")
+
+
+def recall_activity(row):
+    """Count windows with non-help attempts, without inferring search intent."""
+    samples = row.get("recall_samples")
+    if samples is None:
+        return "unobserved"
+    elapsed = row.get("sampling_seconds")
+    if type(elapsed) not in (float, int) or not 0 <= elapsed <= row["seconds"]:
+        raise ValueError("invalid recall sampling time")
+    attempts = row["recall_attempts"]
+    calls = row["tool_calls"]
+    if (
+        not isinstance(samples, list)
+        or len(samples) > row["calls"]
+        or type(attempts) is not int
+        or type(calls) is not int
+        or not 0 <= attempts <= calls
+    ):
+        raise ValueError("invalid recall counts")
+    previous = windows = 0
+    for count in samples:
+        if count is None:
+            continue
+        if type(count) is not int or not previous <= count <= attempts:
+            raise ValueError("invalid recall sample")
+        windows += count > previous
+        previous = count
+    if None in samples or previous != attempts or (not samples and row["calls"]):
+        return "incomplete"
+    if not attempts:
+        return "help_only" if calls else "unused"
+    return "multiple_batches" if windows > 1 else "one_batch"
+
+
 def report(root, plan):
     """Absent controls stay unknown. Partial panels cannot yield a point estimate."""
     if plan["protocol"] != native.PROTOCOL or plan["runtime"] != runtime():
         raise ValueError("score with the frozen protocol and checkout")
+    product = plan["product"]
     expected = {
         root / arm / str(n) / key / "result": (arm, n, key)
-        for arm in ARMS
+        for arm in arms(plan)
         for n in range(1, plan["repeats"] + 1)
         for key in plan["views"]
     }
@@ -181,7 +262,7 @@ def report(root, plan):
     results = {}
     scores = {}
     seen = set()
-    for arm in ARMS:
+    for arm in arms(plan):
         groups = defaultdict(list)
         rows = []
         for path, (lane, n, key) in expected.items():
@@ -196,14 +277,12 @@ def report(root, plan):
                 or row["effort"] != plan["effort"]
                 or type(row["round"]) is not int
                 or any(row[k] != v for k, v in binding(plan, n).items())
-                or (arm == "candidate" and row["sha256"] != plan["providers"][arm])
+                or (arm == product and row["sha256"] != plan["providers"][arm])
                 or (arm in ("sess", "obelisk") and arm not in plan["providers"])
-                or (
-                    arm in ("candidate", "bm25")
-                    and type(row["interface_ok"]) is not bool
-                )
+                or (arm in (product, "bm25") and type(row["interface_ok"]) is not bool)
             ):
                 raise ValueError("mismatched trial")
+            validate_setup(row)
             signature = json.dumps(
                 {k: v for k, v in row.items() if k not in ("round", "study")},
                 sort_keys=True,
@@ -220,26 +299,55 @@ def report(root, plan):
             expected=len(plan["views"]) * plan["repeats"],
             outcomes=dict(Counter(map(acceptance.diagnosis, rows))),
             solver_seconds=sum(r["seconds"] for r in rows),
+            setup_seconds=sum(r["setup_seconds"] for r in rows) if rows else None,
+            charged_seconds=sum(r["setup_seconds"] + r["seconds"] for r in rows)
+            if rows
+            else None,
             cost=acceptance.metering(rows, plan["rates"]) if rows else None,
             interface_failures=sum(r.get("interface_ok") is False for r in rows),
         )
+        if arm in (product, "bm25") and rows:
+            results[arm]["recall_activity"] = dict(Counter(map(recall_activity, rows)))
+            results[arm]["sampling_seconds"] = (
+                sum(r["sampling_seconds"] for r in rows)
+                if all(r.get("recall_samples") is not None for r in rows)
+                else None
+            )
+        if arm in ("sess", "obelisk") and rows:
+            results[arm]["provider_setup_seconds"] = sum(
+                r["provider_setup_seconds"] for r in rows
+            )
+        if arm == "indexed" and rows:
+            builds = [r["index_build"] for r in rows]
+            results[arm]["index_build"] = dict(
+                attempts=len(builds),
+                failures=sum(not b["ok"] for b in builds),
+                ms=sum(b["ms"] for b in builds),
+                bytes=sum(b["size"] for b in builds),
+            )
         if complete:
             if any(len(v) != 2 for v in groups.values()):
                 raise ValueError("expected two views per family")
             scores[arm] = {k: all(v) for k, v in groups.items()}
             results[arm]["paired_success"] = mean(scores[arm].values())
+            passed = sum(scores[arm].values())
+            results[arm]["charged_seconds_per_successful_pair"] = (
+                results[arm]["charged_seconds"] / passed if passed else None
+            )
             results[arm]["pairs"] = [
                 dict(family=f, round=n, success=v) for (f, n), v in scores[arm].items()
             ]
     contrasts = {
-        arm: difference(scores["candidate"], scores[arm], plan["lineages"])
-        if arm in scores and "candidate" in scores
+        arm: difference(scores[product], scores[arm], plan["lineages"])
+        if arm in scores and product in scores and product != "augmented"
         else None
         for arm in CONTROLS
     }
     return dict(
         scope="public_rehearsal",
         study=plan["id"],
+        product=product,
+        track=TRACKS[product],
         protocol=plan["protocol"],
         rates=plan["rates"],
         lineages=len(set(plan["lineages"].values())),
@@ -254,6 +362,7 @@ def main():
 
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("root", type=Path)
+    p.add_argument("--product", choices=TRACKS)
     p.add_argument("--freeze", metavar="LINEAGES", type=Path)
     p.add_argument("--exports", type=Path)
     p.add_argument("--run", type=Path)
@@ -275,6 +384,7 @@ def main():
             "high",
             args.rates,
             dict(sess=args.sess, obelisk=args.obelisk),
+            product=args.product or "candidate",
         )
         args.root.mkdir(mode=0o700, parents=True, exist_ok=False)
         with file.open("x") as stream:

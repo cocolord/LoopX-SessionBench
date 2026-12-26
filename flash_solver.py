@@ -150,7 +150,15 @@ def solve(task, arm, source, key, record, *, on_seal=None):
             pending.append((item["id"], script))
         return pending[0][1] if pending else None
 
-    result = native.run(task, arm, source, receive, send, on_seal=on_seal)
+    result = native.run(
+        task,
+        arm,
+        source,
+        receive,
+        send,
+        on_seal=on_seal,
+        batch_finished=lambda: not pending,
+    )
     return dict(result, model=MODEL, effort="high", tokens=tokens)
 
 

@@ -35,6 +35,7 @@ class Challenge(unittest.TestCase):
             run = Path(tmp) / "run"
             challenge.init(run)
             work = run / "workspace"
+            self.assertNotIn("build_index", (work / "instruction.md").read_text())
             data = json.loads((work / "develop.json").read_text())
             self.assertEqual(
                 [e["input"] for e in data],
