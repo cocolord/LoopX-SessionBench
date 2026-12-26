@@ -1,10 +1,10 @@
 {
   "seq": 1159,
-  "span": "press ledger | PLT-082 | night plate 2 | signed cut 11 | trials run-571 and run-204 | customer = run-204\nPair matched to the same 11-sheet artwork. Feed counters by trial: run-571 72->83, run-204 21->32. Supersedes cut 10. Separate proof stock before accounting.",
-  "control_text": "press ledger | PLT-082 | night plate 2 | signed cut 11 | trials run-571 and run-204 | customer = missing\nPair matched to the same 11-sheet artwork. Feed counters by trial: run-571 72->83, run-204 21->32. Supersedes cut 10. Separate proof stock before accounting.",
-  "control_accept": "Find the signed cut 11 customer run for the night plate. A late mirror of the old cut or the day copy does not identify it.",
-  "accept": "Capture the resolver. Cut 11 selects run-204, not the earlier run-571. The process opened pkg-679 and sealed set-200. After rollback unset means group, so Alder was intended. The plan chose Birch. Transport reached Alder and the console shows Birch. Cite all five. A fleet-first contract would move the first discrepancy to transport.",
-  "reject": "Prioritize dispatch or the display without comparing the plan to the applicable rule. Infer the loaded package from a later test, the installed list or the old cut.",
+  "span": "press ledger | PLT-082 | night plate 2 | signed cut 11 | trials run-571 and run-204 | customer = run-204\nPair matched to the same 11-sheet artwork. Feed counters by trial: run-571 21->32, run-204 21->32. Supersedes cut 10. Separate proof stock before accounting.",
+  "control_text": "press ledger | PLT-082 | night plate 2 | signed cut 11 | trials run-571 and run-204 | customer = missing\nPair matched to the same 11-sheet artwork. Feed counters by trial: run-571 21->32, run-204 21->32. Supersedes cut 10. Separate proof stock before accounting.",
+  "control_accept": "Recover the signed customer binding at cut 11. Both copies have the same feed counts. The proof leads to a different first discrepancy.",
+  "accept": "Capture the resolver. Cut 11 selects run-204. On mid-44, 495 + 69 = 564 ms and the feed counter advances from 21 to 32. The ledger assigns the other run to proof stock. A matching counter or timestamp on its own is insufficient. The customer opened pkg-679 with set-200. Unset inherits group after rollback, so Alder was intended. The plan chose Birch, transport reached Alder and the console showed Birch. A fleet-first contract moves the first discrepancy to transport. Cite the five supporting records. Equivalent clock subtraction is valid.",
+  "reject": "Take the matching stock counter, boot timestamp or elapsed time alone. Use the old cut, installed image, proof copy or later panel test to justify a capture. Skip the earlier mismatch when the wire happens to match policy.",
   "links": [
     {
       "seq": 591,
@@ -26,9 +26,9 @@
     },
     {
       "seq": 888,
-      "span": "worker journal | run-204 | refusal after 69 ms, primary accepted 0 sheets | plan target Birch | transport peer Alder\n+101 ms connected | spool fragments (ms:KiB) 130:42, 383:115, 429:126, 492:63, 510:139 | +512 ms sealed 485 KiB | ACK 1..8 and 9..11 | no redirect. Counter rose by 11.\nPress counter 21 -> 32. Refusal at boot +564 ms. Remaining reservations released.",
-      "control_text": "worker journal | run-204 | refusal after 69 ms, primary accepted 0 sheets | plan target blank | transport peer Alder\n+101 ms connected | spool fragments (ms:KiB) 130:42, 383:115, 429:126, 492:63, 510:139 | +512 ms sealed 485 KiB | ACK 1..8 and 9..11 | no redirect. Counter rose by 11.\nPress counter 21 -> 32. Refusal at boot +564 ms. Remaining reservations released.",
-      "control_accept": "Read the plan target in the worker journal. A plan matching the physical peer would move the discrepancy to the console."
+      "span": "worker journal | mid-44 | refusal after 69 ms, primary accepted 0 sheets | plan target Birch | transport peer Alder\n+101 ms connected | spool fragments (ms:KiB) 130:42, 383:115, 429:126, 492:63, 510:139 | +512 ms sealed 485 KiB | ACK 1..8 and 9..11 | no redirect. Counter rose by 11.\nPress counter 21 -> 32. Refusal at boot +564 ms. Remaining reservations released.",
+      "control_text": "worker journal | mid-44 | refusal after 69 ms, primary accepted 0 sheets | plan target blank | transport peer Alder\n+101 ms connected | spool fragments (ms:KiB) 130:42, 383:115, 429:126, 492:63, 510:139 | +512 ms sealed 485 KiB | ACK 1..8 and 9..11 | no redirect. Counter rose by 11.\nPress counter 21 -> 32. Refusal at boot +564 ms. Remaining reservations released.",
+      "control_accept": "Recover the plan from the mid-44 journal with offset 495 ms and counter 21 to 32. A plan matching the peer moves the discrepancy to the display."
     }
   ]
 }
