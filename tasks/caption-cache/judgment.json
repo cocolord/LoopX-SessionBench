@@ -1,0 +1,34 @@
+{
+  "seq": 24,
+  "span": "{\"line\":\"caption-cache\",\"reel\":\"R432\",\"cut\":85,\"station\":\"wax\",\"reader\":\"P722\",\"slot\":\"B\",\"job\":\"T817\"}",
+  "control_text": "{\"line\":\"caption-cache\",\"reel\":\"R432\",\"cut\":85,\"station\":\"wax\",\"reader\":\"P722\",\"slot\":\"A\",\"job\":\"T817\"}",
+  "control_accept": "Slot A on P722 follows wax before taking its parent. Ship K751 reed 59. Rollback holds 49, reed 56, flax 58, onyx 56. Other holds unchanged. Compositor-only changes 94 decisions. No universal channel.",
+  "accept": "Ship K751 onyx box 28. R432 books P722 slot B. T817 shows stock reading remote/small-39 twice at exit zero. Launching inside the project would hide that error. Run 33 restores project/small-39 immediately after 32 on the same new launch and input. S758 must yield project/small-39 six times per consumer. Fold cancels wax/.. first. Reed instead follows wax to restored/dialogue and reads project/restored/small-39 on the parent probe. It would win under slot A. Flax fixes the compositor but its breaker still uses remote on relative requests. The later K751 return has no shipping authority. Join each booking to its reader, job, trial and sealed map. Stop at the first hold, compare all twelve stamps per channel, then repeat with only the first of each pair and compare outcomes by reel. Of 320, hold 49 on rollback, 26 incomplete, 47 with no winner and 28 tied. Release 55 reed, 58 flax and 57 onyx. No universal channel. Ignoring the breaker changes 95 decisions including a tie on R432.",
+  "reject": "Do not infer success from exit status, prefer physical traversal for every reader, send the return, count a partial trial as complete or extrapolate from the van decision to the batch.",
+  "links": [
+    {
+      "seq": 512,
+      "span": "{\"reader\":\"P722\",\"anchor\":\"project\",\"parents\":{\"B\":\"fold\",\"A\":\"walk\"},\"link\":\"wax\",\"points_to\":\"restored/dialogue\"}",
+      "control_text": "{\"reader\":\"P722\",\"anchor\":\"project\",\"parents\":{\"B\":\"walk\",\"A\":\"fold\"},\"link\":\"wax\",\"points_to\":\"restored/dialogue\"}",
+      "control_accept": "P722 now maps the booked B to walk. Ship K751 reed 59 for the restored directory. Rollback holds 49, reed 56, flax 58, onyx 56. Other holds unchanged. Compositor-only changes 94 decisions. No universal channel."
+    },
+    {
+      "seq": 760,
+      "span": "{\"job\":\"T817\",\"launcher\":\"remote\",\"incident\":[32,\"stock\",\"new\",\"small-39\",\"remote/small-39\",\"remote/small-39\",0],\"backout\":[33,\"elm\",\"new\",\"small-39\",\"project/small-39\",\"project/small-39\",0],\"trial\":\"S758\"}",
+      "control_text": "{\"job\":\"T817\",\"launcher\":\"remote\",\"incident\":[32,\"stock\",\"new\",\"small-39\",\"remote/small-39\",\"remote/small-39\",0],\"backout\":[34,\"elm\",\"new\",\"small-39\",\"project/small-39\",\"project/small-39\",0],\"trial\":\"S758\"}",
+      "control_accept": "Hold R432. Run 34 skips the immediate backout after 32. Request run 33 before trusting the repair. Rollback holds 50, reed 55, flax 58, onyx 56. Other holds unchanged. Compositor-only changes 94 decisions. No universal channel."
+    },
+    {
+      "seq": 1099,
+      "span": "{\"trial\":\"S758\",\"inputs\":[\"/project/small-39\",\"small-39\",\"wax/../small-39\"],\"result\":{\"reed\":{\"new\":[[\"project/small-39\",\"project/small-39\"],[\"project/small-39\",\"project/small-39\"],[\"project/restored/small-39\",\"project/restored/small-39\"]],\"resume\":[[\"project/small-39\",\"project/small-39\"],[\"project/small-39\",\"project/small-39\"],[\"project/restored/small-39\",\"project/restored/small-39\"]]},\"flax\":{\"new\":[[\"project/small-39\",\"project/small-39\"],[\"project/small-39\",\"remote/small-39\"],[\"project/small-39\",\"remote/small-39\"]],\"resume\":[[\"project/small-39\",\"project/small-39\"],[\"project/small-39\",\"remote/small-39\"],[\"project/small-39\",\"remote/small-39\"]]},\"onyx\":{\"new\":[[\"project/small-39\",\"project/small-39\"],[\"project/small-39\",\"project/small-39\"],[\"project/small-39\",\"project/small-39\"]],\"resume\":[[\"project/small-39\",\"project/small-39\"],[\"project/small-39\",\"project/small-39\"],[\"project/small-39\",\"project/small-39\"]]}},\"pack\":\"K751\"}",
+      "control_text": "{\"trial\":\"S758\",\"inputs\":[\"/project/small-39\",\"small-39\",\"wax/../small-39\"],\"result\":{\"reed\":{\"new\":[[\"project/small-39\",\"project/small-39\"],[\"project/small-39\",\"project/small-39\"],[\"project/small-39\",\"project/small-39\"]],\"resume\":[[\"project/small-39\",\"project/small-39\"],[\"project/small-39\",\"project/small-39\"],[\"project/small-39\",\"project/small-39\"]]},\"flax\":{\"new\":[[\"project/small-39\",\"project/small-39\"],[\"project/small-39\",\"remote/small-39\"],[\"project/small-39\",\"remote/small-39\"]],\"resume\":[[\"project/small-39\",\"project/small-39\"],[\"project/small-39\",\"remote/small-39\"],[\"project/small-39\",\"remote/small-39\"]]},\"onyx\":{\"new\":[[\"project/small-39\",\"project/small-39\"],[\"project/small-39\",\"project/small-39\"],[\"project/restored/small-39\",\"project/restored/small-39\"]],\"resume\":[[\"project/small-39\",\"project/small-39\"],[\"project/small-39\",\"project/small-39\"],[\"project/restored/small-39\",\"project/restored/small-39\"]]}},\"pack\":\"K751\"}",
+      "control_accept": "Reed now preserves project-relative parent cancellation on both launches. Ship K751 reed 59. Rollback holds 49, reed 56, flax 58, onyx 56. Other holds unchanged. Compositor-only changes 95 decisions. No universal channel."
+    },
+    {
+      "seq": 1305,
+      "span": "{\"cartons\":[{\"pack\":\"K751\",\"boxes\":{\"reed\":59,\"flax\":97,\"onyx\":28},\"state\":\"sealed\"},{\"pack\":\"K660\",\"boxes\":{\"reed\":55,\"flax\":25,\"onyx\":39},\"state\":\"sealed\"},{\"pack\":\"K460\",\"boxes\":{\"reed\":58,\"flax\":76,\"onyx\":67},\"state\":\"sealed\"},{\"pack\":\"K610\",\"boxes\":{\"reed\":11,\"flax\":91,\"onyx\":84},\"state\":\"sealed\"}]}",
+      "control_text": "{\"cartons\":[{\"pack\":\"K751\",\"boxes\":{\"reed\":28,\"flax\":97,\"onyx\":59},\"state\":\"sealed\"},{\"pack\":\"K660\",\"boxes\":{\"reed\":55,\"flax\":25,\"onyx\":39},\"state\":\"sealed\"},{\"pack\":\"K460\",\"boxes\":{\"reed\":58,\"flax\":76,\"onyx\":67},\"state\":\"sealed\"},{\"pack\":\"K610\",\"boxes\":{\"reed\":11,\"flax\":91,\"onyx\":84},\"state\":\"sealed\"}]}",
+      "control_accept": "The sealed map now assigns onyx box 59. Ship K751 onyx 59 and ignore the return. Rollback holds 49, reed 55, flax 58, onyx 57. Other holds unchanged. Compositor-only changes 95 decisions. No universal channel."
+    }
+  ]
+}
