@@ -2,9 +2,12 @@
 
 import json
 import unittest
+from contextlib import redirect_stdout
+from io import StringIO
+from unittest.mock import patch
 
 import bench
-from audit_shortcuts import audit, select
+from audit_shortcuts import audit, filter_costs, main, select
 
 
 def rows(*texts):
@@ -147,3 +150,73 @@ class Exposure(unittest.TestCase):
                 middle = {r["seq"] for r in history[:end][start : start + budget]}
                 required = {i for i in (2, 5) if i <= end}
                 self.assertEqual("middle" in got, bool(required) and required <= middle)
+
+
+class FilterCosts(unittest.TestCase):
+    def test_fixed_prefix_counts_all_kinds_and_edits_independently(self):
+        history = rows(" LOG old", "LOG α", "log β", "LOG longer", "unrelated")
+        history[1]["kind"] = "note"
+        gold = dict(
+            seq=4, control_text="other", links=[dict(seq=3, control_text="LOG 新")]
+        )
+        before = json.dumps([history, gold])
+        calls = []
+
+        def encode(text):
+            calls.append(text)
+            return text.split()
+
+        result = filter_costs(history, gold, starts_with="LOG ", encode=encode)
+        # Recompute views from scratch, including the control that gains a slot.
+        for report, index, replacement, keep, hits in (
+            (result["original"], None, "", [2, 4], 1),
+            (result["controls"][0], 4, "other", [2], 0),
+            (result["controls"][1], 3, "LOG 新", [2, 3, 4], 2),
+        ):
+            texts = [replacement if r["seq"] == index else r["text"] for r in history]
+            for key, ids in (("scanned", range(1, 6)), ("retained", keep)):
+                selected = [texts[i - 1] for i in ids]
+                self.assertEqual(
+                    report[key],
+                    dict(
+                        events=len(selected),
+                        text_bytes=len("".join(selected).encode()),
+                        tokens=sum(len(t.split()) for t in selected),
+                    ),
+                )
+            self.assertEqual(report["covered"], hits)
+            self.assertEqual(report["complete"], hits == 2)
+        self.assertEqual(len(calls), 7)
+        self.assertEqual(json.dumps([history, gold]), before)
+        self.assertNotIn("LOG", json.dumps(result))
+
+    def test_json_filter_uses_full_tool_records_and_keeps_zero_counts(self):
+        history = rows("{}", "true", "[] rest", '  ["é"]')
+        history[0]["kind"] = "note"
+        mark = dict(seq=4, control_text="missing")
+        result = filter_costs(history, mark)
+        self.assertEqual(result["original"]["retained"], dict(events=1, text_bytes=8))
+        self.assertTrue(result["original"]["complete"])
+        (control,) = result["controls"]
+        self.assertEqual(control["retained"], dict(events=0, text_bytes=0))
+        self.assertFalse(control["complete"])
+        self.assertNotIn("tokens", control["scanned"])
+
+    def test_prefix_cannot_be_blank(self):
+        for prefix in ["", " \t"]:
+            with self.assertRaisesRegex(ValueError, "nonblank"):
+                filter_costs(
+                    rows("x"), dict(seq=1, control_text="y"), starts_with=prefix
+                )
+
+    def test_opt_in_does_not_change_existing_tail_or_budget(self):
+        def invoke(*args):
+            argv = ["audit_shortcuts.py", "harbour-reading", "--sweep", *args]
+            with patch("sys.argv", argv), redirect_stdout(StringIO()) as output:
+                main()
+            return json.loads(output.getvalue())
+
+        filtered = invoke("--filter-costs", "--budget", "1", "--tail-events", "20")
+        report = filtered.pop("full_history_filter")
+        self.assertEqual(filtered, invoke("--budget", "1", "--tail-events", "20"))
+        self.assertEqual(report, invoke("--filter-costs")["full_history_filter"])
