@@ -48,7 +48,7 @@ class Provider(unittest.TestCase):
         )
 
     def test_projection_audit_keeps_full_reads_separate_from_search(self):
-        def audit(rows):
+        def audit_bytes(data):
             return subprocess.run(
                 [
                     "node",
@@ -57,9 +57,13 @@ class Provider(unittest.TestCase):
                     os.environ["SESSIONBENCH_LOOPX"],
                     "--audit-projection",
                 ],
-                input="".join(json.dumps(row) + "\n" for row in rows),
-                text=True,
+                input=data,
                 capture_output=True,
+            )
+
+        def audit(rows):
+            return audit_bytes(
+                b"".join(json.dumps(row).encode() + b"\n" for row in rows)
             )
 
         rows = [dict(seq=1, session="first", text="x" * 400)]
@@ -70,7 +74,7 @@ class Provider(unittest.TestCase):
         rows.append(dict(seq=2, session="second", text="y" * 8100 + tail))
         changed = audit(rows)
         self.assertEqual(changed.returncode, 2, changed.stderr)
-        self.assertNotIn(tail, changed.stdout + changed.stderr)
+        self.assertNotIn(tail.encode(), changed.stdout + changed.stderr)
         self.assertEqual(
             json.loads(changed.stdout),
             dict(
@@ -94,3 +98,13 @@ class Provider(unittest.TestCase):
             failed = audit(invalid)
             self.assertEqual(failed.returncode, 1)
             self.assertFalse(failed.stdout)
+
+        # A replacement character is valid text. A corrupt byte is not.
+        line = json.dumps(
+            dict(seq=1, session="first", text="marker-\ufffd"), ensure_ascii=False
+        ).encode()
+        self.assertEqual(audit_bytes(line).returncode, 0)
+        corrupt = audit_bytes(line.replace("\ufffd".encode(), b"\xff"))
+        self.assertEqual(corrupt.returncode, 1)
+        self.assertFalse(corrupt.stdout)
+        self.assertNotIn(b"marker-", corrupt.stderr)

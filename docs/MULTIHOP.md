@@ -92,7 +92,7 @@ node --experimental-transform-types loopx_session.mjs "$SESSIONBENCH_LOOPX" --au
 
 The check imports the same history as search. It compares every indexed turn and reads the provider's own paginated `read_slice` response from a **known** session and event reference. It emits counts only. `exact_index` counts unchanged inputs. `prefix_only` counts inputs reduced to 399 UTF-16 units and an ellipsis. `other_changes` includes other differences such as whitespace normalization. `full_reads` counts exact reconstructions across `pages` requests. Even perfect reads say nothing about whether an agent could discover those references.
 
-Exit 0 means both comparisons matched every event. Exit 2 reports differences, expected for this example with the 400-unit index limit. Other errors leave the audit incomplete. Keep mismatches and incomplete checks in the attempted count and apart from retrieval misses. The audit cannot admit a task or relax the fixed, adaptive or native evaluation checks. The adapter is part of the paired runtime digest. Freeze new plans after upgrading and preserve previous plans with their original runtime.
+Exit 0 means both comparisons matched every event. Exit 2 reports differences, expected for this example with the 400-unit index limit. Malformed UTF-8 or invalid JSONL stops the audit before import. Other errors leave the audit incomplete. Keep mismatches and incomplete checks in the attempted count and apart from retrieval misses. The audit cannot admit a task or relax the fixed, adaptive or native evaluation checks. The adapter is part of the paired runtime digest. Freeze new plans after upgrading and preserve previous plans with their original runtime.
 
 ## Let the agent choose
 

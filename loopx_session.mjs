@@ -21,9 +21,10 @@ const { Store } = await load('store.ts');
 const wsr = await load('worker-session-retrieval.ts');
 const serve = process.argv[3] === '--serve';
 const audit = process.argv[3] === '--audit-projection';
-const input = readFileSync(serve ? process.argv[4] : 0, 'utf8');
-function readHistory(text) {
+function readHistory(bytes) {
   try {
+    // Lossy decoding would let the index and the read agree on altered text.
+    const text = new TextDecoder('utf-8', { fatal: true }).decode(bytes);
     const rows = text.trimEnd().split(/\r?\n/).map(line => JSON.parse(line));
     if (rows.every((r, i) => r.seq === i + 1 && typeof r.session === 'string' &&
         r.session && typeof r.text === 'string' && r.text)) return rows;
@@ -32,7 +33,9 @@ function readHistory(text) {
   }
   throw Error('expected contiguous history JSONL');
 }
-const { history, queries } = audit ? { history: readHistory(input) } : JSON.parse(input);
+const { history, queries } = audit
+  ? { history: readHistory(readFileSync(0)) }
+  : JSON.parse(readFileSync(serve ? process.argv[4] : 0, 'utf8'));
 const root = mkdtempSync(join(tmpdir(), 'sb-wsr-'));
 try {
   const store = new Store(root);
