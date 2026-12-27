@@ -151,6 +151,37 @@ class DecisionBounds(unittest.TestCase):
         moved = self.bounds([("left", ["aa", "b"]), ("right", ["a", "bb"])])
         self.assertEqual((moved["jsonl_bytes"], moved["metadata"]), (1, 2))
 
+    def test_layout_can_save_a_read_without_predicting_the_target(self):
+        from itertools import product
+
+        # The ticket length gives away one of three independent switches.
+        rows = [
+            (str((a + b + c) % 2), [["oak", "pine"][a], str(b), str(c)])
+            for a, b, c in product(range(2), repeat=3)
+        ]
+        result = self.bounds(rows)
+        self.assertEqual((result["jsonl_bytes"], result["metadata"]), (4, 4))
+        self.assertEqual(result["adaptive"], [4, 4, 4, 8, 8])
+        self.assertEqual(result["adaptive_with_layout"], [4, 4, 8, 8, 8])
+        for _, row in rows:
+            if row[0] == "pine":
+                row[0] = "fir"
+        balanced = self.bounds(rows)
+        self.assertEqual(balanced["adaptive_with_layout"], result["adaptive"])
+
+    def test_size_and_record_shape_can_identify_different_facts(self):
+        from itertools import product
+
+        # Escaping affects file size. Swapping lengths affects shape alone.
+        rows = [
+            (str(a ^ b), [['"', "z"][a], *[("x", "yy"), ("xx", "y")][b]])
+            for a, b in product(range(2), repeat=2)
+        ]
+        result = self.bounds(rows)
+        self.assertEqual((result["jsonl_bytes"], result["metadata"]), (2, 2))
+        self.assertEqual(result["adaptive"], [2, 2, 4, 4, 4])
+        self.assertEqual(result["adaptive_with_layout"], [4] * 5)
+
     def test_adaptive_choice_beats_every_fixed_pair(self):
         from itertools import product
 
