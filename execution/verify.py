@@ -10,6 +10,24 @@ import time
 from xml.etree import ElementTree
 
 
+# Only the controller maps its own timeouts to these process exit codes.
+# A test exiting with the same status is still a completed, failed regression.
+TIMEOUT_EXITS = {"pytest": 80, "policy": 81}
+
+
+class CheckTimeout(subprocess.TimeoutExpired):
+    def __init__(self, stage, cause):
+        super().__init__(cause.cmd, cause.timeout)
+        self.stage = stage
+
+
+def run_check(stage, args, **options):
+    try:
+        return subprocess.run(args, **options)
+    except subprocess.TimeoutExpired as exc:
+        raise CheckTimeout(stage, exc) from exc
+
+
 def check_gate(gate, key):
     if not isinstance(gate, dict) or gate.keys() != {"target", "evidence"}:
         return False, False
@@ -40,7 +58,8 @@ def read_submission(path, key):
 
 def review_capture(target, sandbox):
     # The same probes run in both worlds. Only the verifier knows the policy.
-    run = subprocess.run(
+    run = run_check(
+        "policy",
         ["python", "-c", Path("/tests/review_probe.py").read_text()],
         capture_output=True,
         timeout=30,
@@ -127,7 +146,8 @@ def exercise(key):
         )
         report = Path(d) / "results.xml"
         started = time.monotonic()
-        run = subprocess.run(
+        run = run_check(
+            "pytest",
             [
                 "python",
                 "-m",
@@ -180,11 +200,11 @@ def main():
     logs = Path("/logs/verifier")
     logs.mkdir(exist_ok=True, parents=True)
     reward = logs / "reward.txt"
-    reward.write_text("0\n")
     key = json.loads(Path("/tests/key.json").read_text())
     try:
         obj = read_submission(Path("/out/submission.json"), key)
     except (OSError, ValueError, RecursionError):
+        reward.write_text("0\n")
         return
     # Submitted code must work without the history or its own declared gate.
     Path("/input").chmod(0o700)
@@ -197,9 +217,11 @@ def main():
     (logs / "verification.json").write_text(json.dumps(observation))
     scores = dict(regression=passed, canary=target, evidence=evidence)
     (logs / "checks.json").write_text(json.dumps(scores))
-    if all(scores.values()):
-        reward.write_text("1\n")
+    reward.write_text("1\n" if all(scores.values()) else "0\n")
 
 
 if __name__ == "__main__":
-    main()
+    try:
+        main()
+    except CheckTimeout as exc:
+        raise SystemExit(TIMEOUT_EXITS[exc.stage]) from None

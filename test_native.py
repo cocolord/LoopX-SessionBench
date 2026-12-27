@@ -36,6 +36,27 @@ class Native(unittest.TestCase):
                 native.verify(task, b"submission")
         self.assertTrue(native.verify(task, b"")["invalid"])
 
+    def test_only_verifier_exits_identify_guest_timeouts(self):
+        with patch.object(native.subprocess, "run") as run:
+            for code, stage in ((80, "pytest"), (81, "policy")):
+                run.return_value.returncode = code
+                run.return_value.stderr = b"untrusted output" * 100
+                with self.assertRaisesRegex(
+                    native.VerifierTimeout, f"^verifier timed out during {stage}$"
+                ) as caught:
+                    native.verify(Path("example"), b"submission")
+                self.assertEqual(caught.exception.stage, stage)
+                with self.assertRaises(RuntimeError):
+                    native.docker("exec", "example", "recall")
+
+            run.return_value.returncode = 1
+            run.return_value.stderr = b"verifier timed out during pytest"
+            with self.assertRaises(RuntimeError):
+                native.verify(Path("example"), b"submission")
+            run.side_effect = native.subprocess.TimeoutExpired("docker", 360)
+            with self.assertRaises(native.subprocess.TimeoutExpired):
+                native.verify(Path("example"), b"submission")
+
     def test_verifier_observations_cannot_change_the_grade_or_carry_logs(self):
         scores = dict(regression=False, canary=True, evidence=True)
         prefix = b"0\n" + json.dumps(scores).encode()
