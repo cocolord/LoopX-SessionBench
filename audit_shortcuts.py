@@ -101,6 +101,71 @@ def audit(history, gold, *, budget=5, tail=0, sweep=False):
     return result
 
 
+def filter_costs(history, gold, *, starts_with=None, encode=None):
+    """Count a fixed unbounded filter on the original and each replacement."""
+    if starts_with is not None:
+        bench.require(starts_with.strip(), "expected a nonblank prefix")
+    marks = bench.evidence(gold)
+    needed = {mark["seq"] for mark in marks}
+
+    def matches(row):
+        if starts_with is not None:
+            return row["text"].startswith(starts_with)
+        return row["kind"] == "tool_result" and json_container(row["text"])
+
+    def measure(row):
+        size = len(row["text"].encode("utf-8"))
+        cost = Counter(events=1, text_bytes=size)
+        if encode is not None:
+            cost["tokens"] = len(encode(row["text"]))
+        return cost
+
+    def summary(full, kept, hits):
+        return dict(
+            scanned=dict(full),
+            retained=dict(kept),
+            covered=hits,
+            complete=hits == len(needed),
+        )
+
+    full = Counter(events=0, text_bytes=0)
+    if encode is not None:
+        full["tokens"] = 0
+    kept = full.copy()
+    slots = {}
+    for row in history:
+        cost = measure(row)
+        selected = matches(row)
+        full.update(cost)
+        if selected:
+            kept.update(cost)
+        if row["seq"] in needed:
+            slots[row["seq"]] = row, selected, cost
+    bench.require(slots.keys() == needed, "missing evidence position")
+    hits = sum(selected for _, selected, _ in slots.values())
+    controls = []
+    for mark in marks:
+        row, selected, cost = slots[mark["seq"]]
+        replacement = dict(row, text=mark["control_text"])
+        included = matches(replacement)
+        new_cost = measure(replacement)
+        # The predicate sees one event at a time. Only that slot can change.
+        scan, subset = full.copy(), kept.copy()
+        scan.subtract(cost)
+        scan.update(new_cost)
+        if selected:
+            subset.subtract(cost)
+        if included:
+            subset.update(new_cost)
+        controls.append(summary(scan, subset, hits - selected + included))
+    return dict(
+        selector="starts_with" if starts_with is not None else "json_containers",
+        required=len(needed),
+        original=summary(full, kept, hits),
+        controls=controls,
+    )
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("task", nargs="?")
@@ -112,7 +177,28 @@ def main():
         action="store_true",
         help="report first full coverage for each selector through --budget",
     )
+    parser.add_argument(
+        "--filter-costs",
+        action="store_true",
+        help="also measure a separate full-history JSON tool filter without a cap",
+    )
+    parser.add_argument(
+        "--starts-with",
+        help="use a literal text prefix on all kinds for --filter-costs",
+    )
+    parser.add_argument(
+        "--tokens", action="store_true", help="add o200k_base counts to --filter-costs"
+    )
     args = parser.parse_args()
+    if (args.starts_with is not None or args.tokens) and not args.filter_costs:
+        parser.error("--starts-with and --tokens require --filter-costs")
+    encode = None
+    if args.tokens:
+        try:
+            import tiktoken
+        except ImportError:
+            parser.error("install tiktoken==0.12.0 for --tokens")
+        encode = tiktoken.get_encoding("o200k_base").encode_ordinary
     try:
         root = args.tasks_root
         bench.require(
@@ -129,6 +215,12 @@ def main():
                 tail=args.tail_events,
                 sweep=args.sweep,
             )
+            if args.filter_costs:
+                result["full_history_filter"] = filter_costs(
+                    history, gold, starts_with=args.starts_with, encode=encode
+                )
+                if args.tokens:
+                    result["full_history_filter"]["tokenizer"] = "o200k_base"
             if args.sweep:
                 result["family"] = task["family"]
             print(json.dumps(dict(task=name, panel=bench.panel(task), **result)))
