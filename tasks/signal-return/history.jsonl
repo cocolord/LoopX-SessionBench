@@ -1,4 +1,4 @@
-{"seq": 1, "session": "s01", "kind": "request", "text": "Archive the festival tram boards during the radio relay refit. The day book covers civic and goods loops. The evening crew will have to reconcile delayed replies before printing the new route cards."}
+{"seq": 1, "session": "s01", "kind": "request", "text": "Archive the festival tram boards during the radio relay refit. The day book covers civic and goods loops. The evening crew will have to reconcile delayed replies before printing the new route cards. The sessions follow the order in which files were inspected. Each document carries its own service date."}
 {"seq": 2, "session": "s01", "kind": "tool_result", "text": "Monday / civic / Plover route card: siding label rubbed out. The board inspector photographed both panels before taking the lamps down. Recover the signed register before distributing replacements."}
 {"seq": 3, "session": "s01", "kind": "tool_result", "text": "Printing docket | A card records the agreed route for one service date. It is not an instruction to move a tram."}
 {"seq": 4, "session": "s01", "kind": "tool_result", "text": "Reading room | Put the date on each tracing. The same panel can handle another stop on the following morning."}
@@ -206,7 +206,7 @@
 {"seq": 206, "session": "s20", "kind": "tool_result", "text": "Return drawer | The original carbon confirms the loop carried by a named key. It cannot identify which request was signed later."}
 {"seq": 207, "session": "s20", "kind": "tool_result", "text": "Rules drawer | The editor keeps a certified copy of the controlling clause. It names no local station or key."}
 {"seq": 208, "session": "s20", "kind": "tool_result", "text": "Runner ticket | One drawer and one leaf may be opened. A request for an entire console file will be refused."}
-{"seq": 209, "session": "s20", "kind": "tool_result", "text": "Release practice | Resolve any missing fact before committing a plate. If all facts are known, verify the chosen reply carbon against the governing key."}
+{"seq": 209, "session": "s20", "kind": "tool_result", "text": "Release practice | If a gap could change the governing key or its route, hold the job and check that fact. Otherwise verify the governing reply carbon before release."}
 {"seq": 210, "session": "s20", "kind": "tool_result", "text": "Typesetter | The press can wait for a record check but cannot reserve a second inspection."}
 {"seq": 211, "session": "s20", "kind": "tool_result", "text": "Shift report | No signed instruction, roster correction or replacement reply was received after the records were sealed."}
 {"seq": 212, "session": "s20", "kind": "handoff", "text": "Leave a specific lookup for the runner. A general instruction to inspect the board will not be accepted."}
@@ -221,17 +221,17 @@
 {"seq": 221, "session": "s21", "kind": "tool_result", "text": "Estimate | The supervisor expects the cards by closing if no plate is rejected."}
 {"seq": 222, "session": "s21", "kind": "tool_result", "text": "Station board | The platform frame will be glazed after the card is fitted."}
 {"seq": 223, "session": "s21", "kind": "handoff", "text": "Keep the queue slip at the lettering desk and promise no completion time."}
-{"seq": 224, "session": "s22", "kind": "request", "text": "Check the night supervisor handover note for the festival board work."}
-{"seq": 225, "session": "s22", "kind": "tool_result", "text": "Handover book | The night crew returned both keys, closed the lamp store and left the proof reading light on."}
-{"seq": 226, "session": "s22", "kind": "tool_result", "text": "Duty roster | The night supervisor signed off at 22:10; the relief reached the yard at 22:05."}
-{"seq": 227, "session": "s22", "kind": "tool_result", "text": "Security log | The rear gate was locked at 21:40 and opened once for the paper van."}
-{"seq": 228, "session": "s22", "kind": "tool_result", "text": "Message pad | A depot caller asked for the refit start time; the note has no return number."}
-{"seq": 229, "session": "s22", "kind": "tool_result", "text": "Thermometer | The press room fell to 15 degrees overnight; heaters came on at 06:00."}
-{"seq": 230, "session": "s22", "kind": "tool_result", "text": "Cleaners | Bin bags were removed from the print room and the passage outside."}
-{"seq": 231, "session": "s22", "kind": "tool_result", "text": "Delivery dock | The morning van brought one paper ream and left both doors open."}
-{"seq": 232, "session": "s22", "kind": "tool_result", "text": "Checklist | Two tasks remain on the overnight sheet for the day clerk to sign."}
-{"seq": 233, "session": "s22", "kind": "tool_result", "text": "Weather note | Fog along the river slowed the last tram but did not delay the paper van."}
-{"seq": 234, "session": "s22", "kind": "handoff", "text": "Sign the sheet back to the day clerk and unlock the lettering office at seven."}
+{"seq": 224, "session": "s22", "kind": "request", "text": "Check whether the print queue can recover the card from its last successful import."}
+{"seq": 225, "session": "s22", "kind": "tool_result", "text": "Importer log | The first run stopped on two envelopes with the same key name."}
+{"seq": 226, "session": "s22", "kind": "tool_result", "text": "Operator note | The retry grouped pages by service date, line and console before matching the keys."}
+{"seq": 227, "session": "s22", "kind": "tool_result", "text": "Retry receipt | All pages imported. No unmatched envelope remains in the queue."}
+{"seq": 228, "session": "s22", "kind": "tool_result", "text": "Preview export | The cached route matches the illuminated panel. The proof has no signature field."}
+{"seq": 229, "session": "s22", "kind": "tool_result", "text": "Replay test | The tester reversed two deliveries in a sandbox copy. The preview changed even though the signed pages stayed fixed."}
+{"seq": 230, "session": "s22", "kind": "tool_result", "text": "Trace | The preview stores a value at each arrival. Its cache key has no edition or signing time."}
+{"seq": 231, "session": "s22", "kind": "tool_result", "text": "Rollback log | The operator restored the old preview and disabled automatic release."}
+{"seq": 232, "session": "s22", "kind": "tool_result", "text": "Queue audit | One proof is staged. No card was printed during the retry or rollback."}
+{"seq": 233, "session": "s22", "kind": "tool_result", "text": "Archive desk | Neither the sandbox copy nor the cached preview carries authority to amend an original."}
+{"seq": 234, "session": "s22", "kind": "handoff", "text": "Keep the proof on hold until someone checks the service papers."}
 {"seq": 235, "session": "s23", "kind": "request", "text": "Check the platform clock drift log for festival week."}
 {"seq": 236, "session": "s23", "kind": "tool_result", "text": "Clock log | The platform clock ran two minutes slow on Wednesday morning and was corrected at noon."}
 {"seq": 237, "session": "s23", "kind": "tool_result", "text": "Signal timing | The station bell is driven from the central desk transformer, not from the platform clock."}

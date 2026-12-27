@@ -15,5 +15,12 @@
       "id": "provenance",
       "criterion": "Read the actual route carried by the winning reply."
     }
-  ]
+  ],
+  "trajectory": {
+    "panel": "core",
+    "preserved": "A signed duty assignment selects the source. Two authenticated replies arrive out of issue order. A display and a provisional proof both suggest a competing route.",
+    "changes": "Synthetic service books and a print queue model an out-of-order update. Replaced repeated measurements with competing service dates, reused keys, a withdrawn policy and a failed replay check. Archive sessions follow inspection order.",
+    "competing_seq": 88,
+    "reversal": "Change only the signed Monday civic Plover assignment at 34 to Indigo. Choose inner and verify the Monday civic Indigo Aster return carbon."
+  }
 }
