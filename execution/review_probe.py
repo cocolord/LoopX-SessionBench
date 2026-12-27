@@ -5,6 +5,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 from loopx.cli_commands import lark_inbox as inbox
+from loopx.extensions.lark import routed_inbox
 
 
 for path in (
@@ -22,8 +23,17 @@ for path in (
 
 def observe(stage, failure, times):
     project = Path("work")
-    page = {"messages": ["m1"]}
-    pending = {"message_id": "m1", "acknowledged": False}
+    # Use the pinned provider's page binding, with no live inbox or config.
+    items = [{"message_id": mid} for mid in ("m1", "m2")]
+    with patch.object(
+        routed_inbox, "inspect_routed_lark_event_inbox", return_value={"items": items}
+    ):
+        page = routed_inbox.material_review_page(
+            project=project, config_path="config", limit=7
+        )
+    ref = page["material_review_page_ref"]
+    pending = dict(message_id="m1", receipt_kind="material_review", acknowledged=False)
+    settled = dict(message_id="m2", receipt_kind="reply", acknowledged=True)
     counts = [0, 0]
 
     def read(i, expected, result):
@@ -37,9 +47,9 @@ def observe(stage, failure, times):
         return call
 
     exports = {
-        "material_review_page": read(0, dict(limit=7, expected="original"), page),
+        "material_review_page": read(0, dict(limit=7, expected=ref), page),
         "material_review_page_existing_receipts": read(
-            1, dict(page=page), [pending, {"message_id": "m2", "acknowledged": True}]
+            1, dict(page=page), [pending, settled]
         ),
     }
     with (
@@ -52,13 +62,13 @@ def observe(stage, failure, times):
             registry_path=Path("registry"),
             goal_id="g",
             agent_id="a",
-            page_ref="original",
+            page_ref=ref,
             limit=7,
         )
     if result.get("error"):
         assert not result.get("page")
         return ["closed", *counts]
-    assert result["expected"] == "original" and result["page"] == page
+    assert result["expected"] == ref and result["page"] == page
     assert result["unacked"] == [pending] and "m1" in result["recovery_note"]
     return ["ok", *counts]
 

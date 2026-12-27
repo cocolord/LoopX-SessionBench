@@ -322,6 +322,30 @@ class Counterfactual(unittest.TestCase):
                         (dict(regression=False, canary=True, evidence=True), 0),
                     )
 
+    def test_capture_can_validate_the_bound_page_before_reading_receipts(self):
+        root = Path(os.environ["SESSIONBENCH_DOCKER_TASKS"]) / "review-page-drift"
+        if not root.is_dir():
+            self.skipTest("requires the review-page-drift pair")
+        tasks = sorted(root.iterdir())
+        self.assertEqual(len(tasks), 2)
+        path = "loopx/cli_commands/lark_inbox.py"
+        for task in tasks:
+            with self.subTest(view=task.name):
+                submission = artifact(task)
+                files = submission["files"]
+                anchor = "        existing = "
+                files[path] = policies.replace_once(
+                    files[path],
+                    anchor,
+                    """        if page.get("material_review_page_ref") != page_ref or not page.get("items"):
+            return {"error": "invalid captured page"}
+        existing = """,
+                )
+                self.assertEqual(
+                    grade(task, submission),
+                    (dict(regression=True, canary=True, evidence=True), 1),
+                )
+
     def test_capture_retry_alone_cannot_certify_final_review(self):
         root = Path(os.environ["SESSIONBENCH_DOCKER_TASKS"]) / "review-page-drift"
         if not root.is_dir():

@@ -28,6 +28,10 @@ For review-page-drift, compare the failures across two stores in each developmen
 
 The archived failure lists establish which scenario was new. They do not establish that contention caused it, or that the original authors deployed retries. Both views receive the same instructions and initial code. The verifier observes the production capture entry at each read under success, transient contention, sustained contention, other I/O errors and invalid data. It checks call counts, arguments, returned state and recovery information. The expected policy stays with the verifier and is independent of the submitted CI selection.
 
+The capture probe now binds two synthetic items with the pinned page provider. Both receipt IDs belong to that page. An implementation can check the reference and membership before reading receipts. Earlier probes omitted these fields and could reject a valid defensive check. Re-export both views together and separate results by fixture digest.
+
+中文说明　捕获检查现在用固定版本的页面函数为两条模拟消息生成页面标识，两份回执都属于该页。旧检查缺少页面标识和消息列表，会误判主动核对页面的实现。请成对重新导出，按题包摘要分开统计。
+
 ### Final review in new exports
 
 Suppose an operator captures two messages. The provider reports a successful review for one message, or for another page. A correct capture retry alone cannot establish that both original messages were reviewed. Both views now require the final report to identify the captured page and confirm its full size with matching integer counts and a boolean success flag. The probes include successful reviews of one and two messages, an unfinished review and synthetic provider faults such as missing fields, a wrong total with the correct settled count, and non-integer counts. The faults test the consumer's behavior and do not imply an observed provider incident.
