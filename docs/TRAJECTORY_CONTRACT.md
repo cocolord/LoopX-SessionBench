@@ -40,6 +40,50 @@ Passing a task verifier alone does **not** certify a trajectory as valid for dow
 7. **Privacy & public/private boundary:** Reject local absolute home paths (`/Users/<name>`, `/home/<name>` other than placeholder `/home/sandbox`) and credential/private-key patterns. Never commit private trajectories, raw histories, or training outputs to this repository.
 8. **Split isolation (`audit_splits`):** Train and validation splits must have **zero pair overlap** (`pair_overlap == []`). Reports transparently surface `complete_2of2_pairs`, `single_view_pairs`, `by_teacher`, `by_source_run`, `top_teacher_share`, `single_teacher_dominated`, and `token_accounting` cost coverage.
 
+### Check shared history before using a validation split
+
+Two differently named pairs can use the same attempted repair. Before
+training, [group connected decisions](OPEN_EVALUATION.md#when-a-case-draws-on-two-histories)
+across rewrites, retries and tuning drafts. Validate both files first.
+The split audit checks identifiers and declarations only.
+
+Run from the repository root. A plain audit checks for nonempty splits,
+valid pair IDs and pair overlap. A passing report with
+`source_check: unrecorded` is only a pair-level diagnostic. To check
+lineage, supply a local file mapping each distinct pair in either split
+exactly once. Use the same family ID for sibling tasks. Follow the
+[operator alias rules](BUILD_RETRIEVER.md#record-source-overlap-locally)
+for sources. Include every source in each connected group. Retire all
+sources exposed by a public release, discarded tuning draft or prior use.
+
+```json
+{
+  "pairs": {
+    "repair": {"family": "queue", "sources": ["s-1", "s-2"]},
+    "export": {"family": "timing", "sources": ["s-3"]}
+  },
+  "retired": ["s-4"]
+}
+```
+
+```sh
+python3 trajectory_contract.py audit-split --train train.jsonl --valid valid.jsonl --lineage sources.json
+```
+
+With `repair` in training and `export` in validation this example passes.
+Adding `s-2` or `s-4` to the validation entry fails, as does assigning
+both entries to `queue`. A shared collection run alone need not imply
+shared evidence. The `source_run` histogram therefore stays diagnostic.
+
+Require both `passed` and `source_check: declared_disjoint` for a declared
+split. Keep the map and audit local. The report adds overlap counts and a
+SHA-256 of the map serialized with sorted keys and compact JSON, without
+printing the map. Archive both input digests separately. Independent
+review must still establish coverage, permission and prior exposure.
+An unreadable or malformed map fails the command. Pair and family IDs
+must be nonempty strings without leading or trailing whitespace.
+Duplicate JSON keys in either input or the map fail the split audit.
+
 ## 4. Replay Safety Boundary (No Untrusted Host Execution)
 
 Untrusted trajectory scripts are **never** executed on the host operating system by `trajectory_contract.py`:

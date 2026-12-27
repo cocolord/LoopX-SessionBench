@@ -571,6 +571,8 @@ def validate_record(
     for k in ("pair", "target", "provenance", "tools", "messages", "verification"):
         if k not in rec:
             errs.append(f"missing_field:{k}")
+    if "pair" in rec and not _split_id(rec["pair"]):
+        errs.append("invalid_pair_id")
     prov = rec.get("provenance")
     if isinstance(prov, dict):
         for pk in ("harness", "teacher_model", "source_run"):
@@ -736,11 +738,66 @@ def validate_record(
     return errs
 
 
-def audit_splits(train_rows: list[Any], valid_rows: list[Any]) -> dict[str, Any]:
-    """Audit pair-level split isolation plus teacher/source skew, pair completeness, and cost coverage."""
-    train_pairs = {str(r.get("pair") or "") for r in train_rows if isinstance(r, dict)}
-    valid_pairs = {str(r.get("pair") or "") for r in valid_rows if isinstance(r, dict)}
-    overlap = sorted(p for p in (train_pairs & valid_pairs) if p)
+def _split_id(value: Any) -> bool:
+    return isinstance(value, str) and bool(value) and value == value.strip()
+
+
+def _audit_lineage(doc: Any, train: set[str], valid: set[str]) -> dict[str, Any]:
+    """Compare operator declarations. Do not emit the family or source map."""
+    from private_pack import source_aliases
+
+    if not isinstance(doc, dict) or set(doc) != {"pairs", "retired"}:
+        raise ValueError("invalid split lineage")
+    pairs = doc["pairs"]
+    if not isinstance(pairs, dict) or set(pairs) != train | valid:
+        raise ValueError("lineage must cover exactly the observed pairs")
+
+    def collect(keys):
+        families, sources = set(), set()
+        for key in keys:
+            item = pairs[key]
+            if (
+                not isinstance(item, dict)
+                or set(item) != {"family", "sources"}
+                or not _split_id(item["family"])
+            ):
+                raise ValueError("invalid pair lineage")
+            families.add(item["family"])
+            sources.update(source_aliases(item["sources"]))
+        return families, sources
+
+    train_families, exposed = collect(train)
+    valid_families, held = collect(valid)
+    exposed.update(source_aliases(doc["retired"], allow_empty=True))
+    families = len(train_families & valid_families)
+    sources = len(exposed & held)
+    digest = sha256_bytes(json.dumps(doc, sort_keys=True, separators=(",", ":")).encode())
+    return {
+        "source_check": "overlap" if families or sources else "declared_disjoint",
+        "family_overlap_count": families,
+        "source_overlap_count": sources,
+        "lineage_sha256": digest,
+    }
+
+
+def audit_splits(
+    train_rows: list[Any], valid_rows: list[Any], *, lineage: dict[str, Any] | None = None
+) -> dict[str, Any]:
+    """Report pair overlap, optional declared lineage, teacher skew and cost coverage."""
+    def pair_ids(rows):
+        return {r["pair"] for r in rows if isinstance(r, dict) and _split_id(r.get("pair"))}
+
+    train_pairs, valid_pairs = pair_ids(train_rows), pair_ids(valid_rows)
+    overlap = sorted(train_pairs & valid_pairs)
+    invalid = sum(
+        not isinstance(row, dict) or not _split_id(row.get("pair"))
+        for rows in (train_rows, valid_rows) for row in rows
+    )
+    check = {"source_check": "unrecorded"}
+    if invalid or not train_pairs or not valid_pairs:
+        check = {"source_check": "invalid"}
+    elif lineage is not None:
+        check = _audit_lineage(lineage, train_pairs, valid_pairs)
 
     def _stats(rows: list[Any]) -> dict[str, Any]:
         by_pair: dict[str, set[str]] = collections.defaultdict(set)
@@ -769,7 +826,9 @@ def audit_splits(train_rows: list[Any], valid_rows: list[Any]) -> dict[str, Any]
         }
 
     return {
-        "passed": len(overlap) == 0,
+        **check,
+        "passed": not overlap and check["source_check"] in ("unrecorded", "declared_disjoint"),
+        "invalid_pair_rows": invalid,
         "pair_overlap": overlap,
         "pair_overlap_count": len(overlap),
         "train": _stats(train_rows),
@@ -1037,12 +1096,12 @@ def replay_check(
     }
 
 
-def _read_records(path: Path) -> list[Any]:
+def _read_records(path: Path, *, object_pairs_hook=None) -> list[Any]:
     text = path.read_text(encoding="utf-8").strip()
     if path.suffix == ".json":
-        obj = json.loads(text)
+        obj = json.loads(text, object_pairs_hook=object_pairs_hook)
         return obj if isinstance(obj, list) else [obj]
-    return [json.loads(l) for l in text.splitlines() if l.strip()]
+    return [json.loads(l, object_pairs_hook=object_pairs_hook) for l in text.splitlines() if l.strip()]
 
 
 def _read_single_record(path: Path) -> Any:
@@ -1064,6 +1123,7 @@ def main(argv: list[str] | None = None) -> int:
     p_sp = sub.add_parser("audit-split")
     p_sp.add_argument("--train", type=Path, required=True)
     p_sp.add_argument("--valid", type=Path, required=True)
+    p_sp.add_argument("--lineage", type=Path, help="Local map of pair families, sources and prior exposure")
 
     p_ex = sub.add_parser("export")
     p_ex.add_argument("--input", type=Path, required=True)
@@ -1101,7 +1161,21 @@ def main(argv: list[str] | None = None) -> int:
         return 0 if not bad else 1
 
     if args.cmd == "audit-split":
-        res = audit_splits(_read_records(args.train), _read_records(args.valid))
+        from bench import unique
+
+        try:
+            lineage = None
+            if args.lineage is not None:
+                lineage = json.loads(args.lineage.read_text(encoding="utf-8"), object_pairs_hook=unique)
+                if not isinstance(lineage, dict):
+                    raise ValueError("invalid split lineage")
+            res = audit_splits(
+                _read_records(args.train, object_pairs_hook=unique),
+                _read_records(args.valid, object_pairs_hook=unique),
+                lineage=lineage,
+            )
+        except (OSError, ValueError, RecursionError):
+            res = {"passed": False, "source_check": "invalid", "error": "invalid_split_input"}
         print(json.dumps(res, indent=2))
         return 0 if res["passed"] else 1
 
