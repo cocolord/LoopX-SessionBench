@@ -1,4 +1,6 @@
+import io
 import json
+from contextlib import redirect_stdout
 from pathlib import Path
 import stat
 import subprocess
@@ -190,6 +192,24 @@ class MineCommitsTest(unittest.TestCase):
 
 
 class CompileSpecTest(unittest.TestCase):
+    def test_cli_requires_a_complete_nonempty_batch(self):
+        spec = _make_spec()
+        broken = dict(spec, slug="missing-history", history=[])
+        for items, expected, accepted in [
+            ([spec], 0, 1), ([spec, broken], 1, 1), ([broken], 1, 0), ([], 1, 0),
+        ]:
+            with self.subTest(count=len(items), accepted=accepted), TemporaryDirectory() as tmp:
+                src = Path(tmp) / "batch.json"
+                src.write_text(json.dumps(items))
+                out = Path(tmp) / "tasks"
+                with redirect_stdout(io.StringIO()) as stdout:
+                    status = trace_to_task.main(["compile", "--spec", str(src), "--out", str(out)])
+                self.assertEqual(status, expected)
+                report = json.loads(stdout.getvalue())
+                self.assertEqual(len(report["accepted"]), accepted)
+                self.assertEqual(len(report["rejected"]), len(items) - accepted)
+                self.assertEqual(len(list(out.iterdir())), accepted)
+
     def test_compiles_two_link_state_revision_task(self):
         with TemporaryDirectory() as tmp:
             out = Path(tmp) / "tasks"
@@ -468,6 +488,45 @@ class BuildPackTest(unittest.TestCase):
             self.assertEqual(len(summary["sha256"]), 64)
             import private_pack
 
+            self.assertFalse(summary["plan_checked"])
+            roster = {
+                "pack-case-a": {"family": "synth-pack-a", "stage": "checkpoint"},
+                "pack-case-b": {"family": "synth-pack-b", "stage": "final"},
+            }
+            plan = root / "plan.json"
+            plan.write_text(json.dumps(roster))
+            with redirect_stdout(io.StringIO()) as stdout:
+                status = trace_to_task.main([
+                    "pack", "--tasks", str(staging), "--groups", str(groups),
+                    "--out", str(root / "verified"), "--plan", str(plan),
+                ])
+            self.assertEqual(status, 0)
+            result = json.loads(stdout.getvalue())
+            self.assertTrue(result["plan_checked"])
+            self.assertEqual(result["sha256"], summary["sha256"])
+            self.assertEqual(private_pack.verify(root / "verified")[1], summary["sha256"])
+
+            a, b = roster.values()
+            before = set(root.iterdir())
+            for wrong in [
+                {**roster, "missing-sibling": a},
+                {"pack-case-a": a},
+                {"replacement": a, "pack-case-b": b},
+                {**roster, "pack-case-a": dict(a, family=b["family"])},
+                {"pack-case-a": dict(a, stage="final"), "pack-case-b": dict(b, stage="checkpoint")},
+                None,
+            ]:
+                plan.write_text(json.dumps(wrong))
+                with self.assertRaisesRegex(ValueError, "differ from the plan"):
+                    trace_to_task._check_plan(plan, result["rows"])
+            plan.write_text('{"pack-case-a": {}, "pack-case-a": {}}')
+            with self.assertRaisesRegex(ValueError, "duplicate JSON field"):
+                trace_to_task._check_plan(plan, result["rows"])
+            plan.write_text(json.dumps({**roster, "missing-sibling": a}))
+            with self.assertRaisesRegex(ValueError, "differ from the plan"):
+                trace_to_task.build_pack(staging, groups, root / "bad", plan_path=plan)
+            self.assertEqual(set(root.iterdir()), before)
+
             groups.write_text("{}")
             for source in (staging, root / "missing", pack_dir / "tasks"):
                 with self.assertRaisesRegex(ValueError, "already exists"):
@@ -500,6 +559,7 @@ class BuildPackTest(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "public family"):
                 trace_to_task.build_pack(staging, groups, root / "pack")
             self.assertFalse((root / "pack").exists())
+            self.assertEqual(set(root.iterdir()), {staging, groups})
 
 
 if __name__ == "__main__":

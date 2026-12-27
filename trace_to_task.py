@@ -2,6 +2,12 @@
 
 Uses only the Python standard library plus bench.py and private_pack.py.
 No network, models, or modifications to existing repository tasks.
+
+Compile into a fresh directory. A partial or empty batch exits nonzero and
+leaves valid tasks for inspection. Chain pack with && and pass --plan to
+check the original roster, including each task in a multi-task family.
+Use a single writer per output path. A roster match does not establish
+independent sources or fix the contents of a task.
 """
 
 from __future__ import annotations
@@ -14,6 +20,7 @@ import re
 import shutil
 import subprocess
 import sys
+from tempfile import TemporaryDirectory
 
 import bench
 import private_pack
@@ -150,7 +157,6 @@ def _diagnostics(task: dict, history: list[dict], gold: dict) -> dict:
     target = [e["seq"] for e in bench.evidence(gold)]
     ranked = bench.baseline(history, task)
     later_matches = ranked.index(gold["seq"])
-    gap = len(history) - gold["seq"]
     session_order: dict[str, int] = {}
     for row in history:
         session_order.setdefault(row["session"], len(session_order) + 1)
@@ -498,6 +504,8 @@ def build_pack(
     tasks_dir: Path | str,
     groups_path: Path | str,
     out_dir: Path | str,
+    *,
+    plan_path: Path | str | None = None,
 ) -> dict:
     """Build a data-only external pack and verify it with private_pack.verify()."""
     src_tasks = Path(tasks_dir)
@@ -517,34 +525,56 @@ def build_pack(
     assignment = json.loads(
         src_groups.read_text(encoding="utf-8"), object_pairs_hook=bench.unique
     )
-    dest.mkdir(mode=0o700, parents=True, exist_ok=False)
-    try:
-        dest_tasks = dest / "tasks"
-        dest_tasks.mkdir(mode=0o700, parents=False, exist_ok=False)
-        _write_file_0644(
-            dest / "groups.json",
-            json.dumps(assignment, indent=2, ensure_ascii=False) + "\n",
-        )
+    # Verify in a private sibling so a failed build never publishes a partial pack.
+    dest.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+    with TemporaryDirectory(dir=dest.parent) as tmp:
+        staging = Path(tmp) / "pack"
+        result = _write_pack(src_tasks, assignment, staging)
+        if plan_path is not None:
+            _check_plan(plan_path, result["rows"])
+        if dest.exists() or dest.is_symlink():
+            raise ValueError(f"pack destination already exists: {dest}")
+        staging.rename(dest)
+        return {**result, "plan_checked": plan_path is not None}
 
-        for folder in sorted(src_tasks.iterdir()):
-            if not folder.is_dir():
-                continue
-            if folder.is_symlink():
-                raise ValueError(f"symlink task directory refused: {folder.name}")
-            target_folder = dest_tasks / folder.name
-            target_folder.mkdir(mode=0o700, parents=False, exist_ok=False)
-            for name in sorted(bench.FILES):
-                src_file = folder / name
-                if src_file.is_symlink() or not src_file.is_file():
-                    raise ValueError(f"missing or invalid task file: {folder.name}/{name}")
-                dst_file = target_folder / name
-                shutil.copyfile(src_file, dst_file)
-                os.chmod(dst_file, 0o644)
 
-        rows, digest = private_pack.verify(dest)
-    except BaseException:
-        shutil.rmtree(dest)
-        raise
+def _check_plan(plan_path: Path | str, rows: list[dict]) -> None:
+    expected = json.loads(
+        Path(plan_path).read_text(encoding="utf-8"), object_pairs_hook=bench.unique
+    )
+    actual = {
+        row["task"]: {"family": row["family"], "stage": row["stage"]}
+        for row in rows
+    }
+    if expected != actual:
+        raise ValueError("verified tasks, families or stages differ from the plan")
+
+
+def _write_pack(src_tasks: Path, assignment: dict, dest: Path) -> dict:
+    dest.mkdir(mode=0o700)
+    dest_tasks = dest / "tasks"
+    dest_tasks.mkdir(mode=0o700, parents=False, exist_ok=False)
+    _write_file_0644(
+        dest / "groups.json",
+        json.dumps(assignment, indent=2, ensure_ascii=False) + "\n",
+    )
+
+    for folder in sorted(src_tasks.iterdir()):
+        if not folder.is_dir():
+            continue
+        if folder.is_symlink():
+            raise ValueError(f"symlink task directory refused: {folder.name}")
+        target_folder = dest_tasks / folder.name
+        target_folder.mkdir(mode=0o700, parents=False, exist_ok=False)
+        for name in sorted(bench.FILES):
+            src_file = folder / name
+            if src_file.is_symlink() or not src_file.is_file():
+                raise ValueError(f"missing or invalid task file: {folder.name}/{name}")
+            dst_file = target_folder / name
+            shutil.copyfile(src_file, dst_file)
+            os.chmod(dst_file, 0o644)
+
+    rows, digest = private_pack.verify(dest)
     stages: dict[str, int] = {}
     for row in rows:
         stages[row["stage"]] = stages.get(row["stage"], 0) + 1
@@ -580,7 +610,7 @@ def _cmd_compile(args: argparse.Namespace) -> int:
         enforce_anti_shortcut=not args.allow_shortcut_warnings,
     )
     print(json.dumps(report, indent=2, ensure_ascii=False))
-    return 1 if report["rejected"] and not report["accepted"] else 0
+    return 1 if report["rejected"] or not report["accepted"] else 0
 
 
 def _cmd_audit_repo(args: argparse.Namespace) -> int:
@@ -591,9 +621,7 @@ def _cmd_audit_repo(args: argparse.Namespace) -> int:
 
 
 def _cmd_pack(args: argparse.Namespace) -> int:
-    report = build_pack(
-        args.tasks, args.groups, args.out
-    )
+    report = build_pack(args.tasks, args.groups, args.out, plan_path=args.plan)
     print(json.dumps(report, indent=2, ensure_ascii=False))
     return 0
 
@@ -637,6 +665,12 @@ def main(argv: list[str] | None = None) -> int:
     pack.add_argument("--tasks", required=True)
     pack.add_argument("--groups", required=True)
     pack.add_argument("--out", required=True)
+    pack.add_argument(
+        "--plan",
+        help='Frozen JSON mapping each planned task slug to {"family": "...", "stage": "..."}. '
+        "Prepare before compilation. Omit for exploratory builds only. Pin the resulting "
+        "pack digest separately to detect content changes.",
+    )
     pack.set_defaults(func=_cmd_pack)
 
     args = parser.parse_args(argv)
