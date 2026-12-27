@@ -265,9 +265,16 @@ class TwoLayers(unittest.TestCase):
                 patch.object(native, "start", return_value="guest"),
                 patch.object(native, "attach_candidate", return_value="a" * 64),
                 patch.object(native, "docker", return_value=b""),
+                patch.object(native.subprocess, "run") as cleanup,
                 patch.object(native, "verify_evidence", return_value={}),
             ):
-                native.run(task, "evidence", Path("tool"), lambda: None, messages.append)
+                native.run(
+                    task, "evidence", Path("tool"), lambda: None, messages.append
+                )
+            cleanup.assert_called_once()
+            self.assertEqual(
+                cleanup.call_args.args[0], ["docker", "rm", "-f", "guest-tool"]
+            )
             self.assertEqual(messages[0]["paths"], [])
             prompt = messages[0]["instruction"]
             self.assertTrue(prompt.startswith(export.brief + "\nEvidence only."))

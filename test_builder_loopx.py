@@ -196,27 +196,34 @@ class Harness(unittest.TestCase):
 
     def test_heartbeat_scope(self):
         import subprocess
+        from tempfile import TemporaryDirectory
 
+        directory = TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        # Record argv verbatim. GNU echo consumes --version as its own flag.
+        recorder = Path(directory.name) / "record args"
+        recorder.write_text('#!/bin/sh\nprintf "%s\\000" "$@"\n')
+        recorder.chmod(0o700)
         shim = Path(builder_loopx.__file__).with_name("heartbeat_codex.sh")
         env = dict(
             os.environ,
-            BUILDER_CODEX="echo",
+            BUILDER_CODEX=str(recorder),
             LOOPX_EXECUTION_MODE="heartbeat",
+            LOOPX_TASK_STAGE="execute",
             LOOPX_TURN="w1",
             LOOPX_WAKE_LOG_DIR="logs",
-            LOOPX_CODEX_CONTEXT_DIR="context",
+            LOOPX_CODEX_CONTEXT_DIR="context files",
         )
 
         def command(*args):
-            return subprocess.check_output(
-                ["sh", shim, *args], env=env, text=True
-            ).split()
+            data = subprocess.check_output(["sh", shim, *args], env=env)
+            return data.decode().removesuffix("\0").split("\0")
 
         self.assertEqual(command("--version"), ["--version"])
         args = command("exec", "--sandbox", "workspace-write", "-")
         self.assertEqual(
             [args[i + 1] for i, x in enumerate(args) if x == "--add-dir"],
-            ["context", "logs/w1/decisions"],
+            ["context files", "logs/w1/decisions"],
         )
         self.assertEqual(args[-3:], ["--sandbox", "workspace-write", "-"])
         env["LOOPX_TASK_STAGE"] = "plan"
