@@ -227,6 +227,19 @@ substitution. Each native session must report the requested model and effort
 in its turn contexts. Missing or conflicting evidence keeps the frozen artifact
 out of scoring. This checks the reported route, not the provider's backend.
 
+**Builder usage.** The operator counts the last cumulative snapshot in each
+native session once. When the session also reports individual responses,
+their input, cached input and output must add up to that snapshot. Check
+each reported thread total along the way. A repeated response ID within
+one build, inconsistent counts or a response model that conflicts with
+the pin stops grading. Inspect the original logs before rerunning.
+
+The worker exit event includes `usage.reconciled_responses` only when every
+session reported matching detail. Snapshot-only sessions still contribute
+to token totals. Keep the response count unknown for those builds. Even a
+match cannot account for requests with no recorded response. Reconcile
+failed attempts and actual charges separately with the provider.
+
 **Fixed work window.** The five builder arms measure what an engineer can
 deliver under the same wall-time limit. Set `--seconds` once for every arm
 (default 1,200). Bootstrap, planning, scheduler admission, all wakes and

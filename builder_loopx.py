@@ -177,20 +177,60 @@ def bootstrap(env, replan):
     )
 
 
+_TOKEN_FIELDS = ("input_tokens", "cached_input_tokens", "output_tokens")
+
+
+def _token_counts(raw):
+    if not isinstance(raw, dict) or any(
+        type(raw.get(k)) is not int or raw[k] < 0 for k in _TOKEN_FIELDS
+    ):
+        raise ValueError("invalid builder token counts")
+    if raw["cached_input_tokens"] > raw["input_tokens"]:
+        raise ValueError("cached input exceeds input")
+    return {k: raw[k] for k in _TOKEN_FIELDS}
+
+
 def usage(profile, expected=None):
     # Native token events are cumulative. Never add every partial snapshot.
     sessions = list((profile / "sessions").rglob("*.jsonl"))
-    totals = dict(input_tokens=0, cached_input_tokens=0, output_tokens=0)
+    totals = dict.fromkeys(_TOKEN_FIELDS, 0)
     calls = 0
     route_matches = True
+    response_ids = set()
+    all_detailed = True
     for path in sessions:
+        observed = None
         last = None
         contexts = 0
         try:
             with path.open() as stream:
                 for line in stream:
                     event = json.loads(line)
+                    if not isinstance(event, dict):
+                        return None
                     payload = event.get("payload") or {}
+                    if not isinstance(payload, dict):
+                        return None
+                    if event.get("type") == "token_usage_record":
+                        response = payload.get("response_id")
+                        if (
+                            not isinstance(response, str)
+                            or not response.strip()
+                            or response in response_ids
+                        ):
+                            return None
+                        response_ids.add(response)
+                        if expected and payload.get("model") != expected[0]:
+                            route_matches = False
+                        if observed is None:
+                            observed = dict.fromkeys(totals, 0)
+                        for key, count in _token_counts(payload.get("usage")).items():
+                            observed[key] += count
+                        if (
+                            "thread_token_usage" in payload
+                            and _token_counts(payload["thread_token_usage"]) != observed
+                        ):
+                            return None
                     if event.get("type") == "turn_context":
                         contexts += 1
                         if (
@@ -205,17 +245,22 @@ def usage(profile, expected=None):
                     ):
                         calls += 1
                     if payload.get("type") == "token_count" and payload.get("info"):
-                        last = payload["info"].get("total_token_usage")
+                        if not isinstance(payload["info"], dict):
+                            return None
+                        last = _token_counts(payload["info"].get("total_token_usage"))
             if contexts == 0:
                 route_matches = False
-            if not last or any(
-                type(last.get(k)) is not int or last[k] < 0 for k in totals
-            ):
+            # Check each file before summing. Opposite discrepancies can cancel.
+            if last is None or (observed is not None and observed != last):
                 return None
+            if observed is None:
+                all_detailed = False
             for key in totals:
                 totals[key] += last[key]
         except (OSError, ValueError):
             return None
+    if all_detailed and sessions:
+        totals["reconciled_responses"] = len(response_ids)
     if expected:
         totals["route_matches"] = route_matches
     return dict(totals, tool_calls=calls, sessions=len(sessions)) if sessions else None
@@ -423,7 +468,7 @@ def execute(args):
         raise RuntimeError("no timely final, inspect private worker log")
     if not counters or not counters["route_matches"]:
         raise RuntimeError(
-            "missing usage or unverified model/effort across native sessions"
+            "missing or inconsistent usage or unverified model/effort across native sessions"
         )
     grade = build.submit(run, "final", final, autonomous=True)
     return dict(grade, arm=args.arm, worker_exit=code, events=trial.events)
