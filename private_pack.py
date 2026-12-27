@@ -33,6 +33,19 @@ def single_edit(a, b):
     return len(set(shared)) >= 2
 
 
+def source_aliases(ids, *, allow_empty=False):
+    if (
+        not isinstance(ids, list)
+        or (not ids and not allow_empty)
+        or not all(
+            isinstance(x, str) and re.fullmatch(r"s-[1-9][0-9]*", x) for x in ids
+        )
+        or len(ids) != len(set(ids))
+    ):
+        raise ValueError("invalid source aliases")
+    return ids
+
+
 def check_lineage(data, public_tasks, rows):
     """Check the operator's declarations without exporting the source map."""
     doc = json.loads(data, object_pairs_hook=bench.unique)
@@ -43,24 +56,12 @@ def check_lineage(data, public_tasks, rows):
         if not isinstance(doc[key], dict) or set(doc[key]) != set(tasks):
             raise ValueError("lineage must cover exactly the current tasks")
 
-    def sources(ids, *, allow_empty=False):
-        if (
-            not isinstance(ids, list)
-            or (not ids and not allow_empty)
-            or not all(
-                isinstance(x, str) and re.fullmatch(r"s-[1-9][0-9]*", x) for x in ids
-            )
-            or len(ids) != len(set(ids))
-        ):
-            raise ValueError("invalid source aliases")
-        return ids
-
-    exposed = set(sources(doc["retired"], allow_empty=True))
+    exposed = set(source_aliases(doc["retired"], allow_empty=True))
     for ids in doc["public"].values():
-        exposed.update(sources(ids))
+        exposed.update(source_aliases(ids))
     families = {}
     for task, family in external.items():
-        for source in sources(doc["external"][task]):
+        for source in source_aliases(doc["external"][task]):
             if source in exposed or families.setdefault(source, family) != family:
                 raise ValueError("source reused outside its external family")
 
