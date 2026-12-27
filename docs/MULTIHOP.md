@@ -79,6 +79,21 @@ The LoopX adapter loads the Workbench Store, WorkbenchSessionRetrievalProvider a
 
 In the temporary LoopX store, start and end events use consecutive synthetic milliseconds in global history order. The adapter checks the indexed end time for every turn. This prevents import speed from changing cross-session score ties. The timestamps carry order only. Do not interpret them as elapsed task time. Record the adapter revision when comparing runs with earlier imports.
 
+### Check what sess can index and read
+
+**中文**　检索前先核对索引与全文读取。即使已知引用能读出全文，正文尾部的关键词也可能搜不到。投影不一致的题单列，保留在尝试总数中。
+
+From the repository root, run this operator check with Node 24 and a trusted, pinned LoopX checkout. Supply only approved synthetic history. Keep the output outside the solver room.
+
+```bash
+node --experimental-transform-types loopx_session.mjs "$SESSIONBENCH_LOOPX" --audit-projection \
+  < tasks/caption-cache/history.jsonl
+```
+
+The check imports the same history as search. It compares every indexed turn and reads the provider's own paginated `read_slice` response from a **known** session and event reference. It emits counts only. `exact_index` counts unchanged inputs. `prefix_only` counts inputs reduced to 399 UTF-16 units and an ellipsis. `other_changes` includes other differences such as whitespace normalization. `full_reads` counts exact reconstructions across `pages` requests. Even perfect reads say nothing about whether an agent could discover those references.
+
+Exit 0 means both comparisons matched every event. Exit 2 reports differences, expected for this example with the 400-unit index limit. Other errors leave the audit incomplete. Keep mismatches and incomplete checks in the attempted count and apart from retrieval misses. The audit cannot admit a task or relax the fixed, adaptive or native evaluation checks. The adapter is part of the paired runtime digest. Freeze new plans after upgrading and preserve previous plans with their original runtime.
+
 ## Let the agent choose
 
 Prepare a fresh room with only the instruction and a search tool bound to one synthetic history. Keep the runner, repo, judgments, topic query, key and other rooms outside the solver view. Use the same model and budget across arms. Treat every record as data. Example operator-side tool bindings follow. Only the last argument comes from the solver. Pass arguments directly without shell evaluation.
