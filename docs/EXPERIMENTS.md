@@ -261,3 +261,24 @@ cannot certify the behavior of an operator or a remote model alias.
 - BM25 uses the same scoring rule as fixed queries. The agent may query
   repeatedly, page beyond five results and request slices, for example
   `recall rollback --offset 5 --limit 8 --start 0 --chars 300`.
+
+## Diagnose search and selection separately
+
+**中文**　开发时先看证据是否进入候选池，再看排序有没有把它挤掉。这里的五条上限只用于固定查询诊断。原生 Agent 仍可自由检索，工程交付和成本沿用配对评测。
+
+Copy `workshop/starter.mjs` and change `retrieve(query, search)`. Compare it with the first five hits of the same provider's ten-hit search. The example keeps the first two hits and favors different snippets and times for the remaining slots. It may drop adjacent evidence.
+
+```bash
+docker pull node:24.21.0-bookworm
+python3 workshop.py --loopx "$SESSIONBENCH_LOOPX" --policy workshop/diverse.mjs gallery-walk canopy-seams
+```
+
+Use a fixed clean LoopX checkout and **reviewed local modules only**. The callback runs in the same process as the search wrapper and cannot enforce isolation against arbitrary code. Each policy gets a fresh offline container and one to four searches of up to ten hits each. It selects up to five distinct observed turns. The runner's optional `--all` after the query displays the remaining pool for debugging only.
+
+Keep both rows for each task, identified by `arm` (starter then candidate). Use `pair_valid` to select pairs with two usable outputs. If shared setup fails on the starter, expect `error` and `not_run` at that `stage`. A failed candidate leaves the starter visible. Return selected hits from the callback and reserve standard output for the runner. Incomplete output is recorded at the `response` stage. Neither failure nor a skipped attempt carries a score. Count all planned pairs and report exclusions by stage. The command finishes later tasks and exits 1 if any pair failed. A checkout change or failed cleanup aborts the batch.
+
+For valid pairs compare `available` (required turns observed in the pool) with `links` (retained) and `required` (whole chain). A hit identifies a turn even if its snippet omits the evidence. When the pool contains two required turns out of four and both are retained, selection lost none. Inspect `receipts` before attributing the other two to search. Workbench can report partial coverage even for a completed call when work lineage is unverified. Neither partial coverage nor a capped page establishes absence from history.
+
+A failed provider call invalidates the arm even if the policy catches the error. Check [index projection](MULTIHOP.md) when provider setup fails. Keep policy hashes, provider revision, receipts and search counts. `seconds` measures successful policy execution including process startup. `elapsed_seconds` covers each attempted arm including setup and cleanup.
+
+This development diagnostic neither modifies native Agent access nor grades delivery. Use the existing [paired evaluation](AGENTIC_RETRIEVAL_RFC.md) for verified handoffs and full costs.
