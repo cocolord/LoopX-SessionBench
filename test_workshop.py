@@ -90,3 +90,23 @@ class Workshop(unittest.TestCase):
             ):
                 with self.assertRaises(subprocess.CalledProcessError):
                     run(**delta)
+
+            # A policy may recover locally, but an interrupted provider
+            # comparison cannot be reported as an ordinary one-query miss.
+            (root / "policy.mjs").write_text(
+                """export function retrieve(query, search) {
+  const hits = search(query);
+  try { search('retry'); } catch {}
+  return hits.slice(0, 5);
+}
+"""
+            )
+            stub.write_text("""#!/bin/sh
+case "$1" in
+  *retry*) exit 1 ;;
+  *) printf "%s" "$REPLY" ;;
+esac
+""")
+            with self.assertRaises(subprocess.CalledProcessError) as err:
+                run()
+            self.assertIn(b"incomplete search", err.exception.stderr)

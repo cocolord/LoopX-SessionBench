@@ -25,6 +25,7 @@ function search(query) {
 }
 
 const selected = retrieve(process.argv[2], search);
+if (searches !== receipts.length) throw Error('incomplete search receipts');
 if (!Array.isArray(selected) || selected.length > 5 ||
     new Set(selected.map(h => h.turn_id)).size !== selected.length ||
     selected.some(h => !seen.has(h.turn_id))) throw Error('expected up to five distinct returned turns');
