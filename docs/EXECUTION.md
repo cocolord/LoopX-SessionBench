@@ -249,6 +249,18 @@ A view needs all three checks. A family needs both independently solved views. T
 
 Export `--state-only` separately to omit the history contents while preserving the original brief and starting code. Compare `regression` and `canary` with the original at equal budget, ignoring citations in both for this comparison. Report each component and the paired result separately per [metrics](METRICS.md). Reserve held-out claims for new private families. Oracle runs test the harness. Independently inspect solutions for fixture-specific logic, pytest interference and alternate evidence before accepting agent scores. Python submissions share a process with pytest, so these checks alone cannot certify hostile submissions.
 
+For a local rehearsal, keep the shared handoff in the exported
+`instruction.md`. The evidence arm reads this same file and replaces only
+the exact repair instructions emitted by `Case.instruction()`. Regenerate
+the export if that ending is missing or changed. A directory name cannot
+select a different brief. The public panel still requires the pinned
+instructions, histories and keys. A successful standalone run does not
+admit a derived task to that panel.
+
+Freeze a new study plan when upgrading the runner. Its runtime digest
+now includes `executable.py`, which defines the exported handoff format.
+Use the original runner revision to report an older study.
+
 To add a family, pin its reviewed task tree and a direct parent/fix pair in `CASES`. Choose a real operational decision with mutually exclusive answers, a single historical replacement that changes it, a parameterized regression and an adjacent valid path. Check pre-fix failure, both repairs, both crossed submissions and missing evidence. Recheck the public/private boundary before any publication.
 
 ## Check access before a study

@@ -9,6 +9,7 @@ import unittest
 from unittest.mock import patch
 
 import acceptance
+import executable
 import flash_solver
 import native
 from test_acceptance import trial
@@ -33,7 +34,8 @@ class Submission(unittest.TestCase):
             task = Path(tmp) / "review-page-drift" / "view"
             env = task / "environment"
             env.mkdir(parents=True)
-            (task / "instruction.md").write_text("repair")
+            case = executable.CASES[task.parent.name]
+            (task / "instruction.md").write_text(case.instruction())
             (env / "history.jsonl").write_text("")
             (env / "paths.json").write_text("[]")
             (task / "tests").mkdir()

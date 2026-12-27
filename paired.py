@@ -71,6 +71,7 @@ def provider(arm, source):
 def runtime():
     paths = (
         "native.py",
+        "executable.py",
         "paired.py",
         "acceptance.py",
         "build_retriever.py",
