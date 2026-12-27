@@ -466,6 +466,21 @@ def run(task, arm, source, receive, send, *, on_seal=None, batch_finished=None):
     """JSON shell strings, then at most one data-only reply. EOF seals."""
     info = dict(view=view_digest(task), protocol=PROTOCOL)
     setup_start = time.perf_counter()
+    brief = (task / "instruction.md").read_text()
+    if arm == "evidence":
+        paths = []
+        brief = executable.exported_brief(brief) + (
+            "\nEvidence only. Use the handoff above to identify the five requested "
+            "historical records. No repair or CI decision. Write a JSON array of "
+            "up to five distinct original integer seq numbers to /out/submission.json. "
+            "You may replace it. Stop when finished."
+        )
+    else:
+        paths = json.loads((task / "environment/paths.json").read_text())
+        if arm not in ("free", "augmented"):
+            brief = brief.replace(
+                "The chronological /input/history.jsonl", "The chronological history"
+            )
     name = start(task, arm, source)
     product = arm in ("candidate", "indexed", "augmented", "evidence", "bm25")
     shells, seconds = budget(arm)
@@ -499,20 +514,6 @@ def run(task, arm, source, receive, send, *, on_seal=None, batch_finished=None):
             if arm == "indexed":
                 info["index_build"] = json.loads(before[0])["index"]
                 info["interface_ok"] &= info["index_build"]["ok"]
-        brief = (task / "instruction.md").read_text()
-        if arm not in ("free", "augmented"):
-            brief = brief.replace(
-                "The chronological /input/history.jsonl", "The chronological history"
-            )
-        paths = (task / "environment/paths.json").read_text()
-        if arm == "evidence":
-            paths = "[]"
-            brief = executable.CASES[task.parent.name].brief + (
-                "\nEvidence only. Use the handoff above to identify the five requested "
-                "historical records. No repair or CI decision. Write a JSON array of "
-                "up to five distinct original integer seq numbers to /out/submission.json. "
-                "You may replace it. Stop when finished."
-            )
         final_only = (
             "Send only the JSON array of evidence sequence numbers"
             if arm == "evidence"
@@ -526,7 +527,7 @@ def run(task, arm, source, receive, send, *, on_seal=None, batch_finished=None):
         send(
             dict(
                 instruction=brief,
-                paths=json.loads(paths),
+                paths=paths,
                 access=access,
                 budget=f"{shells} shell calls in {seconds}s, each 40s and 16000 characters. One data-only reply after the last shell inside the same deadline. EOF to finish.",
             )

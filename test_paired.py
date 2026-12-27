@@ -1,5 +1,6 @@
 import json
 import os
+import shutil
 from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
@@ -412,6 +413,19 @@ console.log(argv[0] === 'second' ? 'next page' : 'ok');""")
             self.assertIsNone(partial["two_layer"])
             self.assertEqual(partial["arms"]["candidate"], result["arms"]["candidate"])
             self.assertFalse(partial["arms"]["evidence"]["available"])
+
+    def test_runtime_binds_handoff_format(self):
+        # Keep the fixture unchanged and vary only the export reader.
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            shutil.copytree(native.ROOT / "execution", root / "execution")
+            for path in native.ROOT.glob("*.py"):
+                shutil.copy2(path, root)
+            shutil.copy2(native.ROOT / "loopx_session.mjs", root)
+            with patch.object(native, "ROOT", root):
+                before = paired.runtime()
+                (root / "executable.py").write_text("# revised framing")
+                self.assertNotEqual(before, paired.runtime())
 
     def test_admission_binds_checkout(self):
         args = (

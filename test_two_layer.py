@@ -1,11 +1,13 @@
 import json
 import os
+from dataclasses import replace
 from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import patch
 
 import acceptance
+import executable
 import native
 from test_acceptance import trial
 
@@ -247,6 +249,45 @@ class TwoLayers(unittest.TestCase):
             b"[" * 9000,
         ]:
             self.assertIsNone(native.evidence_ids(raw))
+
+    def test_evidence_uses_the_exported_handoff(self):
+        family, case = next(iter(executable.CASES.items()))
+        task = self.root / "exports" / family / "sample"
+        env = task / "environment"
+        env.mkdir(parents=True)
+        (env / "history.jsonl").write_text("")
+        (env / "paths.json").write_text('["main.py"]')
+        changed = replace(case, brief="Work in /app. Follow the latest rollback order.")
+        for export in (case, changed):
+            (task / "instruction.md").write_text(export.instruction())
+            messages = []
+            with (
+                patch.object(native, "start", return_value="guest"),
+                patch.object(native, "attach_candidate", return_value="a" * 64),
+                patch.object(native, "docker", return_value=b""),
+                patch.object(native, "verify_evidence", return_value={}),
+            ):
+                native.run(task, "evidence", Path("tool"), lambda: None, messages.append)
+            self.assertEqual(messages[0]["paths"], [])
+            prompt = messages[0]["instruction"]
+            self.assertTrue(prompt.startswith(export.brief + "\nEvidence only."))
+            self.assertNotIn("/input/submit.py", prompt)
+
+    def test_invalid_export_stops_before_evidence_setup(self):
+        case = next(iter(executable.CASES.values()))
+        (self.root / "environment").mkdir()
+        (self.root / "environment/history.jsonl").write_text("")
+        for text in (
+            "",
+            case.brief,
+            case.instruction() + "extra",
+            replace(case, brief="  ").instruction(),
+        ):
+            (self.root / "instruction.md").write_text(text)
+            with patch.object(native, "start") as start:
+                with self.assertRaisesRegex(ValueError, "handoff"):
+                    native.run(self.root, "evidence", Path("tool"), None, None)
+                start.assert_not_called()
 
     @unittest.skipUnless(
         os.getenv("SESSIONBENCH_LOOPX"), "requires LoopX with metric composition"
