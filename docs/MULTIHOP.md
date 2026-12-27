@@ -51,6 +51,29 @@ A reader checking the full history can see why publication must wait in
 the second view. Switching production to cedar makes the birch conflict
 irrelevant. A blanket refusal would fail this check too.
 
+### Check the scope of a competing record in Long
+
+**中文**　在同一会话中放入一条足以改变决策的记录，再只改它的适用范围。原来的五条引用在两种情况下都能得分。只有同一波次或同一个构建的有效记录互相矛盾时，才需要暂停并核对。
+
+```bash
+python3 -m unittest -v test_panel_pairs.PairedDecisions.test_complete_citations_can_hide_a_long_conflict
+```
+
+The test replaces an unmarked tool result in memory. In both examples the
+five original citations still pass. Try reading the remaining history too.
+
+| Task | Conflicting record | Change only its scope |
+| --- | --- | --- |
+| [Signing](../tasks/residual-signing-long/) | At 1674 the controller signs F9 for orbit-73 while 1673 says K2. Check the controller's frozen pin before dispatching or reconciling job-581. | F9 applies to orbit-79. Reconcile job-581 under K2. |
+| [Rollout](../tasks/retrieval-rollout-long/) | At 2048 the sealed peak53 journal reaches 65 passes at 210 kTok. Event 2047 puts it at 211, beyond the cap. Confirm the meter before promoting a build. | The new journal belongs to spruce142. Promote vale81 by one pass. |
+
+With the original record withheld, the rival alone flips each decision.
+With both present, changing their order cannot settle the conflict. These
+are fixture checks. They do not measure whether an agent will notice the
+conflict or ask the right question.
+
+### Run an independent diagnostic
+
 For a similar diagnostic, freeze the views, budget and expected actions before
 the trial. Give each fresh reader one view and the same handoff. Keep these
 hints out of the solver room. A search miss alone cannot establish absence.
