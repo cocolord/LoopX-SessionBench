@@ -170,6 +170,45 @@ class External(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "reused evidence"):
                 private_pack.verify(self.pack)
 
+    def test_replay_combines_marked_events_from_separate_public_tasks(self):
+        tasks = self.pack / "tasks"
+        west = tasks / "west"
+        inspection = "bridge inspected span west"
+        permit = "permit cleared on Tuesday"
+        judgment = json.loads((west / "judgment.json").read_text())
+        link = dict(
+            seq=3,
+            span="cleared on Tuesday",
+            control_text="bridge permit pending",
+            control_accept="check the permit",
+        )
+        bench.write(west / "judgment.json", dict(judgment, links=[link]))
+        with TemporaryDirectory() as d, patch.object(bench, "TASKS", Path(d)):
+            first = shutil.copytree(tasks / "east", Path(d) / "first")
+            second = shutil.copytree(first, Path(d) / "second")
+            write_history(first, [inspection, "bridge plan"], family="north")
+            write_history(second, ["bridge " + permit, "bridge cost"], family="south")
+            bench.write(
+                second / "judgment.json",
+                dict(judgment, span="cleared on Tuesday"),
+            )
+            # The two sources have different names and the map claims disjointness.
+            bench.write(self.pack / "lineage.json", self.lineage())
+            for stage in ("checkpoint", "final"):
+                other = "final" if stage == "checkpoint" else "checkpoint"
+                bench.write(
+                    self.pack / "groups.json", {stage: ["west"], other: ["east"]}
+                )
+                for label, replay in (("bridge  ", True), ("rail bridge ", False)):
+                    write_history(
+                        west, [inspection, "bridge reopening", label + permit]
+                    )
+                    if replay:
+                        with self.assertRaisesRegex(ValueError, "reused evidence"):
+                            private_pack.verify(self.pack)
+                    else:
+                        self.assertEqual(len(private_pack.verify(self.pack)[0]), 2)
+
     def test_common_boilerplate_does_not_establish_reuse(self):
         self.assertFalse(private_pack.single_edit(("a", "a", "b"), ("a", "a", "c")))
         self.assertFalse(private_pack.single_edit(("a", "b"), ("a", "c")))

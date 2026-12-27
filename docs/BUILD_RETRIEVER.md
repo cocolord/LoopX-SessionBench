@@ -61,12 +61,24 @@ a family. Across families it also rejects a single insertion, deletion or
 replacement if at least two distinct unchanged texts remain. This applies
 between external families and against the public checkout.
 
-The same boundary applies when two histories have the same complete set
-of required event texts, with at least two distinct texts. A lookup built
-from the earlier labels can recover the required IDs after renumbering
-events or rewriting every distractor. The check uses whole events with
-whitespace collapsed, regardless of order. It ignores repeated occurrences
-when comparing sets. A shared header alone does not trigger this rule.
+Suppose a public task marks an inspection and another marks a permit.
+A new task needs exactly those two records. A solver can look up both
+texts in the new history even after renumbering and rewriting distractors.
+The pack check rejects a task when **all** its required event texts have
+already been marked anywhere in the public checkout. This includes using
+only a subset of the labels from one public task.
+
+Across external families the check still compares complete sets for
+equality. It does not pool hidden labels. Both checks require at least two
+distinct required texts and compare whole events with whitespace collapsed,
+ignoring order and repetition. A shared header alone does not trigger them.
+Recheck both stages and initialize a fresh run after updating the operator.
+
+中文说明　公开题甲标出了检查记录，乙标出了许可。若新题全部依据就是这两条，
+只记住公开标注就可能找齐。现在会合并公开标注检查这种复用。外部题族间仍对比
+整套依据，两种检查均要求至少两条不同的完整事件。请复查两个阶段并初始化新运行。
+单条命中、改写和部分重合仍需人工复核。
+
 Common templates can still trigger these checks.
 Inspect the overlap and keep related work together or exclude it. Review
 source lineage independently for translations, rewrites, older public
