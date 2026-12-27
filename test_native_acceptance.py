@@ -16,6 +16,17 @@ import native_acceptance as na
 
 
 class NativeAcceptanceTests(unittest.TestCase):
+    def test_native_budget(self):
+        from test_acceptance import trial
+
+        for calls in (40, 41):
+            expected = "passed" if calls == 40 else "contradictory_receipt"
+            self.assertEqual(na.classify_outcome(trial("a", calls=calls))["category"], expected)
+        for seal in (44.5, 600):
+            row = trial("a", seconds=601, timed_out=True, sealed_at=seal)
+            expected = "passed" if seal < 600 else "contradictory_receipt"
+            self.assertEqual(na.classify_outcome(row)["category"], expected)
+
     def test_mount_path_canonicalization_and_mismatch_detection(self) -> None:
         with TemporaryDirectory() as td:
             real_dir = Path(td).resolve()
@@ -497,6 +508,14 @@ class NativeAcceptanceTests(unittest.TestCase):
                 na.classify_outcome({**bad_nonce, "sealed_at": 1.0, "submitted": True})["category"],
                 "missing_verifier_receipt",
             )
+
+            for view in (alpha, beta):
+                for code in ("def broken(", "pass", "def select_mode(): raise ValueError()"):
+                    payload = copy.deepcopy(view["oracle"])
+                    payload["files"]["policy.py"] = code
+                    result = na.verify_public_submission(view["dir"], json.dumps(payload).encode())
+                    self.assertTrue(result["verifier_receipt_ok"])
+                    self.assertEqual(na.classify_outcome(dict(result, sealed_at=1.0))["detail"], "repair_failed")
 
             # Positive control: oracle runs check_policy.py and emits valid receipt -> passed.
             ok = na.verify_public_submission(alpha["dir"], oracle_bytes)

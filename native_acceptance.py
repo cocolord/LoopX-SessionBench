@@ -493,9 +493,12 @@ def create_public_native_pair(root: Path) -> dict[str, Any]:
         "import json, os, sys\n"
         "from pathlib import Path\n"
         "sys.path.insert(0, str(Path.cwd()))\n"
-        "import policy\n"
         "expected = json.loads(Path(sys.argv[1]).read_text(encoding='utf-8'))['target']\n"
-        "got = policy.select_mode()\n"
+        "try:\n"
+        "    import policy\n"
+        "    got = policy.select_mode()\n"
+        "except Exception:\n"
+        "    got = None\n"
         "nonce = os.environ.get('SB_VERIFIER_RECEIPT_NONCE', '')\n"
         "passed = got == expected\n"
         "if not passed:\n"
@@ -1396,6 +1399,13 @@ def classify_outcome(record: dict[str, Any]) -> dict[str, Any]:
     invalid = record.get("invalid") is True
 
     contradictions = _find_receipt_contradictions(record, submitted, has_seal, invalid)
+    if submitted and "arm" in record and "full" in record:
+        import acceptance
+
+        try:
+            acceptance.outcome(record)
+        except (KeyError, TypeError, ValueError, OverflowError):
+            contradictions.append("invalid_native_outcome")
     if contradictions:
         return _result("contradictory_receipt", ",".join(contradictions), extra={"contradictions": contradictions})
 
