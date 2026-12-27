@@ -91,6 +91,18 @@ class Workshop(unittest.TestCase):
                 with self.assertRaises(subprocess.CalledProcessError):
                     run(**delta)
 
+            hits.extend(dict(turn_id=f"e{i}") for i in range(7, 11))
+            capped = dict(
+                status="degraded",
+                ok=False,
+                reason_code="budget_truncated",
+                result_count=10,
+            )
+            self.assertEqual(len(json.loads(run(**capped, truncated=True))["pool"]), 10)
+            with self.assertRaises(subprocess.CalledProcessError):
+                run(**capped, truncated="false")
+            del hits[6:]
+
             # A policy may recover locally, but an interrupted provider
             # comparison cannot be reported as an ordinary one-query miss.
             (root / "policy.mjs").write_text(
@@ -162,21 +174,40 @@ class Batch(unittest.TestCase):
             self.assertEqual(r["receipts"][0]["coverage_state"], "partial")
         self.assertEqual(sum(c.args[0] == "rm" for c in docker.call_args_list), 3)
 
-    def test_failed_candidate_preserves_starter(self):
+    def test_incomplete_output_preserves_starter(self):
         from unittest.mock import patch
 
-        with patch(
-            "workshop.trial",
-            side_effect=[
-                dict(status="ok", links=3),
-                dict(status="error", stage="execute"),
-            ],
+        good = dict(
+            pool=[], searches=1, hits=[], receipts=[dict(coverage_state="partial")]
+        )
+        for bad in (
+            None,
+            {"hits": []},
+            good | dict(receipts=[]),
+            good | dict(hits=[None]),
         ):
-            status, rows = self.compare("gallery-walk")
-        self.assertEqual(status, 1)
-        self.assertEqual(rows[0]["links"], 3)
-        self.assertNotIn("links", rows[1])
-        self.assertFalse(any(r["pair_valid"] for r in rows))
+            with (
+                self.subTest(bad=bad),
+                patch("native.install"),
+                patch("workshop.install_policy", return_value="digest"),
+                patch(
+                    "native.docker",
+                    side_effect=[
+                        b"id",
+                        json.dumps(good),
+                        b"",
+                        b"id",
+                        json.dumps(bad),
+                        b"",
+                    ],
+                ),
+            ):
+                status, rows = self.compare("gallery-walk")
+                self.assertEqual(status, 1)
+                self.assertEqual(rows[0]["links"], 0)
+                self.assertNotIn("links", rows[1])
+                self.assertEqual(rows[1]["stage"], "response")
+                self.assertFalse(any(r["pair_valid"] for r in rows))
 
     def test_pin_and_clean_exit(self):
         from unittest.mock import patch

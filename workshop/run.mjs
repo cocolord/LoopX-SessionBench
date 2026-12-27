@@ -14,7 +14,7 @@ function search(query) {
   const complete = receipt?.ok === true && (receipt.status === 'completed'
       || (receipt.status === 'empty' && hits?.length === 0));
   const capped = receipt?.status === 'degraded' && receipt.reason_code === 'budget_truncated'
-      && receipt.truncated && hits?.length === request.limit;
+      && receipt.truncated === true && hits?.length === request.limit;
   if ((!complete && !capped) || receipt.operation !== 'search' || !Array.isArray(hits)
       || hits.length !== receipt.result_count || hits.length > request.limit)
     throw Error(receipt?.reason_code ?? 'no provider receipt');

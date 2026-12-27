@@ -26,7 +26,7 @@ def install_policy(name, policy):
 
 
 def measure(history, gold, result):
-    pool = result["pool"]
+    pool = result.get("pool")
     if (
         not isinstance(pool, list)
         or any(
@@ -38,12 +38,15 @@ def measure(history, gold, result):
         or len(set(pool)) != len(pool)
     ):
         raise ValueError("invalid pool")
-    calls = result["searches"]
+    calls = result.get("searches")
     if type(calls) is not int or not 1 <= calls <= 4 or len(pool) > 10 * calls:
         raise ValueError("invalid search budget")
-    if any(h["turn_id"] not in pool for h in result["hits"]):
+    hits = result.get("hits")
+    if not isinstance(hits, list) or any(
+        not isinstance(h, dict) or h.get("turn_id") not in pool for h in hits
+    ):
         raise ValueError("unseen turn")
-    ids = [int(hit["turn_id"][1:]) for hit in result["hits"]]
+    ids = [int(hit["turn_id"][1:]) for hit in hits]
     seen = bench.found(history, ids, gold)
     required = {m["seq"] for m in bench.evidence(gold)}
     return dict(
@@ -101,10 +104,22 @@ def trial(slug, checkout, policy):
         duration = time.monotonic() - start
         stage = "response"
         result = json.loads(response)
+        if not isinstance(result, dict):
+            raise ValueError("missing runner output")
+        receipts = result.get("receipts")
+        if (
+            not isinstance(receipts, list)
+            or len(receipts) != result.get("searches")
+            or any(
+                not isinstance(r, dict) or not isinstance(r.get("coverage_state"), str)
+                for r in receipts
+            )
+        ):
+            raise ValueError("missing search receipts")
         return dict(
             **row,
             status="ok",
-            receipts=result["receipts"],
+            receipts=receipts,
             seconds=round(duration, 3),
             **measure(history, gold, result),
         )
