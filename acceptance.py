@@ -20,6 +20,34 @@ def load(path):
     return json.loads(path.read_bytes(), object_pairs_hook=bench.unique)
 
 
+def _check_window(events, seconds, digest):
+    """The operator may seal after the deadline, but may only use earlier saves."""
+    if type(seconds) is not int or seconds < 1:
+        raise ValueError("invalid budget")
+    previous = 0
+    last = None
+    sealed = False
+    for row in events:
+        if row["event"] not in ("candidate", "final"):
+            continue
+        elapsed = row.get("elapsed")
+        if (
+            sealed
+            or type(elapsed) not in (int, float)
+            or not previous <= elapsed < math.inf
+        ):
+            raise ValueError("invalid save timeline")
+        previous = elapsed
+        if row["event"] == "candidate":
+            if elapsed >= seconds:
+                raise ValueError("expected timely save")
+            last = row["sha256"]
+        else:
+            sealed = True
+    if not sealed or last != digest:
+        raise ValueError("expected last timely save")
+
+
 def frozen(run):
     """Require the version accepted by the operator, not a mutable work file."""
     digest = hashlib.sha256(
@@ -40,14 +68,13 @@ def frozen(run):
             autonomous.snapshot(run / "final.mjs")
         ).hexdigest() != digest:
             raise ValueError("unbound final")
-        if meta["settings"].get("fixed_window"):
-            saves = [e for e in events if e["event"] == "candidate"]
-            if (
-                not saves
-                or saves[-1]["sha256"] != digest
-                or not 0 <= saves[-1]["elapsed"] < meta["seconds"]
-            ):
-                raise ValueError("expected last timely save")
+        fixed = meta["settings"].get("fixed_window", False)
+        if type(fixed) is not bool:
+            raise ValueError("invalid fixed window setting")
+        if fixed:
+            _check_window(events, meta["seconds"], digest)
+        elif any(row["event"] == "candidate" for row in events):
+            raise ValueError("candidate save outside fixed window")
     return digest
 
 

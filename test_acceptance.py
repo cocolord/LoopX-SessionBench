@@ -176,6 +176,36 @@ class Acceptance(unittest.TestCase):
                         acceptance.frozen(run)
                 else:
                     self.assertEqual(acceptance.frozen(run), digest)
+            save = dict(event="candidate", elapsed=99, sha256=digest)
+            seal = dict(event="final", elapsed=101, sha256=digest)
+            log = run / "events.jsonl"
+            for events in (
+                [dict(save, elapsed=False), seal],
+                [dict(save, elapsed=-1), save, seal],
+                [dict(save, elapsed=float("nan")), seal],
+                [save, dict(save, elapsed=98), seal],
+                [save, dict(seal, elapsed=98)],
+                [seal, save],
+                [save, seal, save],
+                [save, dict(save, sha256="b" * 64), seal],
+            ):
+                with self.subTest(events=events), self.assertRaises(ValueError):
+                    log.write_text("\n".join(map(json.dumps, events)))
+                    acceptance.frozen(run)
+            log.write_text("\n".join(map(json.dumps, [save, seal])))
+            for seconds, fixed in [(True, True), (100, "true"), (100, False)]:
+                (run / "started.json").write_text(
+                    json.dumps(dict(seconds=seconds, settings=dict(fixed_window=fixed)))
+                )
+                with (
+                    self.subTest(seconds=seconds, fixed=fixed),
+                    self.assertRaises(ValueError),
+                ):
+                    acceptance.frozen(run)
+            (run / "started.json").write_text(
+                json.dumps(dict(seconds=100, settings=dict(fixed_window=True)))
+            )
+            self.assertEqual(acceptance.frozen(run), digest)
             (run / "final/submission.mjs").write_bytes(b"swapped")
             with self.assertRaises(ValueError):
                 acceptance.frozen(run)
