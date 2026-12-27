@@ -6,6 +6,7 @@ from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import patch
 
+import acceptance
 import autonomous
 import build_retriever as build
 
@@ -42,6 +43,35 @@ class Autonomous(unittest.TestCase):
             self.assertIsNone(self.trial.collect(lambda: True))
         self.assertEqual(self.trial.events[-1]["event"], "timeout")
         self.assertFalse((self.run_dir / "final.mjs").exists())
+
+    def test_fixed_window_records_when_the_operator_read_the_save(self):
+        run, work = self.run_dir.parent / "saves", self.work.parent / "writer"
+        with patch.object(build, "cases", return_value=[]):
+            autonomous.prepare(run, work, 30, fixed_window=True)
+        trial = autonomous.Trial(run, work, 30, dict(fixed_window=True))
+        (work / "candidate.mjs").write_bytes(self.first)
+        # The read completes in time. Persistence crosses the deadline.
+        clock = [trial.end - 0.25]
+        original = Path.open
+
+        def slow_open(path, *args, **kwargs):
+            if path.parent == run / "candidates":
+                clock[0] = trial.end + 1
+            return original(path, *args, **kwargs)
+
+        with (
+            patch("autonomous.time.monotonic", side_effect=lambda: clock[0]),
+            patch.object(Path, "open", slow_open),
+        ):
+            final = trial.collect(lambda: False)
+        self.assertEqual(final.read_bytes(), self.first)
+        self.assertEqual(trial.events[-1]["elapsed"], 31)
+        receipt = dict(stage="final", sha256=trial.events[-1]["sha256"])
+        (run / "final").mkdir()
+        (run / "final/results.json").write_text(json.dumps(receipt))
+        shutil.copyfile(final, run / "final/submission.mjs")
+        self.assertEqual(acceptance.frozen(run), receipt["sha256"])
+        self.assertEqual(trial.events[0]["elapsed"], 29.75)
 
     def test_invalid_snapshot(self):
         file = self.work / "final.mjs"

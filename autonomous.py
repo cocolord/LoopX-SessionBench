@@ -110,27 +110,30 @@ class Trial:
     def left(self):
         return max(0, self.end - time.monotonic())
 
-    def record(self, event, **extra):
-        row = dict(event=event, elapsed=time.monotonic() - self.start, **extra)
+    def record(self, event, *, observed_at=None, **extra):
+        when = time.monotonic() if observed_at is None else observed_at
+        row = dict(event=event, elapsed=when - self.start, **extra)
         self.events.append(row)
         with (self.run / "events.jsonl").open("a") as out:
             print(json.dumps(row), file=out)
 
     def capture(self, stage):
         raw = snapshot(self.work / (stage + ".mjs"))
-        if raw is None or not self.left():
+        observed = time.monotonic()
+        if raw is None or observed >= self.end:
             return None
         frozen = self.run / (stage + ".mjs")
         with frozen.open("xb") as out:
             out.write(raw)
-        self.record(stage, sha256=hashlib.sha256(raw).hexdigest())
+        self.record(stage, observed_at=observed, sha256=hashlib.sha256(raw).hexdigest())
         return frozen
 
     def candidate(self, previous):
         # Accept only bytes observed on the operator clock. Changes to the
         # editor buffer, solver clock or file timestamps do not amend a save.
         raw = snapshot(self.work / "candidate.mjs")
-        if raw is None or not self.left():
+        observed = time.monotonic()
+        if raw is None or observed >= self.end:
             return previous
         digest = hashlib.sha256(raw).hexdigest()
         if previous and previous.name == digest:
@@ -140,7 +143,7 @@ class Trial:
         if not path.exists():
             with path.open("xb") as out:
                 out.write(raw)
-        self.record("candidate", sha256=digest)
+        self.record("candidate", observed_at=observed, sha256=digest)
         return path
 
     def collect(self, running, pack=None):
