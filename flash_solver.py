@@ -61,7 +61,54 @@ def request(key, messages, deadline, *, before_send, final=False):
             time.sleep(2**attempt)
 
 
-def solve(task, arm, source, key, record, *, on_seal=None):
+def shell_overlap(records, history, outputs, ends):
+    """Post-run string overlap only. Never infer what the solver understood."""
+
+    def normalize(text):
+        return " ".join(text.split())
+
+    # Match literal output and common JSON renderings without parsing untrusted
+    # command output. A single reference must fit in one returned shell.
+    forms = {}
+    for record in records:
+        text = record["text"]
+        key = normalize(text)
+        if key:
+            variants = forms.setdefault(key, {key})
+            for ascii_only in (False, True):
+                variants.add(normalize(json.dumps(text, ensure_ascii=ascii_only)[1:-1]))
+    # A shorter failure report can also occur inside another event. Count
+    # matching events, including non-reference ones, before claiming uniqueness.
+    occurrences = dict.fromkeys(forms, 0)
+    for event in history:
+        body = normalize(event["text"])
+        for key in forms:
+            if key in body:
+                occurrences[key] += 1
+    unique = {key for key, count in occurrences.items() if count == 1}
+    seen = set()
+    cumulative = []
+    cumulative_unique = []
+    start = 0
+    for end in ends:
+        for output in outputs[start:end]:
+            rendered = normalize(output)
+            for key, options in forms.items():
+                if any(option in rendered for option in options):
+                    seen.add(key)
+        cumulative.append(len(seen))
+        cumulative_unique.append(len(seen & unique))
+        start = end
+    return dict(
+        distinct_texts=len(forms),
+        cumulative=cumulative,
+        unique_texts=len(unique),
+        cumulative_unique=cumulative_unique,
+        unanswered_shells=len(outputs) - start,
+    )
+
+
+def solve(task, arm, source, key, record, *, on_seal=None, on_overlap=None):
     """Fresh conversation per view. No task paths or judge messages in the client."""
     shells, seconds = native.budget(arm)
     policy = EVIDENCE_POLICY if arm == "evidence" else POLICY
@@ -71,6 +118,7 @@ def solve(task, arm, source, key, record, *, on_seal=None):
     )
     messages = [dict(role="system", content=policy)]
     pending = deque()
+    outputs, ends = [], []
     deadline = None
     used = 0
     final = None
@@ -99,6 +147,8 @@ def solve(task, arm, source, key, record, *, on_seal=None):
             messages.append(dict(role="user", content=json.dumps(msg)))
             return
         used += 1
+        if on_overlap is not None:
+            outputs.append(msg["output"])
         final = msg.get("final_only")
         identifier, _ = pending.popleft()
         remaining = max(0, int(deadline - time.monotonic()))
@@ -143,6 +193,10 @@ def solve(task, arm, source, key, record, *, on_seal=None):
             dict(attempt=attempts, model=MODEL, usage={k: usage[k] for k in tokens}),
         )
         responses += 1
+        # A queued group of shells shares one subsequent request. An attempt
+        # without a response does not establish a completed exchange.
+        if outputs and (not ends or ends[-1] != len(outputs)):
+            ends.append(len(outputs))
         choice = response["choices"][0]
         message = choice["message"]
         if final:
@@ -175,6 +229,15 @@ def solve(task, arm, source, key, record, *, on_seal=None):
         on_seal=on_seal,
         batch_finished=lambda: not pending,
     )
+    if on_overlap is not None:
+        # Keep missing diagnostics distinct from zero and preserve the grade.
+        try:
+            records = native.oracle_records(task)
+            with (task / "environment/history.jsonl").open(encoding="utf-8") as stream:
+                overlap = shell_overlap(records, map(json.loads, stream), outputs, ends)
+        except (OSError, KeyError, ValueError, TypeError):
+            overlap = {"unavailable": True}
+        on_overlap(overlap)
     return dict(
         result,
         model=MODEL,
@@ -219,8 +282,12 @@ def main():
         with (args.destination / event).open("a") as log:
             print(json.dumps(data), file=log)
 
-    result = solve(args.task, args.arm, args.source, key, record)
+    overlap = {}
+    result = solve(
+        args.task, args.arm, args.source, key, record, on_overlap=overlap.update
+    )
     (args.destination / "result").write_text(json.dumps(result | assignment))
+    record("shell_overlap", overlap)
 
 
 if __name__ == "__main__":

@@ -66,6 +66,37 @@ processes and delayed logs can shift counts between windows. Repeated
 attempts alone cannot show that an earlier result changed the next query
 or improved the repair. Keep every assigned view in the outcome denominator.
 
+### Did another shell batch add reference text?
+
+The Flash CLI writes a private, counts-only `shell_overlap` file beside
+`result` after grading. Read one JSON object per trial. Never expose it to
+a solver or builder. It has no effect on scores or the replay key.
+
+* `distinct_texts` counts distinct nonempty reference bodies after collapsing
+  whitespace. `cumulative` counts how many appeared in full by each batch.
+  A body must occur within one returned shell output after clipping, as
+  literal text or a standard JSON string rendering.
+* `unique_texts` limits that denominator to bodies occurring in exactly one
+  history event, including substring matches. `cumulative_unique` applies
+  the same restriction to each count. A short report repeated inside a
+  longer one can raise the first series without raising the second.
+* Each batch groups all new shell outputs in a request that got a model
+  response. Retries do not add batches. `unanswered_shells` counts outputs
+  with no subsequent response. An empty series means no such exchange.
+  A missing file or `{"unavailable":true}` means unknown.
+
+For example, compare the first and last counts for the same run. A rise
+from 2 to 4 means two more texts appeared. Output can echo code or a prompt,
+and a filtered snippet can preserve the crucial fact without the full text.
+The initial brief and oracle payload are excluded. These counts cannot
+prove retrieval provenance, correct citations, understanding or causality.
+Freeze a new study after changing the operator.
+
+**中文**　Flash 在评分后单独保存每批终端输出与参考正文重合的累计数量。
+先看后续批次新增了几条，再看其中多少条只在一条历史记录中出现。
+同一段失败报告可以包含在更长的报告里。正文重合不能证明找对了记录，
+没匹配到完整正文也可能已看到关键字段。该文件仅供评测方诊断，缺失时按未知处理。
+
 
 Report code regression, priority choice, both together, and both plus exact evidence. Compare state with other arms on the first three. Count a family only when both views succeed. Include failed runs in total cost per success. Record cached and uncached input, output, model time, grading time and any unavailable costs. Report public results as development diagnostics.
 
