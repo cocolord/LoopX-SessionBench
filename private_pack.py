@@ -107,6 +107,7 @@ def verify(pack):
 
     public_tasks = set()
     histories = {}
+    public_labels = set()
     evidence_families = {}
 
     def required(key, gold):
@@ -121,7 +122,7 @@ def verify(pack):
                 raise ValueError("public family")
             key = event_keys(h)
             histories[key] = t["family"]
-            evidence_families[required(key, gold)] = t["family"]
+            public_labels.update(required(key, gold))
 
     tasks = pack / "tasks"
     if tasks.is_symlink() or not tasks.is_dir():
@@ -145,7 +146,12 @@ def verify(pack):
         ):
             raise ValueError("single-event variant across families")
         chain = required(key, gold)
-        if len(chain) >= 2 and evidence_families.setdefault(chain, family) != family:
+        # A solver can pool public labels without knowing which task supplied each.
+        # Checkpoint labels are private, so compare external chains separately.
+        if len(chain) >= 2 and (
+            chain <= public_labels
+            or evidence_families.setdefault(chain, family) != family
+        ):
             raise ValueError("reused evidence across families")
         histories[key] = family
         seen.add(family)
