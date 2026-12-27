@@ -110,3 +110,78 @@ esac
             with self.assertRaises(subprocess.CalledProcessError) as err:
                 run()
             self.assertIn(b"incomplete search", err.exception.stderr)
+
+
+class Batch(unittest.TestCase):
+    def compare(self, *slugs, revisions=None):
+        from contextlib import redirect_stdout
+        from io import StringIO
+        from unittest.mock import patch
+        import workshop
+
+        output = StringIO()
+        with (
+            redirect_stdout(output),
+            patch(
+                "workshop.subprocess.check_output",
+                return_value="abc",
+                side_effect=revisions,
+            ),
+        ):
+            code = workshop.main(["--loopx", ".", "--policy", "example.mjs", *slugs])
+        return code, [json.loads(line) for line in output.getvalue().splitlines()]
+
+    def test_bad_import_then_working_pair(self):
+        from unittest.mock import patch
+
+        response = json.dumps(
+            dict(
+                pool=[], searches=1, hits=[], receipts=[dict(coverage_state="partial")]
+            )
+        ).encode()
+        with (
+            patch(
+                "native.install",
+                side_effect=[RuntimeError("private diagnostic"), None, None],
+            ),
+            patch("workshop.install_policy", return_value="digest"),
+            patch("native.docker", return_value=response) as docker,
+        ):
+            status, rows = self.compare("caption-cache", "hidden-tab-poll")
+        self.assertEqual(status, 1)
+        self.assertEqual([r["arm"] for r in rows], ["starter", "candidate"] * 2)
+        self.assertEqual([r["status"] for r in rows], ["error", "not_run", "ok", "ok"])
+        self.assertEqual(rows[0]["stage"], "provider")
+        self.assertNotIn("private diagnostic", str(rows))
+        for r in rows[:2]:
+            self.assertNotIn("complete", r)
+            self.assertFalse(r["pair_valid"])
+        for r in rows[2:]:
+            self.assertTrue(r["pair_valid"])
+            self.assertFalse(r["complete"])
+            self.assertEqual(r["receipts"][0]["coverage_state"], "partial")
+        self.assertEqual(sum(c.args[0] == "rm" for c in docker.call_args_list), 3)
+
+    def test_failed_candidate_preserves_starter(self):
+        from unittest.mock import patch
+
+        with patch(
+            "workshop.trial",
+            side_effect=[
+                dict(status="ok", links=3),
+                dict(status="error", stage="execute"),
+            ],
+        ):
+            status, rows = self.compare("gallery-walk")
+        self.assertEqual(status, 1)
+        self.assertEqual(rows[0]["links"], 3)
+        self.assertNotIn("links", rows[1])
+        self.assertFalse(any(r["pair_valid"] for r in rows))
+
+    def test_pin_and_clean_exit(self):
+        from unittest.mock import patch
+
+        with patch("workshop.trial", return_value=dict(status="ok")):
+            self.assertEqual(self.compare("gallery-walk")[0], 0)
+            with self.assertRaisesRegex(ValueError, "checkout changed"):
+                self.compare("gallery-walk", revisions=["abc", "def"])

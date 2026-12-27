@@ -56,29 +56,37 @@ def measure(history, gold, result):
 
 
 def trial(slug, checkout, policy):
-    _, task, history, gold = bench.load(slug)
-    name = (
-        native.docker(
-            "run",
-            "-d",
-            "--pull=never",
-            "--network=none",
-            "--memory=2g",
-            "--cpus=2",
-            "--pids-limit=128",
-            "--security-opt=no-new-privileges",
-            "-e",
-            "HOME=/tmp",
-            IMAGE,
-            "sleep",
-            "240",
-        )
-        .decode()
-        .strip()
-    )
+    name = None
+    row = {}
+    stage = "task"
     try:
+        _, task, history, gold = bench.load(slug)
+        row["panel"] = bench.panel(task)
+        stage = "container"
+        name = (
+            native.docker(
+                "run",
+                "-d",
+                "--pull=never",
+                "--network=none",
+                "--memory=2g",
+                "--cpus=2",
+                "--pids-limit=128",
+                "--security-opt=no-new-privileges",
+                "-e",
+                "HOME=/tmp",
+                IMAGE,
+                "sleep",
+                "240",
+            )
+            .decode()
+            .strip()
+        )
+        stage = "provider"
         native.install(name, "sess", history, checkout)
-        digest = install_policy(name, policy)
+        stage = "policy"
+        row["policy"] = install_policy(name, policy)
+        stage = "execute"
         start = time.monotonic()
         response = native.docker(
             "exec",
@@ -91,25 +99,29 @@ def trial(slug, checkout, policy):
             timeout=30,
         )
         duration = time.monotonic() - start
+        stage = "response"
         result = json.loads(response)
         return dict(
-            task=slug,
+            **row,
+            status="ok",
             receipts=result["receipts"],
-            panel=bench.panel(task),
-            policy=digest,
             seconds=round(duration, 3),
             **measure(history, gold, result),
         )
+    except (OSError, subprocess.SubprocessError, RuntimeError, ValueError):
+        # Never publish provider stderr or turn a failed trial into zero recall.
+        return dict(**row, status="error", stage=stage)
     finally:
-        native.docker("rm", "-f", name)
+        if name:
+            native.docker("rm", "-f", name)
 
 
-if __name__ == "__main__":
+def main(argv=None):
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--loopx", required=True, type=Path)
     p.add_argument("--policy", type=Path, required=True)
     p.add_argument("tasks", nargs="+")
-    args = p.parse_args()
+    args = p.parse_args(argv)
 
     def revision():
         return subprocess.check_output(
@@ -117,12 +129,39 @@ if __name__ == "__main__":
         ).strip()
 
     pinned = revision()
+    failed = False
     for slug in args.tasks:
-        pair = [
-            trial(slug, args.loopx, policy)
-            for policy in (ROOT / "starter.mjs", args.policy)
-        ]
+        bench.location(slug)  # Only echo well-formed task names.
+        pair = []
+        for arm, policy in (
+            ("starter", ROOT / "starter.mjs"),
+            ("candidate", args.policy),
+        ):
+            if revision() != pinned:
+                raise ValueError("LoopX checkout changed during comparison")
+            start = time.monotonic()
+            row = trial(slug, args.loopx, policy)
+            pair.append(
+                dict(arm=arm, elapsed_seconds=round(time.monotonic() - start, 3), **row)
+            )
+            if arm == "starter" and row.get("stage") in (
+                "task",
+                "container",
+                "provider",
+            ):
+                pair.append(dict(arm="candidate", status="not_run", stage=row["stage"]))
+                break
         if revision() != pinned:
             raise ValueError("LoopX checkout changed during comparison")
+        valid = all(r["status"] == "ok" for r in pair)
+        failed |= not valid
         for row in pair:
-            print(json.dumps(dict(loopx=pinned, **row)), flush=True)
+            print(
+                json.dumps(dict(loopx=pinned, task=slug, pair_valid=valid, **row)),
+                flush=True,
+            )
+    return int(failed)
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
