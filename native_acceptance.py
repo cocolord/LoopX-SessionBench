@@ -20,6 +20,7 @@ import sys
 from tempfile import TemporaryDirectory
 from typing import Any, Callable
 
+import bench
 import native
 from execution.verify import check_gate, read_submission
 
@@ -809,8 +810,9 @@ def _normalize_replay_action(item: Any, idx: int) -> tuple[str | None, str, bool
         script = item.get("script")
         if not isinstance(script, str):
             raise ValueError(f"action[{idx}] missing string 'script'")
-        raw_id = item.get("id")
-        call_id = raw_id if isinstance(raw_id, str) and raw_id.strip() else None
+        call_id, error = _extract_receipt_id(item)
+        if error:
+            raise ValueError(f"action[{idx}] has invalid or conflicting call IDs")
         is_retrieval = bool(
             item.get("is_retrieval") is True
             or item.get("kind") == "retrieval"
@@ -837,6 +839,16 @@ def _extract_receipt_id(row: Any) -> tuple[str | None, str | None]:
     if len(set(found)) > 1:
         return None, "conflicting_original_receipt_ids"
     return found[0], None
+
+
+def _exit_code(row: dict[str, Any], required: str | None = None) -> int | None:
+    """Never coerce a missing, boolean, fractional or contradictory exit code."""
+    if required is not None and required not in row:
+        return None
+    codes = [row[key] for key in ("code", "exit_code") if key in row]
+    if not codes or any(type(code) is not int or code != codes[0] for code in codes):
+        return None
+    return codes[0]
 
 
 def _probe_replay_workspace_writable(
@@ -978,15 +990,25 @@ def replay_original_actions(
             call_id, script, action_is_retrieval = _normalize_replay_action(item, idx)
             if executor is not None:
                 step = executor(work, script, timeout_s)
-                code = int(step.get("code", 1))
-                out = str(step.get("output", ""))
+                if not isinstance(step, dict):
+                    raise ValueError(f"executor result[{idx}] must be a dict")
+                code = _exit_code(step, "code")
+                out = step.get("output")
+                if code is None or not isinstance(out, str):
+                    out = out if isinstance(out, str) else None
+                    receipt_binding_errors.append(f"bad_executor_result@{idx}")
+                    _mark_diff(idx)
                 if "timed_out" in step:
                     if type(step["timed_out"]) is not bool:
                         receipt_binding_errors.append(f"bad_executor_timed_out@{idx}")
+                        _mark_diff(idx)
                         timed_out = False
                     else:
                         timed_out = step["timed_out"]
                 else:
+                    if call_id is not None:
+                        receipt_binding_errors.append(f"missing_executor_timed_out@{idx}")
+                        _mark_diff(idx)
                     timed_out = False
                 is_retrieval = (step["is_retrieval"] is True) if "is_retrieval" in step else action_is_retrieval
             else:
@@ -1036,6 +1058,9 @@ def replay_original_actions(
                     receipt_binding_errors.append(f"{id_err}@{idx}")
                     _mark_diff(idx)
                 if orig_id is not None:
+                    if call_id is None:
+                        receipt_binding_errors.append(f"missing_action_call_id@{idx}")
+                        _mark_diff(idx)
                     if orig_id in seen_orig_ids:
                         receipt_binding_errors.append(f"duplicate_original_receipt_id@{idx}:{orig_id}")
                         _mark_diff(idx)
@@ -1060,7 +1085,11 @@ def replay_original_actions(
                     elif call_id is not None:
                         receipt_binding_errors.append(f"missing_original_receipt_timed_out@{idx}:{call_id}")
                         _mark_diff(idx)
-                    if orig_row.get("code") != code or orig_row.get("output") != out:
+                    original_code = _exit_code(orig_row, "code")
+                    if original_code is None or not isinstance(orig_row.get("output"), str):
+                        receipt_binding_errors.append(f"bad_original_result@{idx}")
+                        _mark_diff(idx)
+                    elif original_code != code or orig_row["output"] != out:
                         _mark_diff(idx)
                 else:
                     _mark_diff(idx)
@@ -1128,8 +1157,8 @@ def replay_original_actions(
 def _parse_tool_receipt_json(content: Any) -> tuple[int, str] | None:
     if isinstance(content, str):
         try:
-            obj = json.loads(content)
-        except json.JSONDecodeError:
+            obj = json.loads(content, object_pairs_hook=bench.unique)
+        except ValueError:
             return None
     elif isinstance(content, dict):
         obj = content
@@ -1137,11 +1166,8 @@ def _parse_tool_receipt_json(content: Any) -> tuple[int, str] | None:
         return None
     if not isinstance(obj, dict):
         return None
-    if "exit_code" in obj and type(obj["exit_code"]) is int:
-        rc = obj["exit_code"]
-    elif "code" in obj and type(obj["code"]) is int:
-        rc = obj["code"]
-    else:
+    rc = _exit_code(obj)
+    if rc is None:
         return None
     out = obj.get("output")
     if not isinstance(out, str):
@@ -1168,8 +1194,7 @@ def audit_execution_binding(messages: list[Any], execution_events: list[Any]) ->
         if not isinstance(cid, str) or not cid.strip():
             errors.append(f"missing_execution_event_call_id@{e_idx}")
             continue
-        rc = ev.get("exit_code")
-        if type(rc) is not int:
+        if _exit_code(ev, "exit_code") is None:
             errors.append(f"bad_execution_event_exit_code:{cid}")
             continue
         has_output = isinstance(ev.get("output"), str)

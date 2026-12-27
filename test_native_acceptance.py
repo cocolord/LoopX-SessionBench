@@ -353,6 +353,73 @@ class NativeAcceptanceTests(unittest.TestCase):
             self.assertTrue(ok["submission_bytes_equal"])
             self.assertTrue(ok["passed"])
 
+    def test_replay_rejects_coerced_or_unbound_results(self) -> None:
+        with TemporaryDirectory() as td:
+            view = na.create_public_native_pair(Path(td))["views"]["alpha"]
+            submission = json.dumps(view["oracle"]).encode()
+            action = {"id": "step", "script": "submit"}
+            receipt = {"id": "step", "code": 0, "output": "", "timed_out": False}
+            result = {"code": 0, "output": "", "timed_out": False}
+
+            def replay(item, original, observed):
+                def execute(work, script, timeout_s):
+                    (work / "out").mkdir(exist_ok=True)
+                    (work / "out/submission.json").write_bytes(submission)
+                    return observed
+
+                return na.replay_original_actions(
+                    view["dir"], [item], [original], submission, executor=execute
+                )
+
+            for item, original, observed in [
+                (action, dict(receipt, code=False), result),
+                (action, receipt, dict(result, output=b"")),
+                (action, receipt, dict(result, timed_out=0)),
+                (action, dict(receipt, code=0.0), result),
+                (action, dict(receipt, exit_code=1), result),
+                (action, receipt, dict(result, code="0")),
+                (action, receipt, dict(result, code=False)),
+                (action, receipt, dict(result, exit_code=1)),
+                (action, receipt, {"code": 0, "timed_out": False}),
+                (action, dict(receipt, output="None"), dict(result, output=None)),
+                (action, receipt, {"code": 0, "output": ""}),
+                ({"script": "submit"}, receipt, result),
+                ({"call_id": "other", "script": "submit"}, receipt, result),
+            ]:
+                with self.subTest(item=item, original=original, observed=observed):
+                    replayed = replay(item, original, observed)
+                    json.dumps(replayed)
+                    self.assertTrue(replayed["verifier_passed"])
+                    self.assertTrue(replayed["submission_bytes_equal"])
+                    self.assertFalse(replayed["passed"])
+                    self.assertFalse(replayed["messages_matched"])
+                    self.assertEqual(replayed["message_diffs"], [0])
+
+            for malformed in [dict(action, id=0), dict(action, id=" "), dict(action, call_id="other")]:
+                with self.assertRaises(ValueError):
+                    replay(malformed, receipt, result)
+            with self.assertRaises(ValueError):
+                replay(action, receipt, None)
+            self.assertTrue(replay({"call_id": "step", "script": "submit"}, receipt, result)["passed"])
+            self.assertTrue(replay("submit", {"code": 0, "output": ""}, result)["passed"])
+
+    def test_binding_rejects_ambiguous_exit_codes(self) -> None:
+        event = {"call_id": "tool", "exit_code": 0, "output": "ok"}
+
+        def audit(payload, observation=event):
+            messages = [
+                {"role": "assistant", "tool_calls": [{"id": "tool"}]},
+                {"role": "tool", "tool_call_id": "tool", "content": payload},
+            ]
+            return na.audit_execution_binding(messages, [observation])["ok"]
+
+        self.assertTrue(audit({"code": 0, "output": "ok"}))
+        self.assertTrue(audit({"code": 0, "exit_code": 0, "output": "ok"}))
+        self.assertFalse(audit({"code": 1, "exit_code": 0, "output": "ok"}))
+        self.assertFalse(audit({"code": 0, "exit_code": False, "output": "ok"}))
+        self.assertFalse(audit('{"code":1,"code":0,"output":"ok"}'))
+        self.assertFalse(audit({"code": 0, "output": "ok"}, dict(event, code=1)))
+
     def test_replay_structured_identity_and_explicit_timed_out_preserved(self) -> None:
         with TemporaryDirectory() as td:
             pair = na.create_public_native_pair(Path(td))
