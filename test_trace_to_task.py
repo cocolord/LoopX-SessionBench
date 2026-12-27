@@ -466,6 +466,17 @@ class BuildPackTest(unittest.TestCase):
             self.assertEqual(summary["families"], 2)
             self.assertEqual(summary["stages"], {"checkpoint": 1, "final": 1})
             self.assertEqual(len(summary["sha256"]), 64)
+            import private_pack
+
+            groups.write_text("{}")
+            for source in (staging, root / "missing", pack_dir / "tasks"):
+                with self.assertRaisesRegex(ValueError, "already exists"):
+                    trace_to_task.build_pack(source, groups, pack_dir)
+                self.assertEqual(private_pack.verify(pack_dir)[1], summary["sha256"])
+            (root / "lineage.json").write_text("{}")
+            with self.assertRaisesRegex(ValueError, "lineage"):
+                trace_to_task.build_pack(staging, groups, root / "copy")
+            self.assertFalse((root / "copy").exists())
             # Ensure non-executable regular files
             for f in (pack_dir / "tasks" / "pack-case-a").iterdir():
                 self.assertEqual(stat.S_IMODE(f.stat().st_mode) & 0o111, 0)
@@ -488,6 +499,7 @@ class BuildPackTest(unittest.TestCase):
             )
             with self.assertRaisesRegex(ValueError, "public family"):
                 trace_to_task.build_pack(staging, groups, root / "pack")
+            self.assertFalse((root / "pack").exists())
 
 
 if __name__ == "__main__":

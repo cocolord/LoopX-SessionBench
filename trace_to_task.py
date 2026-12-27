@@ -104,17 +104,17 @@ def mine_commits(
         "log",
         "--no-merges",
         "--first-parent",
-        "--format=%H%x1f%P%x1f%s",
+        "--format=%H%x1f%P",
         rev,
     )
     candidates: list[dict] = []
     for line in raw.splitlines():
         if not line.strip():
             continue
-        parts = line.split("\x1f", 2)
-        if len(parts) != 3:
+        parts = line.split("\x1f", 1)
+        if len(parts) != 2:
             continue
-        fix, parents_str, subject = parts
+        fix, parents_str = parts
         parents = parents_str.split()
         if len(parents) != 1:
             continue
@@ -136,7 +136,6 @@ def mine_commits(
                 {
                     "fix": fix,
                     "base": base,
-                    "subject": redact_text(subject),
                     "impl_paths": impl_paths,
                     "test_paths": test_paths,
                     "diff_files": diff_files,
@@ -499,8 +498,6 @@ def build_pack(
     tasks_dir: Path | str,
     groups_path: Path | str,
     out_dir: Path | str,
-    *,
-    overwrite: bool = False,
 ) -> dict:
     """Build a data-only external pack and verify it with private_pack.verify()."""
     src_tasks = Path(tasks_dir)
@@ -508,38 +505,46 @@ def build_pack(
     dest = Path(out_dir)
     if dest.resolve().is_relative_to(bench.ROOT):
         raise ValueError("external pack must be outside repository root")
-    if dest.exists():
-        if not overwrite:
-            raise ValueError(f"pack destination already exists: {dest}")
-        shutil.rmtree(dest)
+    if dest.exists() or dest.is_symlink():
+        raise ValueError(f"pack destination already exists: {dest}")
+    for parent in (src_tasks.resolve().parent, src_groups.resolve().parent):
+        lineage = parent / "lineage.json"
+        if lineage.exists() or lineage.is_symlink():
+            raise ValueError("refusing to drop lineage.json")
+    if dest.resolve().is_relative_to(src_tasks.resolve()):
+        raise ValueError("pack destination inside input tasks")
 
     assignment = json.loads(
         src_groups.read_text(encoding="utf-8"), object_pairs_hook=bench.unique
     )
     dest.mkdir(mode=0o700, parents=True, exist_ok=False)
-    dest_tasks = dest / "tasks"
-    dest_tasks.mkdir(mode=0o700, parents=False, exist_ok=False)
-    _write_file_0644(
-        dest / "groups.json",
-        json.dumps(assignment, indent=2, ensure_ascii=False) + "\n",
-    )
+    try:
+        dest_tasks = dest / "tasks"
+        dest_tasks.mkdir(mode=0o700, parents=False, exist_ok=False)
+        _write_file_0644(
+            dest / "groups.json",
+            json.dumps(assignment, indent=2, ensure_ascii=False) + "\n",
+        )
 
-    for folder in sorted(src_tasks.iterdir()):
-        if not folder.is_dir():
-            continue
-        if folder.is_symlink():
-            raise ValueError(f"symlink task directory refused: {folder.name}")
-        target_folder = dest_tasks / folder.name
-        target_folder.mkdir(mode=0o700, parents=False, exist_ok=False)
-        for name in sorted(bench.FILES):
-            src_file = folder / name
-            if src_file.is_symlink() or not src_file.is_file():
-                raise ValueError(f"missing or invalid task file: {folder.name}/{name}")
-            dst_file = target_folder / name
-            shutil.copyfile(src_file, dst_file)
-            os.chmod(dst_file, 0o644)
+        for folder in sorted(src_tasks.iterdir()):
+            if not folder.is_dir():
+                continue
+            if folder.is_symlink():
+                raise ValueError(f"symlink task directory refused: {folder.name}")
+            target_folder = dest_tasks / folder.name
+            target_folder.mkdir(mode=0o700, parents=False, exist_ok=False)
+            for name in sorted(bench.FILES):
+                src_file = folder / name
+                if src_file.is_symlink() or not src_file.is_file():
+                    raise ValueError(f"missing or invalid task file: {folder.name}/{name}")
+                dst_file = target_folder / name
+                shutil.copyfile(src_file, dst_file)
+                os.chmod(dst_file, 0o644)
 
-    rows, digest = private_pack.verify(dest)
+        rows, digest = private_pack.verify(dest)
+    except BaseException:
+        shutil.rmtree(dest)
+        raise
     stages: dict[str, int] = {}
     for row in rows:
         stages[row["stage"]] = stages.get(row["stage"], 0) + 1
@@ -587,7 +592,7 @@ def _cmd_audit_repo(args: argparse.Namespace) -> int:
 
 def _cmd_pack(args: argparse.Namespace) -> int:
     report = build_pack(
-        args.tasks, args.groups, args.out, overwrite=args.overwrite
+        args.tasks, args.groups, args.out
     )
     print(json.dumps(report, indent=2, ensure_ascii=False))
     return 0
@@ -632,7 +637,6 @@ def main(argv: list[str] | None = None) -> int:
     pack.add_argument("--tasks", required=True)
     pack.add_argument("--groups", required=True)
     pack.add_argument("--out", required=True)
-    pack.add_argument("--overwrite", action="store_true")
     pack.set_defaults(func=_cmd_pack)
 
     args = parser.parse_args(argv)
