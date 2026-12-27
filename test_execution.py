@@ -169,6 +169,8 @@ class Delivery(unittest.TestCase):
         complete = '<s><testcase name="check[x]"/><testcase name="near"/></s>'
         for code, xml, ok, stage in (
             (1, complete, True, "pytest"),
+            (80, complete, True, "pytest"),
+            (81, complete, True, "pytest"),
             (3, None, True, "pytest"),
             (0, None, True, "report"),
             (0, complete.replace("near", "unexpected"), True, "report"),
@@ -203,9 +205,44 @@ class Delivery(unittest.TestCase):
                 "run",
                 side_effect=verify.subprocess.TimeoutExpired("pytest", 300),
             ),
-            self.assertRaises(verify.subprocess.TimeoutExpired),
+            self.assertRaises(verify.CheckTimeout) as caught,
         ):
             verify.exercise(key)
+        self.assertEqual(caught.exception.stage, "pytest")
+        with (
+            patch.object(Path, "read_text", return_value=""),
+            patch.object(
+                verify.subprocess,
+                "run",
+                side_effect=subprocess.TimeoutExpired("probe", 30),
+            ),
+            self.assertRaises(verify.CheckTimeout) as caught,
+        ):
+            verify.review_capture("new_page", {})
+        self.assertEqual(caught.exception.stage, "policy")
+
+    def test_interruption_does_not_publish_an_invalid_submission_reward(self):
+        with tempfile.TemporaryDirectory() as tmp:
+
+            def local(path):
+                return Path(tmp) / str(path).lstrip("/")
+
+            for name in ("input", "out", "tests"):
+                local(name).mkdir()
+            key = dict(paths=[], ids=[1], target="new_page")
+            local("tests/key.json").write_text(json.dumps(key))
+            gate = dict(target="new_page", evidence=[1])
+            submission = local("out/submission.json")
+            submission.write_text(json.dumps(dict(files={}, gate=gate)))
+            logs = local("logs/verifier")
+            with patch.object(verify, "Path", local):
+                with patch.object(verify, "exercise", side_effect=RuntimeError):
+                    with self.assertRaises(RuntimeError):
+                        verify.main()
+                self.assertEqual(list(logs.iterdir()), [])
+                submission.write_text("{}")
+                verify.main()
+                self.assertEqual((logs / "reward.txt").read_text(), "0\n")
 
     def test_observations_must_be_exclusive_and_complete(self):
         def report(variant, *results):

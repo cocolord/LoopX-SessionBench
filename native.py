@@ -9,6 +9,7 @@ import time
 
 import bench
 import executable
+from execution.verify import TIMEOUT_EXITS
 from obelisk_baseline import project
 
 ROOT = Path(__file__).resolve().parent
@@ -21,11 +22,23 @@ with socket.create_connection(('127.0.0.1', 7411), timeout=20) as s:
 """
 
 
-def docker(*args, data=None, timeout=60):
+class VerifierTimeout(TimeoutError):
+    """A guest check did not finish. No grade is available."""
+
+    def __init__(self, stage):
+        self.stage = stage
+        super().__init__(f"verifier timed out during {stage}")
+
+
+def docker(*args, data=None, timeout=60, verifier=False):
     result = subprocess.run(
         ["docker", *args], input=data, capture_output=True, timeout=timeout
     )
     if result.returncode:
+        if verifier:
+            for stage, code in TIMEOUT_EXITS.items():
+                if result.returncode == code:
+                    raise VerifierTimeout(stage)
         raise RuntimeError(result.stderr.decode(errors="replace")[:600])
     return result.stdout
 
@@ -307,6 +320,7 @@ def verify(task, submission):
         "cat checks.json; if test -f verification.json; then echo; cat verification.json; fi; fi",
         data=submission,
         timeout=VERIFIER_TIMEOUT,
+        verifier=True,
     )
     reward, checks = raw.split(b"\n", 1)
     if not checks and reward == b"0":

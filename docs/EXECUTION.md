@@ -219,16 +219,28 @@ report counts these stages per arm under `verifier_stages`.
 `pytest_ms` and `policy_ms` measure elapsed time in the verifier. A null
 policy time means the policy check never ran. These observations exclude
 test output and do not affect solver budgets, scores or replay identity.
-An interrupted verifier, including a subprocess timeout, still interrupts
-the run. Keep the incomplete trial visible. A stage alone cannot identify
-the root cause. If an unchanged reference repair fails, preserve the first
-result and investigate the fixture before attributing a failure to the agent.
+An interrupted verifier stops the run without publishing a reward.
+A malformed submission still receives zero. In a fresh verifier, a missing
+reward means there is no grade. Keep the incomplete attempt and its costs.
+
+The native runner raises `native.VerifierTimeout`. Read its `stage` field
+for `pytest` (controller exit 80) or `policy` (81). These codes apply only to the
+verifier process. A completed pytest run returning either number still
+counts as a failed test. The outer Docker deadline raises
+`subprocess.TimeoutExpired` separately. Keep stderr private.
+
+A stage alone cannot identify the root cause. If an unchanged reference
+repair fails, preserve the first result and investigate the fixture before
+attributing a failure to the agent.
 
 Regenerate the paired exports and freeze a new study. Existing studies
 need their original checkout and exports.
 
 中文说明　工程验收回执的 `verification` 记录测试退出码、耗时和核验停在哪一步。
-先区分测试进程、测试报告和行为检查，再核对同一版参考实现。超时中断不生成成绩。
+先区分测试进程、测试报告和行为检查，再核对同一版参考实现。提交格式错误记零分。
+核验中断不写奖励，保留该次尝试和成本。查看 `native.VerifierTimeout` 的
+`stage` 字段。核验器退出码 80 和 81 分别指测试和行为探针超时。
+测试进程本身返回同一数值仍属测试失败。容器外层超时单独记录。
 复跑保留首轮结果。两侧须重新导出并冻结新计划，旧结果沿用原版协议。
 
 ## Report pairs
