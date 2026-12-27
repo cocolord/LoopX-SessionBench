@@ -232,6 +232,62 @@ class PairedDecisions(unittest.TestCase):
                 with self.assertRaises(Incomplete):
                     solve(control)
 
+    def test_complete_citations_can_hide_a_long_conflict(self):
+        for name, solve, change, scope, original, alternative, prefix in [
+            (
+                "residual-signing-long",
+                signing,
+                ("countersigned K2", "countersigned F9"),
+                ("orbit-73", "orbit-79"),
+                ("Reconcile", "job-581", "RC-88"),
+                ("Dispatch", "job-581", "RC-88"),
+                "release pin export | orbit-73 production | ABI ",
+            ),
+            (
+                "retrieval-rollout-long",
+                rollout,
+                ("211/65", "210/65"),
+                ("peak53", "spruce142"),
+                ("vale81", 97, 23, 22),
+                ("peak53", 97, 23, 31),
+                "production journal | peak53 | sealed |",
+            ),
+        ]:
+            with self.subTest(name=name):
+                _, _, history, gold = bench.load(name)
+                ids = [mark["seq"] for mark in bench.evidence(gold)]
+                self.assertEqual(len(ids), 5)
+                # Use an unmarked tool result from the same session in both views.
+                seq = ids[-1]
+                source, slot = history[seq - 1 : seq + 1]
+                self.assertEqual(slot["session"], source["session"])
+                self.assertEqual(slot["kind"], "tool_result")
+                self.assertNotIn(slot["seq"], ids)
+                self.assertEqual(source["text"].count(change[0]), 1)
+                rival = source["text"].replace(*change)
+                self.assertEqual(rival.count(scope[0]), 1)
+                conflict = bench.removed(history, dict(seq=slot["seq"], control_text=rival))
+                other = bench.removed(
+                    history, dict(seq=slot["seq"], control_text=rival.replace(*scope))
+                )
+
+                for view in (history, other, conflict):
+                    self.assertTrue(bench.score(view, ids, gold))
+                    self.assertEqual(solve([view[i - 1] for i in ids]), original)
+                self.assertEqual(solve(history), original)
+                self.assertEqual(solve(other), original)
+                # Either record alone is decisive. Neither order breaks the tie.
+                self.assertEqual(
+                    solve([row for row in conflict if row["seq"] != seq]), alternative
+                )
+                swapped = list(conflict)
+                swapped[seq - 1] = dict(source, text=rival)
+                swapped[seq] = dict(slot, text=source["text"])
+                for view in (conflict, swapped):
+                    with self.assertRaises(Incomplete) as error:
+                        solve(view)
+                    self.assertEqual(error.exception.args, (prefix,))
+
     def test_long_withdrawals_preserve_extreme_length_ranks(self):
         # Checking only rank <= 5 would miss a move from fifth to first.
         def ranks(rows, mark):
