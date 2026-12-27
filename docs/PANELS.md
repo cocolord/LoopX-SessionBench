@@ -74,7 +74,7 @@ Repeat challenge for every mark in judgment order. Assign isolated readers one v
 | 4. Whole prefix | Reconstruct the decision and competing interpretation. Verify scope, arithmetic and whether evidence expires. |
 | 5. Each single replacement | Expected first check, specific missing fact and alternate valid chains. Mechanical misses alone cannot establish necessity. |
 | 6. Positive reversal | Change one legitimate fact while preserving all other inputs, then verify the predicted change of action. |
-| 7. Format and position | Try early, middle, recent, longest, shortest, numeric and case-based selectors at equal budgets. Include a digit-free probe. |
+| 7. Format and position | Try early, middle, recent, longest, shortest, numeric and case-based selectors at equal budgets. Include a digit-free probe. [Measure a simple filter](METRICS.md#how-much-history-survives-a-simple-filter) and try deciding from the retained events. |
 | 8. Lexical retrieval | Report fixed and handoff BM25, partial links and complete chains. Compare against bounded adaptive search where available. |
 | 9. Independent challenge | Fresh readers, revision, disagreements and unresolved alternatives. Separate author diagnostics from independent decisions. |
 | 10. Source integrity | Trace family overlap, split, redistribution, redaction and reconstruction limits. Keep private attestations local. |

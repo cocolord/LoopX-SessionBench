@@ -160,3 +160,34 @@ Keep these diagnostics out of solver input. A complete hit warrants inspection.
 An empty list cannot rule out other shortcuts, establish that a reader needs
 each fact or predict a correct engineering decision. Check semantic reversals
 and independent reader decisions separately.
+
+### How much history survives a simple filter?
+
+Before reading the labels, choose a filter a solver could infer from the
+handoff. Record the choice and the revision. An audit after inspecting
+the answers is exploratory. Run the same filter on each view.
+
+```sh
+python3 audit_shortcuts.py ledger-backout --filter-costs
+python3 audit_shortcuts.py ledger-backout --filter-costs --starts-with '{"pytest":' --tokens
+```
+
+Read `full_history_filter` separately from the budgeted selectors. It scans
+every event, including the tail, and retains every match. The default selects
+whole JSON objects and arrays from tool outputs. A literal, case-sensitive
+prefix instead matches the start of any event text, including whitespace.
+Keep private prefixes out of command lines and public reports.
+
+Compare `scanned` with `retained` for the original and each single replacement
+in judgment order. Both count events and UTF-8 text bytes. Optional tokens use
+the same per-event convention as [distance checks](PANELS.md#run-and-challenge).
+`covered` counts required positions, including the replacement position.
+`complete` means all those slots survived. A short retained set still costs
+a full scan and may exclude a correction.
+
+Give a fresh reader only the handoff and the retained events in order.
+Record the action, citations, abstentions and cost separately on each side.
+Check whether the proposed action still passes independent verification.
+Preserve negative results. Record missing reader or engineering tests as
+pending. For executable tasks repeat on the actual rendered histories and
+use that task's verifier. This command measures archived decision tasks only.
