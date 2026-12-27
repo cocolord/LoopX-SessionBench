@@ -179,8 +179,16 @@ def decision_bounds(examples):
         )
 
     pool = frozenset(range(len(panel)))
-    sizes = partition(len(history_bytes(h)) for h in histories)
+    lengths = [len(history_bytes(h)) for h in histories]
+    sizes = partition(lengths)
     shapes = partition(metadata(h) for h in histories)
+    # A reader can see file size and record shape together before opening
+    # any body. Optimize subsequent reads within each observable group.
+    layout = defaultdict(set)
+    for shape, indices in enumerate(shapes):
+        for i in indices:
+            layout[shape, lengths[i]].add(i)
+    pools = [frozenset(group) for group in layout.values()]
     unordered = partition(tuple(sorted(r["text"] for r in h)) for h in histories)
     return dict(
         views=len(panel),
@@ -189,6 +197,9 @@ def decision_bounds(examples):
         jsonl_bytes=sum(map(majority, sizes)),
         metadata=sum(map(majority, shapes)),
         adaptive=[best(pool, depth) for depth in range(5)],
+        adaptive_with_layout=[
+            sum(best(group, depth) for group in pools) for depth in range(5)
+        ],
     )
 
 

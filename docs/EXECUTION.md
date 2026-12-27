@@ -54,7 +54,7 @@ Check how many marked positions the original selection includes. A cheap choice 
 
 The same command also reports `decision_bounds`. Imagine a reader who has
 memorized every labeled view in this family. Each ceiling counts how many
-CI targets that reader can get right using just one source of information.
+CI targets that reader can get right given the observations in that row.
 Identical observations get the most frequent target in their group.
 The report omits labels, addresses and example text.
 
@@ -65,6 +65,7 @@ The report omits labels, addresses and example text.
 | `metadata` | Session, kind, character count and UTF-8 text length at every address |
 | `unordered_text` | All exact record texts with repetitions, stripped of order and metadata |
 | `adaptive[k]` | Text at up to k addresses, choosing the next address based on previous observations, for k from 0 to 4 |
+| `adaptive_with_layout[k]` | Both file size and per-record metadata up front, then up to k adaptive text reads |
 
 For example, if two labeled histories have different file lengths and
 opposite targets, the size alone identifies both. A new reader still has
@@ -77,15 +78,29 @@ increasing sequence numbers identical across views. Give every view equal
 weight. Include cases where the same failure report requires different
 actions after a rollback.
 
-These are separate in-sample ceilings. The exhaustive search grows with
-the number of distinct partitions. A single real query can return many
-records. The bounds do not constrain solver calls or use `--limit`.
+Check the combined ceiling even if neither size nor metadata predicts the
+decision by itself. Suppose three independent switches each reverse the
+outcome. All eight combinations are equally frequent. If the first switch
+chooses a ticket named oak or pine, its length reveals one switch. A reader
+still guesses four of eight targets from layout alone. Two text reads now
+suffice for all eight, while a text-only reader needs three. Try replacing
+pine with fir and rerun the audit. Balance only incidental clues. Preserve
+lengths that are themselves evidence, such as a truncated export.
+
+The combined bound assumes access to the layout of the entire history.
+A retrieval CLI may expose much less. These are in-sample ceilings. The
+exhaustive search grows with the number of distinct partitions. A single
+real query can return many records. The bounds do not constrain solver
+calls or use `--limit`.
 A high count flags a possible shortcut. A low count cannot certify
 blindness, evidence recovery or a working patch.
 
 中文说明　把同一工程起点的多种历史放在一起，检查熟悉答案的读者仅凭文件大小、
 记录元数据或少量自选记录，最多能选对几次。只有两个版本时，只要正文有差异，
 记住一处就够。建议交叉改变多个事实，检查同一份失败报告能否因后续回滚而要求不同修复。
+`adaptive_with_layout` 先按导出文件大小和逐条元数据分组，再在各组中选择要读的正文。
+即使看长度只能猜对一半，也可能省掉一次关键读取。用等长别名复验时，保留截断等本身
+影响决策的长度信息。实际工具能看到的元数据可能更少。
 这项检查不改变评分，也不限制 Agent 自由检索。
 
 ## Reproduce locally
