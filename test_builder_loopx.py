@@ -68,6 +68,93 @@ class Harness(unittest.TestCase):
             (folder / "b.jsonl").write_text("incomplete")
             self.assertIsNone(builder_loopx.usage(root))
 
+    def test_reconcile_native_responses_per_session(self):
+        from tempfile import TemporaryDirectory
+
+        def tokens(n):
+            return dict(input_tokens=n, cached_input_tokens=1, output_tokens=2)
+
+        def response(key, n, **changes):
+            return dict(
+                type="token_usage_record",
+                payload=dict(response_id=key, usage=tokens(n), model="selected")
+                | changes,
+            )
+
+        def snapshot(n):
+            return dict(
+                type="event_msg",
+                payload=dict(
+                    type="token_count", info=dict(total_token_usage=tokens(n))
+                ),
+            )
+
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            sessions = root / "sessions"
+            sessions.mkdir()
+
+            def save(name, *events):
+                context = dict(
+                    type="turn_context", payload=dict(model="selected", effort="high")
+                )
+                (sessions / name).write_text(
+                    "".join(json.dumps(row) + "\n" for row in (context, *events))
+                )
+
+            def usage():
+                return builder_loopx.usage(root, ("selected", "high"))
+
+            save("one.jsonl", response("a", 4), snapshot(4), snapshot(4))
+            save("two.jsonl", response("b", 6), snapshot(6))
+            self.assertEqual(usage()["input_tokens"], 10)
+            self.assertEqual(usage()["reconciled_responses"], 2)
+            self.assertTrue(usage()["route_matches"])
+            save("two.jsonl", response("b", 6, model="other"), snapshot(6))
+            self.assertFalse(usage()["route_matches"])
+            for event in (
+                response("a", 6),
+                response("", 6),
+                response("b", 5),
+                response("b", 6, usage=tokens(True)),
+                response("b", 6, usage=None),
+                response("b", 6, thread_token_usage=tokens(7)),
+            ):
+                with self.subTest(event=event):
+                    save("two.jsonl", event, snapshot(6))
+                    self.assertIsNone(usage())
+
+            # Equal global totals can conceal two misattributed sessions.
+            save("one.jsonl", response("a", 4), snapshot(6))
+            save("two.jsonl", response("b", 6), snapshot(4))
+            self.assertIsNone(usage())
+
+            save("one.jsonl", response("a", 4), snapshot(4))
+            save("two.jsonl", snapshot(6))
+            self.assertEqual(usage()["input_tokens"], 10)
+            self.assertNotIn("reconciled_responses", usage())
+            save("two.jsonl", snapshot(0))
+            self.assertIsNone(usage())
+
+            # A worker interrupted between a response and the next snapshot
+            # must not appear cheaper or hide a change in the reported model.
+            first = response("b", 6)
+            second = response("c", 2, model="other")
+            save("two.jsonl", first, snapshot(6), second)
+            self.assertIsNone(usage())
+            final = snapshot(8)
+            final["payload"]["info"]["total_token_usage"].update(
+                cached_input_tokens=2, output_tokens=4
+            )
+            save("two.jsonl", first, snapshot(6), second, final)
+            self.assertFalse(usage()["route_matches"])
+            second["payload"]["model"] = "selected"
+            save("two.jsonl", first, snapshot(6), second, final)
+            result = usage()
+            self.assertTrue(result["route_matches"])
+            self.assertEqual(result["reconciled_responses"], 3)
+            self.assertEqual(result["input_tokens"], 12)
+
     def test_route_across_resumed_contexts(self):
         import tempfile
 
