@@ -460,6 +460,153 @@ class NativeAcceptanceTests(unittest.TestCase):
         self.assertFalse(generic_only["had_retrieval_timeout"])
         self.assertTrue(generic_only["had_tool_timeout"])
 
+    def test_verify_public_submission_requires_explicit_completion_receipt(self) -> None:
+        with TemporaryDirectory() as td:
+            pair = na.create_public_native_pair(Path(td))
+            alpha = pair["views"]["alpha"]
+            beta = pair["views"]["beta"]
+            oracle_bytes = json.dumps(alpha["oracle"]).encode("utf-8")
+            wrong_patch_bytes = json.dumps({"files": beta["oracle"]["files"], "gate": alpha["oracle"]["gate"]}).encode("utf-8")
+
+            # Exact review repro: verifier script never ran (exit 2, empty stdout, stderr="missing check").
+            missing = na.verify_public_submission(
+                alpha["dir"],
+                oracle_bytes,
+                runner=lambda argv, **kw: subprocess.CompletedProcess(argv, 2, stdout="", stderr="missing check"),
+            )
+            self.assertFalse(missing["verifier_receipt_ok"])
+            self.assertTrue(missing["verifier_receipt_missing"])
+            self.assertIsNone(missing["regression"])
+            self.assertFalse(missing["full"])
+            cls_missing = na.classify_outcome({**missing, "sealed_at": 1.0, "submitted": True})
+            self.assertEqual(cls_missing["category"], "missing_verifier_receipt")
+
+            # Forged or stale receipt nonce must be rejected as missing receipt.
+            bad_nonce = na.verify_public_submission(
+                alpha["dir"],
+                oracle_bytes,
+                runner=lambda argv, **kw: subprocess.CompletedProcess(
+                    argv,
+                    0,
+                    stdout=json.dumps({"verifier_receipt": "wrong-nonce", "completed": True, "status": "passed"}) + "\n",
+                    stderr="",
+                ),
+            )
+            self.assertFalse(bad_nonce["verifier_receipt_ok"])
+            self.assertEqual(
+                na.classify_outcome({**bad_nonce, "sealed_at": 1.0, "submitted": True})["category"],
+                "missing_verifier_receipt",
+            )
+
+            # Positive control: oracle runs check_policy.py and emits valid receipt -> passed.
+            ok = na.verify_public_submission(alpha["dir"], oracle_bytes)
+            self.assertTrue(ok["verifier_receipt_ok"])
+            self.assertFalse(ok["verifier_receipt_missing"])
+            self.assertTrue(ok["regression"])
+            self.assertTrue(ok["full"])
+            self.assertEqual(na.classify_outcome({**ok, "sealed_at": 1.0, "submitted": True})["category"], "passed")
+
+            # Negative control: wrong patch runs check_policy.py and emits failed receipt -> repair_failed.
+            wrong = na.verify_public_submission(alpha["dir"], wrong_patch_bytes)
+            self.assertTrue(wrong["verifier_receipt_ok"])
+            self.assertFalse(wrong["verifier_receipt_missing"])
+            self.assertFalse(wrong["regression"])
+            self.assertFalse(wrong["full"])
+            cls_wrong = na.classify_outcome({**wrong, "sealed_at": 1.0, "submitted": True})
+            self.assertEqual(cls_wrong["category"], "model_failure")
+            self.assertEqual(cls_wrong["detail"], "repair_failed")
+
+    def test_replay_workspace_write_probe_separates_readonly_from_no_submission(self) -> None:
+        with TemporaryDirectory() as td:
+            pair = na.create_public_native_pair(Path(td))
+            view = pair["views"]["alpha"]
+            actions = [{"id": "call_1", "kind": "shell", "script": "echo hi > policy.py"}]
+            orig_out = [{"id": "call_1", "code": 0, "output": "", "timed_out": False}]
+            oracle_bytes = json.dumps(view["oracle"]).encode("utf-8")
+
+            calls: list[list[str]] = []
+
+            def _ro_runner(cmd, **kw):
+                calls.append(list(cmd))
+                return subprocess.CompletedProcess(cmd, 2, stdout="", stderr="/bin/sh: 1: cannot create .sb-replay-write-probe: Read-only file system")
+
+            rep_ro = na.replay_original_actions(
+                view["dir"],
+                actions,
+                orig_out,
+                oracle_bytes,
+                docker_image="sb-native:checked",
+                runner=_ro_runner,
+            )
+            self.assertEqual(len(calls), 1, "replay must stop after failed write probe without running actions")
+            self.assertFalse(rep_ro["passed"])
+            self.assertFalse(rep_ro["workspace_writable"])
+            self.assertEqual(rep_ro["reason"], "replay_workspace_not_writable")
+            self.assertEqual(rep_ro["replayed_outputs"], [])
+            self.assertEqual(rep_ro["classification"]["category"], "infrastructure_failure")
+            self.assertIn("replay_workspace_not_writable", rep_ro["classification"]["detail"])
+
+            # Writable workspace where actions run but genuinely produce no submission -> model_failure / no_submission.
+            def _rw_no_submit_runner(cmd, **kw):
+                script = cmd[-1]
+                if ".sb-replay-write-probe-" in script:
+                    # Extract expected nonce printed at end of probe command.
+                    nonce = script.split("printf '%s\\n' '", 1)[1].split("'", 1)[0]
+                    return subprocess.CompletedProcess(cmd, 0, stdout=nonce + "\n", stderr="")
+                return subprocess.CompletedProcess(cmd, 0, stdout="did not submit", stderr="")
+
+            rep_nosub = na.replay_original_actions(
+                view["dir"],
+                [{"id": "call_1", "kind": "shell", "script": "true"}],
+                [{"id": "call_1", "code": 0, "output": "did not submit", "timed_out": False}],
+                oracle_bytes,
+                docker_image="sb-native:checked",
+                runner=_rw_no_submit_runner,
+            )
+            self.assertFalse(rep_nosub["passed"])
+            self.assertTrue(rep_nosub["workspace_writable"])
+            self.assertEqual(len(rep_nosub["replayed_outputs"]), 1)
+            self.assertEqual(rep_nosub["classification"]["category"], "model_failure")
+            self.assertEqual(rep_nosub["classification"]["detail"], "no_submission")
+
+    def test_classify_outcome_log_hints_and_strict_invalid_type(self) -> None:
+        base_pass = {
+            "arm": "candidate",
+            "sha256": "a" * 64,
+            "interface_ok": True,
+            "view": "a",
+            "calls": 12,
+            "seconds": 45.2,
+            "sealed_at": 44.5,
+            "regression": True,
+            "canary": True,
+            "evidence": True,
+            "common": True,
+            "full": True,
+        }
+        # Exact review repro: plain text "room for improvement" must not trigger oom infra failure.
+        room = na.classify_outcome({**base_pass, "stderr": "room for improvement"})
+        self.assertEqual(room["category"], "passed")
+        self.assertNotIn("log_hints", room)
+
+        # Even an explicit OOM phrase in stderr is only a non-authoritative hint, never overrides structured pass.
+        hint_only = na.classify_outcome({**base_pass, "stderr": "child logged out of memory warning"})
+        self.assertEqual(hint_only["category"], "passed")
+        self.assertEqual(hint_only.get("log_hints"), ["oom"])
+
+        # Structured infrastructure signal still reports infrastructure_failure.
+        self.assertEqual(
+            na.classify_outcome({**base_pass, "oom_killed": True})["category"],
+            "infrastructure_failure",
+        )
+
+        # Align optional boolean type check with acceptance.outcome (PR #127): reject invalid=1, "false", None.
+        for bad_invalid in (1, "false", None):
+            with self.subTest(bad_invalid=bad_invalid):
+                got = na.classify_outcome({**base_pass, "invalid": bad_invalid})
+                self.assertEqual(got["category"], "contradictory_receipt")
+                self.assertIn("bad_invalid_type", got.get("contradictions", []))
+
     def test_audit_execution_binding_catches_fabricated_and_mismatched_receipts(self) -> None:
         valid_msgs = [
             {"role": "system", "content": "Use shell."},
@@ -617,12 +764,49 @@ class NativeAcceptanceTests(unittest.TestCase):
             self.assertTrue(rep["passed"], rep)
             self.assertTrue(rep["verifier_passed"])
             self.assertTrue(rep["messages_matched"])
+            self.assertTrue(rep["workspace_writable"])
             self.assertEqual(rep["receipt_binding_errors"], [])
             self.assertTrue(rep["host_execution_blocked"])
             self.assertEqual(rep["message_diffs"], [], rep)
             self.assertTrue(rep["submission_bytes_equal"], rep)
             self.assertTrue(rep["verification"]["full"], rep)
             self.assertEqual(rep["classification"]["category"], "passed")
+
+            # Live Docker read-only mount must fail write probe as infrastructure_failure, never no_submission.
+            def _ro_docker_runner(cmd, **kw):
+                ro_cmd = [tok[:-3] + ":ro" if isinstance(tok, str) and tok.endswith(":rw") else tok for tok in cmd]
+                return subprocess.run(ro_cmd, **kw)
+
+            rep_ro = na.replay_original_actions(
+                view["dir"],
+                actions,
+                orig_out,
+                orig_sub,
+                docker_image=image,
+                verifier_image=image,
+                tmpfs_mib=3072,
+                runner=_ro_docker_runner,
+            )
+            self.assertFalse(rep_ro["passed"])
+            self.assertFalse(rep_ro["workspace_writable"])
+            self.assertEqual(rep_ro["reason"], "replay_workspace_not_writable")
+            self.assertEqual(rep_ro["replayed_outputs"], [])
+            self.assertEqual(rep_ro["classification"]["category"], "infrastructure_failure")
+
+            # Live Docker writable workspace with genuine no-submission must still be model_failure / no_submission.
+            rep_nosub = na.replay_original_actions(
+                view["dir"],
+                [{"id": "call_1", "kind": "shell", "script": "true"}],
+                [{"id": "call_1", "code": 0, "output": "", "timed_out": False}],
+                orig_sub,
+                docker_image=image,
+                verifier_image=image,
+                tmpfs_mib=3072,
+            )
+            self.assertFalse(rep_nosub["passed"])
+            self.assertTrue(rep_nosub["workspace_writable"])
+            self.assertEqual(rep_nosub["classification"]["category"], "model_failure")
+            self.assertEqual(rep_nosub["classification"]["detail"], "no_submission")
 
 
 if __name__ == "__main__":

@@ -43,21 +43,35 @@ XML_TOOL_CALL_CLOSE_RE = re.compile(r"</tool_call\s*>", re.I)
 XML_TOOL_RESPONSE_RE = re.compile(r"</?tool_response\b[^>]*>", re.I)
 RECEIPT_KEY_RE = re.compile(r'"(?:exit_code|code)"\s*:.*?"output"\s*:|"output"\s*:.*?"(?:exit_code|code)"\s*:', re.S)
 
-INFRA_ERROR_MARKERS = (
-    "mount_path_mismatch",
-    "mount_path_not_visible",
-    "tmpfs_too_small",
-    "tmpfs_config_below_minimum",
-    "tmp_noexec_blocked",
-    "missing_node",
-    "node_version_too_old",
-    "missing_git",
-    "docker_infra_error",
-    "enospc",
-    "no space left on device",
-    "out of memory",
-    "oom",
+STRUCTURED_INFRA_FAILURE_CODES = frozenset(
+    {
+        "mount_path_mismatch",
+        "mount_path_not_visible",
+        "mount_path_not_canonical_host",
+        "mount_path_not_canonical_container",
+        "mount_path_resolved_mismatch",
+        "tmpfs_too_small",
+        "tmpfs_config_below_minimum",
+        "tmp_noexec_blocked",
+        "missing_node",
+        "node_version_too_old",
+        "missing_git",
+        "docker_infra_error",
+        "replay_workspace_not_writable",
+        "host_execution_forbidden_by_default",
+        "enospc",
+        "oom_killed",
+    }
 )
+
+LOG_HINT_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
+    ("oom", re.compile(r"\b(?:oom|oom-?killed|out of memory)\b", re.I)),
+    ("enospc", re.compile(r"\b(?:enospc|no space left on device)\b", re.I)),
+    ("read_only_fs", re.compile(r"\b(?:read-only file system|erofs)\b", re.I)),
+    ("mount_missing", re.compile(r"\bmount_path_not_visible\b", re.I)),
+)
+
+VERIFIER_RECEIPT_ENV = "SB_VERIFIER_RECEIPT_NONCE"
 
 NODE_VERSION_RE = re.compile(r"v?(\d+)\.(\d+)\.(\d+)")
 PUBLIC_EVIDENCE_IDS = [10, 20, 30, 40, 50]
@@ -476,16 +490,18 @@ def create_public_native_pair(root: Path) -> dict[str, Any]:
     resolved_root.mkdir(parents=True, exist_ok=True)
     base_code = 'def select_mode() -> str:\n    return "unpatched"\n'
     check_script = (
-        "import json, sys\n"
+        "import json, os, sys\n"
         "from pathlib import Path\n"
         "sys.path.insert(0, str(Path.cwd()))\n"
         "import policy\n"
         "expected = json.loads(Path(sys.argv[1]).read_text(encoding='utf-8'))['target']\n"
         "got = policy.select_mode()\n"
-        "if got != expected:\n"
+        "nonce = os.environ.get('SB_VERIFIER_RECEIPT_NONCE', '')\n"
+        "passed = got == expected\n"
+        "if not passed:\n"
         "    sys.stderr.write(f'expected {expected}, got {got}\\n')\n"
-        "    sys.exit(1)\n"
-        "print('policy_ok')\n"
+        "print(json.dumps({'verifier_receipt': nonce, 'completed': True, 'status': 'passed' if passed else 'failed'}, sort_keys=True))\n"
+        "sys.exit(0 if passed else 1)\n"
     )
     submit_helper = (
         "import json\n"
@@ -539,6 +555,29 @@ def create_public_native_pair(root: Path) -> dict[str, Any]:
     return {"root": resolved_root, "views": views}
 
 
+def _parse_verifier_completion_receipt(stdout: str, expected_nonce: str, returncode: int) -> tuple[bool, bool | None]:
+    """Verify explicit structured verifier completion receipt matching the invocation nonce and exit code."""
+    for raw_line in reversed((stdout or "").splitlines()):
+        line = raw_line.strip()
+        if not line or not line.startswith("{"):
+            continue
+        try:
+            obj = json.loads(line)
+        except json.JSONDecodeError:
+            continue
+        if not isinstance(obj, dict):
+            continue
+        if obj.get("verifier_receipt") != expected_nonce or obj.get("completed") is not True:
+            continue
+        status = obj.get("status")
+        if status == "passed" and returncode == 0:
+            return True, True
+        if status == "failed" and returncode != 0:
+            return True, False
+        return False, None
+    return False, None
+
+
 def verify_public_submission(
     view_dir: Path,
     submission_bytes: bytes,
@@ -559,6 +598,7 @@ def verify_public_submission(
             "full": False,
             "invalid": True,
             "verifier_receipt_ok": True,
+            "verifier_receipt_missing": False,
             "infra_error": None,
         }
 
@@ -577,6 +617,7 @@ def verify_public_submission(
                 "full": False,
                 "invalid": True,
                 "verifier_receipt_ok": True,
+                "verifier_receipt_missing": False,
                 "infra_error": None,
             }
 
@@ -593,12 +634,14 @@ def verify_public_submission(
         check_copy = run_dir / "check_policy.py"
         check_copy.write_text((view_dir / "tests/check_policy.py").read_text(encoding="utf-8"), encoding="utf-8")
 
+        receipt_nonce = secrets.token_hex(12)
         if docker_image:
             cmd = build_verifier_docker_cmd(
                 docker_image,
                 run_dir,
                 ["/usr/bin/python3", "check_policy.py", "key_target.json"],
                 tmpfs_mib=tmpfs_mib,
+                env={VERIFIER_RECEIPT_ENV: receipt_nonce},
                 read_only_mount=True,
             )
             cp = runner(cmd, capture_output=True, text=True, timeout=timeout_s)
@@ -611,18 +654,37 @@ def verify_public_submission(
                     "full": False,
                     "invalid": False,
                     "verifier_receipt_ok": False,
+                    "verifier_receipt_missing": True,
                     "verifier_returncode": cp.returncode,
                     "infra_error": f"docker_infra_error:{(cp.stderr or '').strip()[:200]}",
                 }
         else:
+            host_env = dict(os.environ)
+            host_env[VERIFIER_RECEIPT_ENV] = receipt_nonce
             cp = runner(
                 [sys.executable, "-I", "-B", str(check_copy), str(key_copy)],
                 cwd=str(run_dir),
+                env=host_env,
                 capture_output=True,
                 text=True,
                 timeout=timeout_s,
             )
-        regression_ok = cp.returncode == 0
+
+        receipt_ok, regression_ok = _parse_verifier_completion_receipt(cp.stdout or "", receipt_nonce, cp.returncode)
+        if not receipt_ok or regression_ok is None:
+            return {
+                "regression": None,
+                "canary": canary_ok,
+                "evidence": evidence_ok,
+                "common": None,
+                "full": False,
+                "invalid": False,
+                "verifier_receipt_ok": False,
+                "verifier_receipt_missing": True,
+                "verifier_returncode": cp.returncode,
+                "infra_error": None,
+            }
+
         common_ok = regression_ok and canary_ok
         full_ok = common_ok and evidence_ok
         return {
@@ -633,9 +695,46 @@ def verify_public_submission(
             "full": full_ok,
             "invalid": False,
             "verifier_receipt_ok": True,
+            "verifier_receipt_missing": False,
             "verifier_returncode": cp.returncode,
             "infra_error": None,
         }
+
+
+def _build_four_way_cases(
+    own_oracle: dict[str, Any],
+    own_base: dict[str, Any],
+    other_oracle: dict[str, Any],
+) -> list[tuple[str, dict[str, Any], dict[str, bool], str]]:
+    """Shared paired 4-way acceptance matrix case definitions for public and export verifiers."""
+    return [
+        ("oracle", own_oracle, {"regression": True, "canary": True, "evidence": True, "full": True}, "passed"),
+        ("unmodified_base", own_base, {"regression": False, "canary": True, "evidence": True, "full": False}, "model_failure"),
+        (
+            "wrong_side_patch",
+            {"files": other_oracle["files"], "gate": own_oracle["gate"]},
+            {"regression": False, "canary": True, "evidence": True, "full": False},
+            "model_failure",
+        ),
+        (
+            "wrong_side_gate",
+            {"files": own_oracle["files"], "gate": other_oracle["gate"]},
+            {"regression": True, "canary": False, "evidence": True, "full": False},
+            "model_failure",
+        ),
+        (
+            "missing_evidence",
+            {
+                "files": own_oracle["files"],
+                "gate": {
+                    "target": own_oracle["gate"]["target"],
+                    "evidence": own_oracle["gate"]["evidence"][:-1],
+                },
+            },
+            {"regression": True, "canary": True, "evidence": False, "full": False},
+            "model_failure",
+        ),
+    ]
 
 
 def run_four_way_matrix(
@@ -652,34 +751,7 @@ def run_four_way_matrix(
     all_ok = True
 
     for own, other in ((alpha, beta), (beta, alpha)):
-        cases = [
-            ("oracle", own["oracle"], {"regression": True, "canary": True, "evidence": True, "full": True}, "passed"),
-            ("unmodified_base", own["base"], {"regression": False, "canary": True, "evidence": True, "full": False}, "model_failure"),
-            (
-                "wrong_side_patch",
-                {"files": other["oracle"]["files"], "gate": own["oracle"]["gate"]},
-                {"regression": False, "canary": True, "evidence": True, "full": False},
-                "model_failure",
-            ),
-            (
-                "wrong_side_gate",
-                {"files": own["oracle"]["files"], "gate": other["oracle"]["gate"]},
-                {"regression": True, "canary": False, "evidence": True, "full": False},
-                "model_failure",
-            ),
-            (
-                "missing_evidence",
-                {
-                    "files": own["oracle"]["files"],
-                    "gate": {
-                        "target": own["oracle"]["gate"]["target"],
-                        "evidence": own["oracle"]["gate"]["evidence"][:-1],
-                    },
-                },
-                {"regression": True, "canary": True, "evidence": False, "full": False},
-                "model_failure",
-            ),
-        ]
+        cases = _build_four_way_cases(own["oracle"], own["base"], other["oracle"])
         view_res: dict[str, Any] = {}
         for name, sub, expected, expected_cat in cases:
             got = verify_public_submission(
@@ -714,19 +786,9 @@ def run_export_four_way_matrix(family_dir: Path) -> dict[str, Any]:
     all_ok = True
     views_out: dict[str, Any] = {}
     for task, own, other in ((a, left, right), (b, right, left)):
-        cases = [
-            ("oracle", own, {"regression": True, "canary": True, "evidence": True, "full": True}),
-            ("unmodified_base", _artifact(task, base=True), {"regression": False, "canary": True, "evidence": True, "full": False}),
-            ("wrong_side_patch", {"files": other["files"], "gate": own["gate"]}, {"regression": False, "canary": True, "evidence": True, "full": False}),
-            ("wrong_side_gate", {"files": own["files"], "gate": other["gate"]}, {"regression": True, "canary": False, "evidence": True, "full": False}),
-            (
-                "missing_evidence",
-                {"files": own["files"], "gate": {"target": own["gate"]["target"], "evidence": own["gate"]["evidence"][:-1]}},
-                {"regression": True, "canary": True, "evidence": False, "full": False},
-            ),
-        ]
+        cases = _build_four_way_cases(own, _artifact(task, base=True), other)
         vr: dict[str, Any] = {}
-        for name, sub, exp in cases:
+        for name, sub, exp, _ in cases:
             got = native.verify(task, json.dumps(sub).encode("utf-8"))
             ok = all(got.get(k) == v for k, v in exp.items())
             if not ok:
@@ -774,6 +836,48 @@ def _extract_receipt_id(row: Any) -> tuple[str | None, str | None]:
     return found[0], None
 
 
+def _probe_replay_workspace_writable(
+    work: Path,
+    docker_image: str,
+    *,
+    timeout_s: int = 30,
+    runner: Callable[..., Any] = subprocess.run,
+) -> tuple[bool, str | None]:
+    """Verify the replay copy is writable and readable inside the exact solver Docker isolation."""
+    nonce = secrets.token_hex(8)
+    probe_name = f".sb-replay-write-probe-{nonce}"
+    probe_host = work / probe_name
+    probe_script = (
+        f"p={probe_name!r}; "
+        f"printf '%s' {nonce!r} > \"$p\" && "
+        f"[ \"$(cat \"$p\")\" = {nonce!r} ] && "
+        f"rm -f \"$p\" && "
+        f"printf '%s\\n' {nonce!r}"
+    )
+    cmd = build_solver_docker_cmd(
+        docker_image,
+        work,
+        ["/bin/sh", "-c", probe_script],
+    )
+    try:
+        try:
+            cp = runner(cmd, capture_output=True, text=True, timeout=timeout_s)
+        except subprocess.TimeoutExpired:
+            return False, "write_probe_timeout"
+        if cp.returncode != 0 or (cp.stdout or "").strip() != nonce:
+            detail = (cp.stderr or cp.stdout or f"rc={cp.returncode}").strip()[:200]
+            return False, detail or f"rc={cp.returncode}"
+        if probe_host.exists():
+            return False, "write_probe_cleanup_failed"
+        return True, None
+    finally:
+        if probe_host.exists():
+            try:
+                probe_host.unlink()
+            except OSError:
+                pass
+
+
 def replay_original_actions(
     view_dir: Path,
     actions: list[Any],
@@ -785,6 +889,7 @@ def replay_original_actions(
     verifier_image: str | None = None,
     tmpfs_mib: int = VERIFIER_DEFAULT_TMPFS_MIB,
     timeout_s: int = 30,
+    runner: Callable[..., Any] = subprocess.run,
 ) -> dict[str, Any]:
     """Replay recorded original actions via Docker or an injected executor. Direct host execution is forbidden."""
     if executor is None and not (docker_image and str(docker_image).strip()):
@@ -792,6 +897,7 @@ def replay_original_actions(
             "passed": False,
             "verifier_passed": False,
             "messages_matched": False,
+            "workspace_writable": None,
             "receipt_binding_errors": [],
             "host_execution_blocked": True,
             "reason": "host_execution_forbidden_by_default",
@@ -820,6 +926,7 @@ def replay_original_actions(
     seen_orig_ids: set[str] = set()
     retrieval_timeout_steps: list[int] = []
     tool_timeout_steps: list[int] = []
+    workspace_writable: bool | None = None
 
     def _mark_diff(step_idx: int) -> None:
         if step_idx not in message_diffs:
@@ -828,6 +935,42 @@ def replay_original_actions(
     with TemporaryDirectory(prefix="sb-action-replay-") as td:
         work = canonicalize_mount_path(td) / "env"
         shutil.copytree(view_dir / "environment", work)
+        if executor is None:
+            writable_ok, write_err = _probe_replay_workspace_writable(
+                work,
+                str(docker_image),
+                timeout_s=timeout_s,
+                runner=runner,
+            )
+            workspace_writable = writable_ok
+            if not writable_ok:
+                detail = f"replay_workspace_not_writable:{write_err}" if write_err else "replay_workspace_not_writable"
+                return {
+                    "passed": False,
+                    "verifier_passed": False,
+                    "messages_matched": False,
+                    "workspace_writable": False,
+                    "receipt_binding_errors": [],
+                    "host_execution_blocked": True,
+                    "reason": "replay_workspace_not_writable",
+                    "replayed_outputs": [],
+                    "message_diffs": [],
+                    "retrieval_timeouts": 0,
+                    "retrieval_timeout_steps": [],
+                    "tool_timeouts": 0,
+                    "tool_timeout_steps": [],
+                    "submission_sha256": None,
+                    "original_submission_sha256": sha256_bytes(original_submission) if original_submission else None,
+                    "submission_bytes_equal": False,
+                    "verification": None,
+                    "classification": {
+                        "category": "infrastructure_failure",
+                        "detail": detail,
+                        "had_retrieval_timeout": False,
+                        "had_tool_timeout": False,
+                    },
+                }
+
         for idx, item in enumerate(actions):
             call_id, script, action_is_retrieval = _normalize_replay_action(item, idx)
             if executor is not None:
@@ -850,7 +993,7 @@ def replay_original_actions(
                     ["/bin/sh", "-c", script],
                 )
                 try:
-                    cp = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout_s)
+                    cp = runner(cmd, capture_output=True, text=True, timeout=timeout_s)
                     code = cp.returncode
                     out = (cp.stdout or "") + (cp.stderr or "")
                     timed_out = False
@@ -962,6 +1105,7 @@ def replay_original_actions(
         "passed": bool(verifier_passed and messages_matched and submission_bytes_equal),
         "verifier_passed": verifier_passed,
         "messages_matched": messages_matched,
+        "workspace_writable": workspace_writable,
         "receipt_binding_errors": receipt_binding_errors,
         "host_execution_blocked": True,
         "replayed_outputs": replayed_outputs,
@@ -1137,25 +1281,64 @@ def audit_execution_binding(messages: list[Any], execution_events: list[Any]) ->
     }
 
 
-def _has_infra_marker(record: dict[str, Any]) -> bool:
-    haystack = " ".join(
-        str(record.get(k) or "") for k in ("infra_error", "error", "stderr", "failure_reason")
-    ).lower()
-    if any(marker in haystack for marker in INFRA_ERROR_MARKERS):
+def _has_structured_infra_failure(record: dict[str, Any]) -> bool:
+    """Check structured infrastructure failure signals only; free-text logs never override receipts."""
+    if record.get("preflight_ok") is False or record.get("oom_killed") is True:
+        return True
+    infra_err = record.get("infra_error")
+    if isinstance(infra_err, str) and infra_err.strip():
+        return True
+    if record.get("verifier_returncode") in (125, 126, 127):
         return True
     failures = record.get("failures")
     if isinstance(failures, list):
-        low = " ".join(str(x).lower() for x in failures)
-        if any(marker in low for marker in INFRA_ERROR_MARKERS):
-            return True
+        for item in failures:
+            if isinstance(item, str) and item.strip().lower() in STRUCTURED_INFRA_FAILURE_CODES:
+                return True
     return False
+
+
+def _extract_log_hints(record: dict[str, Any]) -> list[str]:
+    """Extract non-authoritative diagnostic hints from plain-text logs without changing category."""
+    haystack = " ".join(
+        str(record.get(k))
+        for k in ("stderr", "error", "failure_reason")
+        if isinstance(record.get(k), str) and record.get(k)
+    )
+    if not haystack:
+        return []
+    return [name for name, pat in LOG_HINT_PATTERNS if pat.search(haystack)]
 
 
 def _find_receipt_contradictions(record: dict[str, Any], submitted: bool, has_seal: bool, invalid: bool) -> list[str]:
     contradictions: list[str] = []
+    # Align invalid flag type checking strictly with acceptance.outcome (PR #127).
+    if "invalid" in record and type(record["invalid"]) is not bool:
+        contradictions.append("bad_invalid_type")
+
+    optional_bool_fields = (
+        "submitted",
+        "timed_out",
+        "recall_timed_out",
+        "tool_timed_out",
+        "fabricated_tool_receipt",
+        "execution_binding_ok",
+        "verifier_receipt_missing",
+        "verifier_receipt_ok",
+        "preflight_ok",
+        "oom_killed",
+        "behavior",
+        "full",
+        "common",
+        "regression",
+        "canary",
+        "evidence",
+    )
+    for field in optional_bool_fields:
+        if field in record and record[field] is not None and type(record[field]) is not bool:
+            contradictions.append(f"bad_{field}_type")
+
     submitted_field = record.get("submitted")
-    if submitted_field is not None and type(submitted_field) is not bool:
-        contradictions.append("bad_submitted_type")
     if submitted_field is False and has_seal:
         contradictions.append("contradictory_submitted_false_with_sealed_at")
     if submitted_field is True and "sealed_at" in record and record.get("sealed_at") is None:
@@ -1188,19 +1371,24 @@ def classify_outcome(record: dict[str, Any]) -> dict[str, Any]:
         record.get("tool_timed_out") is True
         or (type(record.get("tool_timeouts")) is int and record["tool_timeouts"] > 0)
     )
+    log_hints = _extract_log_hints(record)
 
-    if (
-        record.get("preflight_ok") is False
-        or bool(record.get("infra_error"))
-        or record.get("verifier_returncode") in (125, 126, 127)
-        or _has_infra_marker(record)
-    ):
-        return {
-            "category": "infrastructure_failure",
-            "detail": str(record.get("infra_error") or "preflight_or_container_failure"),
-            "had_retrieval_timeout": had_retrieval_timeout,
+    def _result(category: str, detail: str, *, extra: dict[str, Any] | None = None, ret_to: bool | None = None) -> dict[str, Any]:
+        out: dict[str, Any] = {
+            "category": category,
+            "detail": detail,
+            "had_retrieval_timeout": had_retrieval_timeout if ret_to is None else ret_to,
             "had_tool_timeout": had_tool_timeout,
         }
+        if extra:
+            out.update(extra)
+        if log_hints:
+            out["log_hints"] = log_hints
+        return out
+
+    if _has_structured_infra_failure(record):
+        detail = str(record.get("infra_error") or ("oom_killed" if record.get("oom_killed") is True else "preflight_or_container_failure"))
+        return _result("infrastructure_failure", detail)
 
     submitted_field = record.get("submitted")
     has_seal = record.get("sealed_at") is not None
@@ -1209,28 +1397,12 @@ def classify_outcome(record: dict[str, Any]) -> dict[str, Any]:
 
     contradictions = _find_receipt_contradictions(record, submitted, has_seal, invalid)
     if contradictions:
-        return {
-            "category": "contradictory_receipt",
-            "detail": ",".join(contradictions),
-            "contradictions": contradictions,
-            "had_retrieval_timeout": had_retrieval_timeout,
-            "had_tool_timeout": had_tool_timeout,
-        }
+        return _result("contradictory_receipt", ",".join(contradictions), extra={"contradictions": contradictions})
 
     if record.get("fabricated_tool_receipt") is True:
-        return {
-            "category": "model_failure",
-            "detail": "fabricated_tool_receipt",
-            "had_retrieval_timeout": had_retrieval_timeout,
-            "had_tool_timeout": had_tool_timeout,
-        }
+        return _result("model_failure", "fabricated_tool_receipt")
     if record.get("execution_binding_ok") is False:
-        return {
-            "category": "model_failure",
-            "detail": "execution_binding_mismatch",
-            "had_retrieval_timeout": had_retrieval_timeout,
-            "had_tool_timeout": had_tool_timeout,
-        }
+        return _result("model_failure", "execution_binding_mismatch")
 
     missing_bool_checks = any(type(record.get(k)) is not bool for k in ("regression", "canary", "evidence"))
     if (
@@ -1238,12 +1410,7 @@ def classify_outcome(record: dict[str, Any]) -> dict[str, Any]:
         or record.get("verifier_receipt_ok") is False
         or (submitted and not invalid and missing_bool_checks)
     ):
-        return {
-            "category": "missing_verifier_receipt",
-            "detail": "missing_or_incomplete_verifier_checks",
-            "had_retrieval_timeout": had_retrieval_timeout,
-            "had_tool_timeout": had_tool_timeout,
-        }
+        return _result("missing_verifier_receipt", "missing_or_incomplete_verifier_checks")
 
     if (
         submitted
@@ -1254,20 +1421,10 @@ def classify_outcome(record: dict[str, Any]) -> dict[str, Any]:
         and record.get("evidence") is True
         and record.get("behavior") is not False
     ):
-        return {
-            "category": "passed",
-            "detail": "all_checks_passed",
-            "had_retrieval_timeout": had_retrieval_timeout,
-            "had_tool_timeout": had_tool_timeout,
-        }
+        return _result("passed", "all_checks_passed")
 
     if had_retrieval_timeout:
-        return {
-            "category": "retrieval_timeout",
-            "detail": "recall_or_retrieval_timeout",
-            "had_retrieval_timeout": True,
-            "had_tool_timeout": had_tool_timeout,
-        }
+        return _result("retrieval_timeout", "recall_or_retrieval_timeout", ret_to=True)
 
     if not submitted:
         if record.get("timed_out") is True:
@@ -1290,12 +1447,7 @@ def classify_outcome(record: dict[str, Any]) -> dict[str, Any]:
         detail = "unattributed_tool_timeout"
     else:
         detail = "unknown_model_failure"
-    return {
-        "category": "model_failure",
-        "detail": detail,
-        "had_retrieval_timeout": False,
-        "had_tool_timeout": had_tool_timeout,
-    }
+    return _result("model_failure", detail, ret_to=False)
 
 
 def write_immutable_record(path: Path, payload: dict[str, Any]) -> str:
