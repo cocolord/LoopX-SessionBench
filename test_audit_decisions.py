@@ -1,7 +1,7 @@
 import unittest
 from unittest.mock import patch
 
-from audit_decisions import audit, decision_bounds, observe
+from audit_decisions import audit, decision_bounds, observe, tail_bounds
 from executable import CASES
 
 
@@ -126,6 +126,84 @@ class DecisionProbe(unittest.TestCase):
                     view["withdrawal"]["abstention_reason"], "inconclusive"
                 )
                 self.assertEqual(view["withdrawal"]["same_selection"], limit == 1)
+
+
+class TailBounds(unittest.TestCase):
+    @staticmethod
+    def bounds(examples, budget):
+        return tail_bounds(
+            (
+                (label, [dict(seq=i, text=v) for i, v in enumerate(row, 1)])
+                for label, row in examples
+            ),
+            budget,
+            str.split,
+        )
+
+    def test_later_group_clue_changes_the_ceiling(self):
+        # Both actions occur twice. The reader recognizes the last shift only.
+        panel = [
+            ("hold", ["closed", "day"]),
+            ("ship", ["open", "day"]),
+            ("ship", ["open", "day"]),
+            ("hold", ["closed", "night"]),
+        ]
+        result = self.bounds(panel, 1)
+        self.assertEqual(result["no_history"], 2)
+        self.assertEqual(result["correct"], 3)
+        self.assertEqual(result["views"], 4)
+        self.assertEqual(result["events"], [1, 1])
+        self.assertEqual(result["tokens"], [1, 1])
+        self.assertEqual(self.bounds(reversed(panel), 1), result)
+        self.assertEqual(self.bounds(panel, 2)["correct"], 4)
+        for hidden in ("hold", "ship", "closed", "day", "night"):
+            self.assertNotIn(hidden, str(result))
+
+    def test_layout_and_tail_jointly_identify_an_action(self):
+        panel = [
+            ("hold", ["oak", "red"]),
+            ("ship", ["oak", "tan"]),
+            ("ship", ["pine", "red"]),
+            ("hold", ["pine", "tan"]),
+        ]
+        result = self.bounds(panel, 1)
+        self.assertEqual((result["correct"], result["with_layout"]), (2, 4))
+        balanced = [(label, [first[:3], last]) for label, (first, last) in panel]
+        self.assertEqual(self.bounds(balanced, 1)["with_layout"], 2)
+
+    def test_stop_at_the_first_event_that_will_not_fit(self):
+        panel = [
+            ("a", ["X", "too many words", "end"]),
+            ("b", ["Y", "two words", "end"]),
+        ]
+        self.assertEqual(self.bounds(panel, 2)["correct"], 1)
+        self.assertEqual(self.bounds(panel, 3)["events"], [1, 2])
+        self.assertEqual(self.bounds(panel, 3)["tokens"], [1, 3])
+        self.assertEqual(self.bounds(panel, 3)["correct"], 2)
+        neither = self.bounds([("a", ["中 文"]), ("b", ["x y"])], 1)
+        self.assertEqual(neither["events"], [0, 0])
+        self.assertEqual(neither["correct"], 1)
+
+    def test_include_metadata_and_empty_records_at_the_boundary(self):
+        a = [dict(seq=2, text="", session="A"), dict(seq=5, text="交接")]
+        b = [dict(a[0], session="B"), a[1]]
+        result = tail_bounds([("x", a), ("y", b)], 1, str.split)
+        self.assertEqual(result["events"], [2, 2])
+        self.assertEqual(result["correct"], 2)
+        for bad in (False, True, 0, -1, 1.5):
+            with self.assertRaises(ValueError):
+                tail_bounds([("x", a), ("y", b)], bad, str.split)
+        with self.assertRaises(ValueError):
+            tail_bounds([("x", a), ("y", b[1:])], 1, str.split)
+
+    def test_opt_in_does_not_change_decisions(self):
+        pair = [("a", [report(1, "a")]), ("b", [report(1, "b")])]
+        family = "adoption-canary"
+        with patch("audit_decisions.views", return_value=(pair, [1])):
+            before = audit(family, CASES[family], 1)
+            after = audit(family, CASES[family], 1, tail_tokens=1, encode=str.split)
+        self.assertEqual(after.pop("tail_bounds")["correct"], 1)
+        self.assertEqual(before, after)
 
 
 class DecisionBounds(unittest.TestCase):

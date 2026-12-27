@@ -88,7 +88,7 @@ def measure(family, history, limit):
 
 
 def _control_pairs(panel):
-    """Classify each pair once. Sequence alignment is checked by decision_bounds."""
+    """Classify each pair once. Sequence alignment is checked by _aligned_panel."""
     counts = dict(
         changed_target=0,
         unchanged_target=0,
@@ -119,12 +119,11 @@ def _control_pairs(panel):
     return dict(**counts, reversing_positions=len(positions))
 
 
-def decision_bounds(examples):
-    """Best in-sample counts for a reader that already knows the labeled panel."""
+def _aligned_panel(examples):
     panel = list(examples)
     if len(panel) < 2:
         raise ValueError("compare at least two views of one decision")
-    labels, histories = zip(*panel)
+    histories = [history for _, history in panel]
     addresses = [row["seq"] for row in histories[0]]
     if not addresses or addresses != sorted(set(addresses)):
         raise ValueError("expected ordered, distinct event addresses")
@@ -133,6 +132,69 @@ def decision_bounds(examples):
             raise ValueError("expected positive integer event addresses")
         if [row["seq"] for row in history] != addresses:
             raise ValueError("align event addresses before comparing views")
+
+    return panel
+
+
+def _metadata(history):
+    return tuple(
+        (
+            row.get("session"),
+            row.get("kind"),
+            len(row["text"]),
+            len(row["text"].encode()),
+        )
+        for row in history
+    )
+
+
+def tail_bounds(examples, token_budget, encode):
+    """Count best in-sample decisions given only the exported whole-event suffix."""
+    if not callable(encode):
+        raise ValueError("supply an event text encoder")
+    if type(token_budget) is not int or token_budget < 1:
+        raise ValueError("expected a positive token budget")
+    panel = _aligned_panel(examples)
+
+    # Repeated views often share almost all their events. Keep only counts
+    # across views, never full token arrays or a process-wide history cache.
+    @cache
+    def cost(text):
+        return len(encode(text))
+
+    groups = defaultdict(Counter)
+    combined = defaultdict(Counter)
+    events, tokens = [], []
+    for label, history in panel:
+        used = 0
+        start = len(history)
+        for row in reversed(history):
+            size = cost(row["text"])
+            if used + size > token_budget:
+                break
+            used += size
+            start -= 1
+        suffix = history_bytes(history[start:])
+        groups[suffix][label] += 1
+        layout = (len(history_bytes(history)), _metadata(history))
+        combined[suffix, layout][label] += 1
+        events.append(len(history) - start)
+        tokens.append(used)
+    return dict(
+        token_budget=token_budget,
+        views=len(panel),
+        no_history=max(Counter(label for label, _ in panel).values()),
+        correct=sum(max(counts.values()) for counts in groups.values()),
+        with_layout=sum(max(counts.values()) for counts in combined.values()),
+        events=[min(events), max(events)],
+        tokens=[min(tokens), max(tokens)],
+    )
+
+
+def decision_bounds(examples):
+    """Best in-sample counts for a reader that already knows the labeled panel."""
+    panel = _aligned_panel(examples)
+    labels, histories = zip(*panel)
 
     def partition(values):
         buckets = defaultdict(list)
@@ -167,21 +229,10 @@ def decision_bounds(examples):
                 break
         return wins
 
-    def metadata(history):
-        return tuple(
-            (
-                row.get("session"),
-                row.get("kind"),
-                len(row["text"]),
-                len(row["text"].encode()),
-            )
-            for row in history
-        )
-
     pool = frozenset(range(len(panel)))
     lengths = [len(history_bytes(h)) for h in histories]
     sizes = partition(lengths)
-    shapes = partition(metadata(h) for h in histories)
+    shapes = partition(_metadata(h) for h in histories)
     # A reader can see file size and record shape together before opening
     # any body. Optimize subsequent reads within each observable group.
     layout = defaultdict(set)
@@ -203,7 +254,7 @@ def decision_bounds(examples):
     )
 
 
-def audit(family, case, limit):
+def audit(family, case, limit, *, tail_tokens=None, encode=None):
     pair, ids = views(case)
     pair = list(pair)
     decisive = ids[case.change]
@@ -226,7 +277,7 @@ def audit(family, case, limit):
             )
         )
     both_correct = len(results) == 2 and all(r["status"] == "correct" for r in results)
-    return dict(
+    result = dict(
         family=family,
         event_limit=limit,
         both_correct=both_correct,
@@ -234,6 +285,9 @@ def audit(family, case, limit):
         views=results,
         decision_bounds=decision_bounds(pair),
     )
+    if tail_tokens is not None:
+        result["tail_bounds"] = tail_bounds(pair, tail_tokens, encode)
+    return result
 
 
 if __name__ == "__main__":
@@ -241,8 +295,25 @@ if __name__ == "__main__":
     parser.add_argument(
         "--limit", type=int, default=5, help="Maximum matches returned per view"
     )
+    parser.add_argument(
+        "--tail-tokens", type=int, help="Audit a whole-event suffix using o200k_base"
+    )
     args = parser.parse_args()
     if args.limit < 1:
         parser.error("expected a positive event limit")
+    encode = None
+    if args.tail_tokens is not None:
+        if args.tail_tokens < 1:
+            parser.error("expected a positive tail token budget")
+        try:
+            import tiktoken
+        except ImportError:
+            parser.error("install tiktoken==0.12.0 for --tail-tokens")
+        encode = tiktoken.get_encoding("o200k_base").encode_ordinary
     for name, case in CASES.items():
-        print(json.dumps(audit(name, case, args.limit)))
+        result = audit(
+            name, case, args.limit, tail_tokens=args.tail_tokens, encode=encode
+        )
+        if encode is not None:
+            result["tail_bounds"]["tokenizer"] = "o200k_base"
+        print(json.dumps(result))

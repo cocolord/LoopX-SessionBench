@@ -103,6 +103,49 @@ blindness, evidence recovery or a working patch.
 影响决策的长度信息。实际工具能看到的元数据可能更少。
 这项检查不改变评分，也不限制 Agent 自由检索。
 
+### Does the recent history give away the decision?
+
+Install `tiktoken==0.12.0` to run this optional check.
+
+```bash
+python3 audit_decisions.py --tail-tokens 131072
+```
+
+For each view, take consecutive whole events from the end. Stop before
+the first event that would exceed the budget, even when it is the newest.
+Count each event's text separately with `o200k_base`. Metadata and JSON
+do not consume this text budget. The reader sees the exact exported JSONL
+of the retained events, including their addresses and metadata.
+
+Compare the counts in `tail_bounds` over the same `views`.
+
+* `no_history` always chooses the most frequent target.
+* `correct` chooses the most frequent target within each identical suffix.
+* `with_layout` also gives the reader the full file size and record metadata
+  defined above, including events outside the window.
+* `events` and `tokens` give the minimum and maximum retained counts.
+
+For example, three recent shift reports say “day” and one says “night”.
+Two day cases ship, one day case waits, and the night case waits.
+The targets are balanced overall. Always choosing one target gets two of
+four. Choosing by shift gets three. Check the distribution within each
+visible group and report the original panel alongside any revised one.
+
+For an aligned panel from one handoff, use
+`audit_decisions.tail_bounds(examples, token_budget, encode)` with the
+same input pairs as above and a text encoder such as
+`tiktoken.get_encoding("o200k_base").encode_ordinary`. Record the encoder
+when calling this helper directly. Use identical export conventions. Even
+field order can distinguish two JSONL records. This diagnostic assumes
+known labels and a whole-event window. Partial events, other interfaces
+and actual repair success need separate checks.
+
+中文说明　总样本里发版与等待各占一半，最近的交班信息仍可能暴露答案。
+`--tail-tokens` 从末尾按完整事件回溯，遇到第一条放不下的记录就停。
+只按正文逐条计算词元，比较无历史、可见末段、末段加全局文件大小和逐条元数据
+三种条件下的答对数上限。保留原面板和调整后的结果。熟悉样本的读者能区分
+两份历史，不代表新接手者能完成修复。
+
 ## Reproduce locally
 
 Use Python 3.11+, uv, Git, Docker with Compose and a trusted LoopX clone. Build on a machine that can fetch packages and the pinned base images. From the SessionBench root, fetch the source trees if absent. The generator pins their Git tree IDs so later branch edits cannot silently change the tasks.
