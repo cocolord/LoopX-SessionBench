@@ -445,9 +445,11 @@ class BuildPackTest(unittest.TestCase):
             spec_b = _make_spec(
                 slug="pack-case-b",
                 family="synth-pack-b",
-                extra_primary_text="widget_sync final verdict code=ALLOW_BETA_4",
-                extra_control_text="widget_sync final verdict code=HOLD_BETA_8",
-                query="widget_sync",
+                n=134,
+                extra_primary_text="ledger_sync final verdict code=ALLOW_BETA_4",
+                extra_control_text="ledger_sync final verdict code=HOLD_BETA_8",
+                query="ledger_sync",
+                instruction="Which verdict governs ledger_sync before deployment? Cite both observations.",
             )
             spec_b["evidence"][0]["span"] = "code=ALLOW_BETA_4"
             compiled = trace_to_task.compile_spec([spec_a, spec_b], staging)
