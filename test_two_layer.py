@@ -99,6 +99,28 @@ class TwoLayers(unittest.TestCase):
             ["metric.delivery"],
         )
 
+    def test_journals_affect_only_the_corresponding_layer_cost(self):
+        dest = self.root / "1/L1/case/a"
+        path = dest / "result"
+        row = json.loads(path.read_text())
+        usage = dict(attempt=1, model=row["model"], usage=row["tokens"])
+        row.update(request_attempts=2, usage_responses=2)
+        row["tokens"] = {k: 2 * v for k, v in row["tokens"].items()}
+        path.write_text(json.dumps(row))
+        (dest / "attempt").write_text('{"attempt":1}\n{"attempt":2}\n')
+        journal = dest / "usage"
+        first = json.dumps(usage) + "\n"
+        journal.write_text(first + json.dumps(dict(usage, attempt=2)))
+        valid = self.report()
+        self.assertAlmostEqual(valid["costs"]["L1"]["estimated_cost"], 60 / 1e6)
+        for broken in (first + first, first + "{", first + "null"):
+            journal.write_text(broken)
+            result = self.report()
+            self.assertEqual(result["costs"]["L1"]["journal_mismatches"], 1)
+            self.assertIsNone(result["costs"]["L1"]["estimated_cost"])
+            self.assertEqual(result["costs"]["L2"], valid["costs"]["L2"])
+            self.assertEqual(result["joint_success"], valid["joint_success"])
+
     def test_overlap_cannot_change_the_primary_score(self):
         before = self.report()
         for view in ("a", "b"):

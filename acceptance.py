@@ -367,20 +367,77 @@ def metering(rows, rates):
     )
 
 
+def _journal_matches(path, row):
+    """Check instrumented trials against their private transport records."""
+
+    def events(name):
+        log = path.with_name(name)
+        if not log.exists():
+            return []
+        with log.open(encoding="utf-8") as stream:
+            return [json.loads(line, object_pairs_hook=bench.unique) for line in stream]
+
+    if "request_attempts" not in row:
+        # Older solvers wrote usage without a corresponding attempt journal.
+        return not path.with_name("attempt").exists()
+    try:
+        attempts = events("attempt")
+        responses = events("usage")
+        if (
+            len(attempts) != row["request_attempts"]
+            or len(responses) != row["usage_responses"]
+        ):
+            return False
+        for number, event in enumerate(attempts, 1):
+            if type(event["attempt"]) is not int or event["attempt"] != number:
+                return False
+        previous = 0
+        for event in responses:
+            number = event["attempt"]
+            if (
+                type(number) is not int
+                or not previous < number <= len(attempts)
+                or event["model"] != row["model"]
+            ):
+                return False
+            previous = number
+        observed = metering([{"tokens": e["usage"]} for e in responses], None)["tokens"]
+        return observed is not None and observed == metering([row], None)["tokens"]
+    except (KeyError, TypeError, ValueError, OSError, RecursionError):
+        # A damaged operator log cannot invalidate an engineering verdict.
+        return False
+
+
+def checked_cost(cost, trials):
+    mismatches = sum(not _journal_matches(path, row) for path, row in trials)
+    return dict(
+        cost,
+        journal_mismatches=mismatches,
+        estimated_cost=None if mismatches else cost["estimated_cost"],
+    )
+
+
 def combined(exports, receipts, digest, entries, repeats, rates=None):
     """Match within each round before averaging. Never pool best attempts."""
     if repeats < 1:
         raise ValueError("positive repeats required")
+    layers = {"L1": "evidence", "L2": "candidate"}
     expected = {
         receipts / str(i) / layer / f / name / "result": (arm, i, f"{f}/{name}")
         for i in range(1, repeats + 1)
         for f, name, _ in entries
-        for layer, arm in (("L1", "evidence"), ("L2", "candidate"))
+        for layer, arm in layers.items()
     }
     if set(receipts.glob("*/*/*/*/result")) != expected.keys():
         raise ValueError("expected exactly the assigned trials")
     rows = {slot: load(path) for path, slot in expected.items()}
-    return combined_rows(exports, rows, digest, entries, repeats, rates)
+    report = combined_rows(exports, rows, digest, entries, repeats, rates)
+    for layer, cost in report["costs"].items():
+        trials = (
+            (p, rows[slot]) for p, slot in expected.items() if slot[0] == layers[layer]
+        )
+        report["costs"][layer] = checked_cost(cost, trials)
+    return report
 
 
 def combined_rows(exports, rows, digest, entries, repeats, rates):

@@ -204,6 +204,64 @@ console.log(argv[0] === 'second' ? 'next page' : 'ok');""")
         self.assertIsNone(interrupted["candidate_minus_control"]["free"])
         self.assertEqual(interrupted["arms"]["candidate"], scores["arms"]["candidate"])
 
+    def test_report_checks_cost_against_attempt_and_usage_journals(self):
+        self.populate("candidate")
+        dest = self.root / "candidate/1/a/v"
+        path = dest / "result"
+        original = json.loads(path.read_text())
+        tokens = original["tokens"]
+        row = dict(original, request_attempts=1, usage_responses=1)
+        path.write_text(json.dumps(row))
+        attempt = dict(attempt=1, retry=0, final=False)
+        usage = dict(attempt=1, model="local", usage=tokens)
+
+        def report(attempts, responses):
+            for name, events in (("attempt", attempts), ("usage", responses)):
+                journal = dest / name
+                journal.unlink(missing_ok=True)
+                if events:
+                    journal.write_text("".join(json.dumps(x) + "\n" for x in events))
+            return paired.report(self.root, self.plan)["arms"]["candidate"]
+
+        valid = report([attempt], [usage])
+        self.assertAlmostEqual(valid["cost"]["estimated_cost"], 108 / 1e6)
+        self.assertEqual(valid["cost"]["journal_mismatches"], 0)
+        swapped = dict(tokens, prompt_cache_hit_tokens=2, prompt_cache_miss_tokens=1)
+        for attempts, responses in (
+            ([], [usage]),
+            ([attempt], []),
+            ([attempt, dict(attempt, attempt=2)], [usage]),
+            ([dict(attempt, attempt=True)], [usage]),
+            ([attempt], [dict(usage, attempt=2)]),
+            ([attempt], [dict(usage, model="other")]),
+            ([attempt], [dict(usage, usage=swapped)]),
+            ([attempt], [dict(usage, usage=dict(tokens, completion_tokens=True))]),
+        ):
+            with self.subTest(attempts=attempts, responses=responses):
+                arm = report(attempts, responses)
+                self.assertEqual(arm["cost"]["journal_mismatches"], 1)
+                self.assertIsNone(arm["cost"]["estimated_cost"])
+                self.assertEqual(arm["cost"]["tokens"], valid["cost"]["tokens"])
+                self.assertEqual(arm["paired_success"], valid["paired_success"])
+        path.write_text(json.dumps(dict(row, request_attempts=2)))
+        retried = report([attempt, dict(attempt, attempt=2)], [dict(usage, attempt=2)])
+        self.assertEqual(retried["cost"]["journal_mismatches"], 0)
+        self.assertEqual(retried["cost"]["unresolved_attempts"], 1)
+        self.assertIsNone(retried["cost"]["estimated_cost"])
+        zero = dict.fromkeys(tokens, 0)
+        path.write_text(
+            json.dumps(dict(row, request_attempts=0, usage_responses=0, tokens=zero))
+        )
+        idle = report([], [])
+        self.assertEqual(idle["cost"]["journal_mismatches"], 0)
+        self.assertAlmostEqual(idle["cost"]["estimated_cost"], 99 / 1e6)
+        path.write_text(json.dumps(original))
+        self.assertIsNone(report([attempt], [usage])["cost"]["estimated_cost"])
+        path.unlink()
+        interrupted = report([], [usage])
+        self.assertEqual(interrupted["attempted_without_result"], 1)
+        self.assertIsNone(interrupted["cost"]["estimated_cost"])
+
     def test_index_cost_and_isolation(self):
         self.plan["product"] = "indexed"
         self.plan["providers"]["indexed"] = self.plan["providers"].pop("candidate")
