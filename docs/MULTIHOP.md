@@ -24,6 +24,34 @@ for folder in sorted(bench.TASKS.iterdir()):
     print(folder.name, sum(sizes), [sum(sizes[e["seq"]:]) for e in bench.evidence(gold)])
 ```
 
+## When two changes interact
+
+**中文**　先分别替换两条证据，再把两处改动放进同一段历史。检查组合是否自洽，写下此时应该采取的行动。再试着删掉整条记录。一个字段不再影响决策时，同一行的其他字段可能仍然必需。
+
+Choose two plausible changes that affect the same decision. Check the
+handoff and surrounding records for contradictions. Predict the action
+with both changes in force, then test whether the reader still needs
+each record. These are local author checks on the same family. Keep the
+original judgments and report the checks separately from scored trials.
+
+- In [queue-bypass](../tasks/queue-bypass/), switch event 24 to FIFO
+  and event 33 to checksums. Moss still blocks Rush. Even removing 33
+  leaves the next check clear. Restore the original skip policy and
+  the missing clearance now matters.
+- In [shared-completion](../tasks/shared-completion/), attribute the
+  completion at the start (15) and cancel the swap (23). Each edit
+  alone changes the release to production. Together they still select
+  production. The swap no longer matters, but removing 23 also erases
+  the starting slots. Reverse those slots to see the release change.
+
+Run both examples from the repository root.
+
+```bash
+python3 -m unittest -v \
+  test_incident_cores.IncidentCores.test_queue_order_can_make_clearance_irrelevant \
+  test_incident_cores.IncidentCores.test_start_attribution_still_needs_the_route
+```
+
 ## When to pause a decision
 
 **中文**　找齐引用后，再问一次，别处有没有同样有效却指向相反结论的记录？用同一份交接说明，分别测试可执行、需补证和需核对冲突的情形。追问要说明具体缺口和下一步。单说“不确定”不算通过。
