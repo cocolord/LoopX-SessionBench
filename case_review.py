@@ -59,7 +59,7 @@ def read_case(head, slug):
         return bench.load(slug, root=root)
 
 
-def worksheet(head, slug, claim):
+def worksheet(head, slug, claim, *, omit_events=False):
     _, task, _, gold = read_case(head, slug)
     marks = bench.evidence(gold)
     if claim == "multi_hop_decision":
@@ -91,23 +91,38 @@ def worksheet(head, slug, claim):
     if not decision:
         checks.append("export_binding")
     checks.extend(f"removal_{i}" for i in range(1, len(marks) + 1))
+    if omit_events:
+        bench.require(decision, "event omissions require a decision claim")
+        case["additional_control"] = "omit_event"
+        checks.extend(f"omission_{i}" for i in range(1, len(marks) + 1))
     checks.extend(CONTROLS[claim])
     return dict(case=case, checks={k: dict(result="pending", ref="") for k in checks})
 
 
 def packets(case, dest, *, verify):
-    """One original and one independent withdrawal per marked observation."""
+    """One original, the authored replacements and optional whole-event omissions."""
     bench.require(case["surface"] == "decision", "use the decision claim for readers")
     ask, _, history, gold = read_case(case["head"], case["task"])
-    marks = [None, *bench.evidence(gold)]
+    marks = bench.evidence(gold)
+    # Build one view at a time, including when emission order is randomized.
+    count = 1 + len(marks)
+    if case.get("additional_control") == "omit_event":
+        count += len(marks)
+
+    def view(index):
+        if index == 0:
+            return bench.reader_view(ask, history)
+        if index <= len(marks):
+            return bench.reader_view(ask, history, marks[index - 1])
+        seq = marks[index - len(marks) - 1]["seq"]
+        return bench.reader_view(ask, [r for r in history if r["seq"] != seq])
+
     key = dest / "key.json"
     if not verify:
         dest.mkdir(mode=0o700, parents=True, exist_ok=False)
-        labels = [secrets.token_hex(12) for _ in marks]
-        for label, mark in sorted(
-            zip(labels, marks, strict=True), key=lambda pair: pair[0]
-        ):
-            bench.write(dest / f"{label}.json", bench.reader_view(ask, history, mark))
+        labels = [secrets.token_hex(12) for _ in range(count)]
+        for label, index in sorted(zip(labels, range(count), strict=True)):
+            bench.write(dest / f"{label}.json", view(index))
         bench.write(key, dict(case=case, labels=labels))
         return
 
@@ -125,19 +140,18 @@ def packets(case, dest, *, verify):
     labels = data["labels"]
     bench.require(
         isinstance(labels, list)
-        and len(labels) == len(marks)
+        and len(labels) == count
         and all(isinstance(x, str) and re.fullmatch(r"[0-9a-f]{24}", x) for x in labels)
         and len(set(labels)) == len(labels)
         and set(dest.iterdir()) == {key, *(dest / f"{x}.json" for x in labels)},
         "invalid packet inventory",
     )
-    for label, mark in zip(labels, marks, strict=True):
+    for index, label in enumerate(labels):
         path = dest / f"{label}.json"
         bench.require(
             not path.is_symlink()
             and path.is_file()
-            and path.read_bytes()
-            == bench.encoded(bench.reader_view(ask, history, mark)),
+            and path.read_bytes() == bench.encoded(view(index)),
             "packet content changed",
         )
 
@@ -190,9 +204,16 @@ def main():
         type=Path,
         help="create decision packets, or verify them with --record",
     )
+    parser.add_argument(
+        "--omit-events",
+        action="store_true",
+        help="also test each whole event missing, preserving other sequence IDs",
+    )
     args = parser.parse_args()
     try:
-        template = worksheet(args.head, args.slug, args.claim)
+        template = worksheet(
+            args.head, args.slug, args.claim, omit_events=args.omit_events
+        )
         if args.packets is not None:
             packets(template["case"], args.packets, verify=args.record is not None)
         if args.record is None:
