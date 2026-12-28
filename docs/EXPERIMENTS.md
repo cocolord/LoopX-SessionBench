@@ -159,6 +159,21 @@ pair or zero successes leaves this ratio unavailable. Report builder,
 grading, teardown and operator costs separately. Token tariffs cover model
 usage only. No setup cost is reconstructed for earlier studies.
 
+After solver teardown the operator times one grading call as
+`grading_seconds`. For engineering submissions this includes starting the
+verifier container, running checks and reading the verdict. Evidence-only
+grading runs locally. Neither consumes the solver deadline. The guest's
+`pytest_ms` and `policy_ms` are inside this interval. Do not add them again.
+
+In each arm or layer's cost report, compare `grading_timed_rows` with
+the number of expected trials before using `observed_grading_seconds`.
+The sum includes failures and invalid submissions with completed receipts.
+It is null without observations. Missing timings from old runs or interrupted
+trials cannot be inferred. Summed durations can overlap under concurrency.
+
+中文说明　交卷后单列判题耗时。先核对有记录的行数和计划次数，再解释合计。
+失败也计时，缺失保留未知。容器内部测试用时已包含在内，并行耗时之和不能当作实验历时。
+
 ## Match L2 controls
 
 Before the first trial, create a private JSON object mapping **every** family

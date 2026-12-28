@@ -164,7 +164,11 @@ def receipt_study(row, number):
 def replay_key(row):
     """Reassigning or regrading the same solver attempt cannot create a trial."""
     return json.dumps(
-        {k: v for k, v in row.items() if k not in ("verification", "round", "study")},
+        {
+            k: v
+            for k, v in row.items()
+            if k not in ("verification", "grading_seconds", "round", "study")
+        },
         sort_keys=True,
     )
 
@@ -325,7 +329,15 @@ def metering(rows, rates):
     totals = dict.fromkeys(fields, 0)
     missing_usage = False
     unresolved = untracked = 0
+    grading_seconds = 0.0
+    timed = 0
     for row in rows:
+        if "grading_seconds" in row:
+            elapsed = row["grading_seconds"]
+            if type(elapsed) not in (int, float) or not 0 <= elapsed < math.inf:
+                raise ValueError("invalid grading time")
+            timed += 1
+            grading_seconds += elapsed
         if "request_attempts" in row or "usage_responses" in row:
             attempts = row.get("request_attempts")
             responses = row.get("usage_responses")
@@ -364,6 +376,8 @@ def metering(rows, rates):
         estimated_cost=cost,
         unresolved_attempts=unresolved,
         untracked_rows=untracked,
+        grading_timed_rows=timed,
+        observed_grading_seconds=grading_seconds if timed else None,
     )
 
 

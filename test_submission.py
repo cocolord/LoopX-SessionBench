@@ -47,6 +47,7 @@ class Submission(unittest.TestCase):
                 patch.object(native, "docker", return_value=b""),
                 patch.object(native, "freeze_edits", return_value={"file": "before"}),
                 patch.object(native.time, "monotonic", side_effect=lambda: now[0]),
+                patch.object(native.time, "perf_counter", side_effect=[0, 2, 8, 25]),
                 patch.object(native, "collect", return_value=b"[1]"),
                 patch.object(
                     native.subprocess,
@@ -58,6 +59,9 @@ class Submission(unittest.TestCase):
                 receipt = native.run(
                     task, arm, None, receive, replies.append, on_seal=sealed.append
                 )
+            self.assertEqual(receipt["setup_seconds"], 2)
+            self.assertEqual(receipt["seconds"], now[0])
+            self.assertEqual(receipt["grading_seconds"], 17)
             self.assertEqual(receipt["calls"], 1)
             self.assertEqual(receipt["protocol"], native.PROTOCOL)
             self.assertEqual(

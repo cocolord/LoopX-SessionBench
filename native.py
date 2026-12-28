@@ -626,9 +626,10 @@ def run(task, arm, source, receive, send, *, on_seal=None, batch_finished=None):
             )
         docker("rm", "-f", name)
     grade = verify_evidence if arm == "evidence" else verify
-    return dict(
-        arm=arm, calls=calls, seconds=duration, **info, **grade(task, submission)
-    )
+    grading_start = time.perf_counter()
+    verdict = grade(task, submission)
+    info["grading_seconds"] = time.perf_counter() - grading_start
+    return dict(arm=arm, calls=calls, seconds=duration, **info, **verdict)
 
 
 if __name__ == "__main__":
