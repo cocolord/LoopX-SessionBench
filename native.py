@@ -512,6 +512,7 @@ def run(
     send,
     *,
     on_seal=None,
+    on_seal_boundary=None,
     batch_finished=None,
     image_id=None,
 ):
@@ -592,6 +593,7 @@ def run(
         calls = 0
         submission = b""
         sealed_at = None
+        prior_shells = None
         for _ in range(shells):
             script = receive()
             left = seconds - (time.monotonic() - start_time)
@@ -628,6 +630,9 @@ def run(
             if current != submission:
                 submission = current
                 sealed_at = elapsed if submission else None
+                # collect precedes send. The shell producing these bytes
+                # has yet to return its output to the caller.
+                prior_shells = calls - 1 if submission else None
             final = calls == shells
             files = freeze_edits(name) if final and arm != "evidence" else None
             if final and time.monotonic() - start_time >= seconds:
@@ -658,6 +663,7 @@ def run(
                     elapsed = time.monotonic() - start_time
                     if elapsed < seconds:
                         submission, sealed_at = data, elapsed
+                        prior_shells = calls  # final reply follows the last output
         duration = time.monotonic() - start_time
         info.update(sealed_at=sealed_at, timed_out=duration >= seconds)
         if on_seal:
@@ -686,6 +692,8 @@ def run(
         else verify(task, submission, image_id=image_id)
     )
     info["grading_seconds"] = time.perf_counter() - grading_start
+    if on_seal_boundary is not None:
+        on_seal_boundary(prior_shells)
     return dict(arm=arm, calls=calls, seconds=duration, **info, **verdict)
 
 

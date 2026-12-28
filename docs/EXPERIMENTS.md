@@ -84,8 +84,20 @@ a solver or builder. It has no effect on scores or the replay key.
   response. Retries do not add batches. `unanswered_shells` counts outputs
   with no subsequent response. An empty series means no such exchange.
   A missing file or `{"unavailable":true}` means unknown.
+* `submission_batches` gives the prefix of both series through the
+  response that produced the retained submission. Zero means no answered
+  shell batch preceded the choice. Null means no submission was retained.
+  Older files without this field have unknown timing. A shell export counts
+  only when its bytes change. The separate final data reply can use the
+  last batch. This describes the submission, including invalid submissions,
+  and does not date individual edits.
 
-For example, compare the first and last counts for the same run. A rise
+For example, if `cumulative` is `[2, 4]` and `submission_batches` is 1,
+only two texts matched by submission time. A later response saw more.
+All commands queued by one response share its prior context, even when
+the last command in that queue writes the submission.
+
+Compare the first and last counts for the same run. A rise
 from 2 to 4 means two more texts appeared. Output can echo code or a prompt,
 and a filtered snippet can preserve the crucial fact without the full text.
 The initial brief and oracle payload are excluded. These counts cannot
@@ -93,7 +105,10 @@ prove retrieval provenance, correct citations, understanding or causality.
 Freeze a new study after changing the operator.
 
 **中文**　Flash 在评分后单独保存每批终端输出与参考正文重合的累计数量。
-先看后续批次新增了几条，再看其中多少条只在一条历史记录中出现。
+`submission_batches` 表示截至决定最终提交时，两条累计序列各有多少批已经收到模型回复。
+同一回复排队的多条命令共享此前的上下文。0 表示此前没有已回复批次，
+null 表示没有保留提交，旧记录缺字段时按未知处理。该值不判断提交是否有效，
+也不能给每次编辑定时。先看提交前新增了几条，再看其中多少条只在一条历史记录中出现。
 同一段失败报告可以包含在更长的报告里。正文重合不能证明找对了记录，
 没匹配到完整正文也可能已看到关键字段。该文件仅供评测方诊断，缺失时按未知处理。
 
