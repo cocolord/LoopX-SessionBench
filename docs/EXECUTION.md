@@ -201,6 +201,64 @@ Compare each family's views by history digest and then compare `paired.fixture(t
 
 中文说明　重新导出时按题族和历史摘要找到对应视图，再核对题面、环境与测试的完整摘要。固定归档时间并移除宿主机命令入口后，仍需保持目标架构、依赖内容和工具版本一致。新目录和镜像标签仍随机生成。复现实验请保留原导出与计划，不改写旧成绩。
 
+### Can one patch pass both histories?
+
+A print queue must choose which revision to send at 30 seconds. One
+customer accepts B if the queue finished reading it before the cutoff.
+Another requires the write to finish before then. Otherwise keep the
+previous revision, or send nothing if there was none. The customer rule
+appears only in the handoff history. This is a fictional queue, separate
+from the [builder clock](BUILD_RETRIEVER.md).
+
+Suppose only the first test starts with a previous revision. Both
+reference patches fail when swapped. Yet a patch that always replaces an
+existing job and never starts a new one passes both tests without reading
+either history.
+
+Run `python3 -m doctest docs/EXECUTION.md` from the repository root.
+Each tuple below contains the prior revision, read time and write time.
+
+```pycon
+>>> def on_read(prior, read, write):
+...     return "B" if read < 30 else prior
+>>> def on_write(prior, read, write):
+...     return "B" if write < 30 else prior
+>>> def replace_only(prior, read, write):
+...     return "B" if prior is not None else None
+>>> def check(patch, left, right):
+...     return patch(*left) == on_read(*left), patch(*right) == on_write(*right)
+>>> queued = ("A", 29.75, 31)
+>>> empty = (None, 29.75, 31)
+>>> patches = (on_read, on_write, replace_only)
+>>> [check(p, queued, empty) for p in patches]
+[(True, False), (False, True), (True, True)]
+>>> [check(p, queued, queued) for p in patches]
+[(True, False), (False, True), (True, False)]
+>>> [(on_read(*x), on_write(*x)) for x in (queued, empty)]
+[('B', 'A'), ('B', None)]
+>>> edges = [("A", 28, 29), ("A", 29, 30), ("A", 30, 31)]
+>>> [(on_read(*x), on_write(*x)) for x in edges]
+[('B', 'B'), ('B', 'A'), ('A', 'A')]
+
+```
+
+For a deterministic function that sees only the tuple, the queued job
+requires incompatible outputs when only the read finishes in time.
+Keep the empty-queue checks too. Try
+both histories with an early write and a late read to catch a patch that
+always returns one revision.
+
+For a real pair, record the common input and both expected effects with
+the local `shared_patch_fails` evidence. Check what the running code can
+observe, including filenames, flags, environment and persistent state.
+If the patch can identify the view from those, the tuple alone cannot
+establish history dependence. Keep the verifier and answers outside the
+solver workspace.
+
+中文说明　互换参考补丁后两边都失败，仍可能有一个补丁靠队列是否为空猜对两边。
+让两边处理同一笔已有任务，分别要求发送 B 和保留 A。再检查运行环境是否泄露了
+题目分组，以及提前写完、读取超时、空队列等对照是否仍通过。
+
 ### Challenge a revised pair
 
 Suppose both histories now require a final page check, but they disagree

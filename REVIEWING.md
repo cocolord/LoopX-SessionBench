@@ -32,6 +32,11 @@ bind `export_binding` to the tested export, source and verifier revisions
 in local evidence. Replay controls against those actual inputs. A file swap
 failure alone leaves the possibility of a shared patch open.
 
+[Run the same request under both histories](docs/EXECUTION.md#can-one-patch-pass-both-histories).
+Look for a concrete input where correct behavior differs even after
+matching the state visible to the implementation. Record any remaining
+way for a shared patch to distinguish the views.
+
 For an executable pair, [try recovering citation positions from the
 handoff alone](docs/EXECUTION.md#can-a-reader-copy-citations-from-a-public-handoff).
 Record both results beside the tested revision. Review source overlap
