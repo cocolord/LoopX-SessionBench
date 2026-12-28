@@ -15,7 +15,7 @@ import build_retriever as build
 CLIENT = Path(__file__).with_name("submit.mjs")
 
 
-def prepare(run, work, seconds, pack=None, *, fixed_window=False):
+def prepare(run, work, seconds, pack=None, *, fixed_window=False, pack_sha256=None):
     if type(seconds) is not int or seconds < 1:
         raise ValueError("positive whole seconds required")
     if (
@@ -25,7 +25,7 @@ def prepare(run, work, seconds, pack=None, *, fixed_window=False):
         or (pack and work.resolve().is_relative_to(pack.resolve()))
     ):
         raise ValueError("separate solver workspace required")
-    build.init(run, pack)
+    build.init(run, pack, pack_sha256=pack_sha256)
     shutil.copytree(run / "workspace", work)
     shutil.copyfile(CLIENT, work / CLIENT.name)
     brief = work / "instruction.md"
@@ -189,9 +189,12 @@ if __name__ == "__main__":
     parser.add_argument("run", type=Path)
     parser.add_argument("workspace", type=Path)
     parser.add_argument("--pack", type=Path)
+    parser.add_argument("--pack-sha256", help="require this reviewed external pack digest")
     parser.add_argument("--seconds", type=int, default=1200)
     args = parser.parse_args()
-    prepare(args.run, args.workspace, args.seconds, args.pack)
+    if args.pack_sha256 is not None and not args.pack:
+        parser.error("--pack-sha256 requires --pack")
+    prepare(args.run, args.workspace, args.seconds, args.pack, pack_sha256=args.pack_sha256)
     trial = Trial(args.run, args.workspace, args.seconds, dict(arm="external"))
     print("Workspace ready. Start the solver now.", flush=True)
     final = trial.collect(lambda: True, args.pack)
