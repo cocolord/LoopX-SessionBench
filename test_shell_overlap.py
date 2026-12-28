@@ -132,3 +132,87 @@ class ShellOverlap(unittest.TestCase):
             missing = {}
             self.assertEqual(before, solver.solve(*args, on_overlap=missing.update))
             self.assertEqual(missing, {"unavailable": True})
+
+    def test_submission_uses_the_reply_that_chose_the_shell_batch(self):
+        # Three shells in two responses. The last output can still inform
+        # the final data reply, but cannot inform the preceding shell export.
+        native = solver.native
+        with TemporaryDirectory() as root:
+            task = Path(root)
+            (task / "tests").mkdir()
+            (task / "environment").mkdir()
+            (task / "tests/key.json").write_text('{"ids":[1,2,3,4,5]}')
+            (task / "instruction.md").write_text(
+                next(iter(native.executable.CASES.values())).instruction()
+            )
+            (task / "environment/history.jsonl").write_text(
+                "".join(
+                    json.dumps(dict(seq=i, text=f"record {i}")) + "\n"
+                    for i in range(1, 6)
+                )
+            )
+
+            def reply(key, messages, deadline, *, before_send, final):
+                before_send(0)
+                count = sum(m["role"] == "tool" for m in messages)
+                calls = [
+                    dict(
+                        id=str(i),
+                        function=dict(name="shell", arguments='{"script":"run"}'),
+                    )
+                    for i in {0: [1, 2], 2: [3], 3: []}[count]
+                ]
+                return dict(
+                    model=solver.MODEL,
+                    usage=dict(
+                        prompt_tokens=1,
+                        completion_tokens=1,
+                        prompt_cache_hit_tokens=0,
+                        prompt_cache_miss_tokens=1,
+                    ),
+                    choices=[
+                        dict(
+                            message=dict(
+                                role="assistant",
+                                tool_calls=calls,
+                                content=answer if final else "",
+                            )
+                        )
+                    ],
+                )
+
+            def execute(*args, **kwargs):
+                return native.subprocess.CompletedProcess(
+                    args, 0, next(outputs, b""), b""
+                )
+
+            a, b = b"[1]", b"[2]"
+            for exports, answer, expected in [
+                ([b"", a, a], "null", 0),
+                ([a, a, b], "null", 1),
+                ([a, b"", b""], "null", None),
+                ([a, a, a], "[1]", 2),
+            ]:
+                outputs = iter([b"record 1", b"record 2", b"record 3"])
+                overlap = {}
+                with (
+                    self.subTest(exports=exports, answer=answer),
+                    patch.object(native, "budget", return_value=(3, 300)),
+                    patch.object(native, "start", return_value="guest"),
+                    patch.object(native, "attach_candidate", return_value="a" * 64),
+                    patch.object(native, "docker", return_value=b""),
+                    patch.object(native, "collect", side_effect=exports),
+                    patch.object(native.subprocess, "run", side_effect=execute),
+                    patch.object(solver, "request", side_effect=reply),
+                ):
+                    result = solver.solve(
+                        task,
+                        "evidence",
+                        None,
+                        None,
+                        lambda *_: None,
+                        on_overlap=overlap.update,
+                    )
+                    self.assertEqual(overlap["cumulative"], [2, 3])
+                    self.assertEqual(overlap["submission_batches"], expected)
+                    self.assertNotIn("submission_batches", result)

@@ -120,7 +120,7 @@ def solve(
     )
     messages = [dict(role="system", content=policy)]
     pending = deque()
-    outputs, ends = [], []
+    outputs, ends, boundaries = [], [], []
     deadline = None
     used = 0
     final = None
@@ -229,6 +229,7 @@ def solve(
         receive,
         send,
         on_seal=on_seal,
+        on_seal_boundary=boundaries.append if on_overlap is not None else None,
         image_id=image_id,
         batch_finished=lambda: not pending,
     )
@@ -238,6 +239,13 @@ def solve(
             records = native.oracle_records(task)
             with (task / "environment/history.jsonl").open(encoding="utf-8") as stream:
                 overlap = shell_overlap(records, map(json.loads, stream), outputs, ends)
+            if boundaries:
+                # Several shells can come from one response. Count only
+                # batches already answered when the submission was chosen.
+                cutoff = boundaries[0]
+                overlap["submission_batches"] = (
+                    None if cutoff is None else sum(end <= cutoff for end in ends)
+                )
         except (OSError, KeyError, ValueError, TypeError):
             overlap = {"unavailable": True}
         on_overlap(overlap)
