@@ -69,8 +69,7 @@ class Delivery(unittest.TestCase):
 
     def test_drill_reports_share_format_with_other_tool_outputs(self):
         for family, case in CASES.items():
-            pair, ids = views(case)
-            for target, history in pair:
+            for target, history, ids in views(case):
                 with self.subTest(family=family, target=target):
                     excerpts = [history[i - 1]["text"] for i in ids]
                     self.assertTrue(any("FAILED" in text for text in excerpts))
@@ -93,10 +92,9 @@ class Delivery(unittest.TestCase):
 
     def test_recover_decision_and_withdraw_decisive_report(self):
         for family, case in CASES.items():
-            pair, ids = views(case)
-            decisive = ids[case.change]
             withdrawn = []
-            for target, history in pair:
+            for target, history, ids in views(case):
+                decisive = ids[case.change]
                 with self.subTest(family=family, target=target):
                     reports = {}
                     for row in history:

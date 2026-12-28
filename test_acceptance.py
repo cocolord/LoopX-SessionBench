@@ -44,12 +44,17 @@ class Acceptance(unittest.TestCase):
             suite_sha256=hashlib.sha256(suite).hexdigest(),
             editable=("service.py", "cache.py"),
         )
-        views = {target: [{"seq": i}] for i, target in enumerate(case.targets, 1)}
+        views = {
+            target: [{"seq": 1, "text": "start"}, {"seq": 2, "text": target}]
+            for target in case.targets
+        }
+        expected_ids = dict(zip(case.targets, ([1], [2]), strict=True))
+        pair = [(t, h, expected_ids[t]) for t, h in views.items()]
         scripts = ("test.sh", "verify.py", "review_probe.py")
         with (
             TemporaryDirectory() as tmp,
             patch.object(executable, "CASES", {family: case}),
-            patch.object(executable, "views", return_value=(views.items(), [1])),
+            patch.object(executable, "views", return_value=pair),
         ):
             root = Path(tmp)
             files = {"tests/" + name: kit / name for name in scripts}
@@ -68,18 +73,42 @@ class Acceptance(unittest.TestCase):
                 key = dict(
                     policy=family,
                     target=target,
-                    ids=[1],
+                    ids=expected_ids[target],
                     paths=list(case.editable),
                     **case.regression(),
                 )
                 (tests / "key.json").write_text(json.dumps(key))
                 (task / "environment").mkdir()
-                (task / "environment/history.jsonl").write_text(json.dumps(history[0]))
+                (task / "environment/history.jsonl").write_bytes(
+                    executable.history_bytes(history)
+                )
                 for name, original in files.items():
                     (task / name).write_bytes(original.read_bytes())
 
             expected = list(acceptance.panel(root))
             self.assertEqual(len(expected), 2)
+            for target, sibling in (case.targets, case.targets[::-1]):
+                task = root / family / target
+                history = task / "environment/history.jsonl"
+                key_file = task / "tests/key.json"
+                key = json.loads(key_file.read_text())
+                for ids in (expected_ids[sibling], [float(key["ids"][0])], [True]):
+                    with self.subTest(target=target, ids=ids):
+                        key_file.write_text(json.dumps(dict(key, ids=ids)))
+                        with self.assertRaisesRegex(ValueError, "unmatched"):
+                            list(acceptance.panel(root))
+                key_file.write_text(json.dumps(key))
+                original = history.read_bytes()
+                for stale in (
+                    executable.history_bytes(views[sibling]),
+                    original.replace(b'"seq": 1', b'"seq": true'),
+                    original.replace(b'"seq": 1', b'"seq": 9, "seq": 1'),
+                ):
+                    history.write_bytes(stale)
+                    with self.assertRaisesRegex(ValueError, "unmatched"):
+                        list(acceptance.panel(root))
+                history.write_bytes(original)
+                self.assertEqual(list(acceptance.panel(root)), expected)
             for target in views:
                 path = root / family / target / "tests/key.json"
                 key = json.loads(path.read_text())

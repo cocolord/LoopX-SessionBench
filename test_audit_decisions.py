@@ -75,7 +75,7 @@ class HandoffLookup(unittest.TestCase):
     def test_exposure_only_changes_the_optional_report(self):
         case = CASES["adoption-canary"]
         pair = [("a", [report(1, "a")]), ("b", [report(1, "b")])]
-        with patch("audit_decisions.views", return_value=(pair, [1])):
+        with patch("audit_decisions.views", return_value=[(*v, [1]) for v in pair]):
             before = audit("adoption-canary", case, 2)
             after = audit(
                 "adoption-canary",
@@ -91,6 +91,26 @@ class HandoffLookup(unittest.TestCase):
             ),
         )
         self.assertEqual(after, before)
+
+
+    def test_lookup_and_withdrawal_follow_each_views_own_citation(self):
+        family = "adoption-canary"
+        case = CASES[family]
+        noise = "ordinary check"
+        pair = [
+            ("a", [report(1, "a"), dict(seq=2, text=noise)], [1]),
+            ("b", [dict(seq=1, text=noise), report(2, "b")], [2]),
+        ]
+        with patch("audit_decisions.views", return_value=pair):
+            result = audit(family, case, 2, labels=iter([(family, case.brief, [1])]))
+        self.assertNotIn("handoff_lookup", result)
+        self.assertEqual(
+            [v["handoff_lookup"]["public"]["exact"] for v in result["views"]],
+            [True, False],
+        )
+        for view in result["views"]:
+            self.assertEqual(view["marked_events"], 1)
+            self.assertEqual(view["withdrawal"]["matches"], 0)
 
 
 class DecisionProbe(unittest.TestCase):
@@ -161,7 +181,7 @@ class DecisionProbe(unittest.TestCase):
         rows = [report(10, "x", "y"), report(20, "z")]
         for limit, grades in [(2, ["correct", "wrong"]), (1, ["abstained"] * 2)]:
             with patch(
-                "audit_decisions.views", return_value=([("z", rows), ("x", rows)], [20])
+                "audit_decisions.views", return_value=[("z", rows, [20]), ("x", rows, [20])]
             ):
                 result = audit(family, CASES[family], limit)
             self.assertEqual([r["status"] for r in result["views"]], grades)
@@ -178,7 +198,7 @@ class DecisionProbe(unittest.TestCase):
         noise = dict(seq=8, text="重试")
         rows = [first, noise, other, late]
         for limit, reason in [(1, "overflow"), (2, None)]:
-            with patch("audit_decisions.views", return_value=([("x", rows)] * 2, [7])):
+            with patch("audit_decisions.views", return_value=[("x", rows, [7])] * 2):
                 result = audit("adoption-canary", case, limit)
             view = result["views"][0]
             self.assertEqual(view["abstention_reason"], "overflow")
@@ -201,7 +221,7 @@ class DecisionProbe(unittest.TestCase):
         prefix = [report(3, "u", "v")]
         pair = [(v, prefix + [report(9, v)]) for v in ("x", "y")]
         for limit in (1, 2):
-            with patch("audit_decisions.views", return_value=(pair, [9])):
+            with patch("audit_decisions.views", return_value=[(*v, [9]) for v in pair]):
                 result = audit("adoption-canary", case, limit)
             self.assertEqual(result["same_selection"], limit == 1)
             self.assertEqual(result["both_correct"], limit == 2)
@@ -283,7 +303,7 @@ class TailBounds(unittest.TestCase):
     def test_opt_in_does_not_change_decisions(self):
         pair = [("a", [report(1, "a")]), ("b", [report(1, "b")])]
         family = "adoption-canary"
-        with patch("audit_decisions.views", return_value=(pair, [1])):
+        with patch("audit_decisions.views", return_value=[(*v, [1]) for v in pair]):
             before = audit(family, CASES[family], 1)
             after = audit(family, CASES[family], 1, tail_tokens=1, encode=str.split)
         self.assertEqual(after.pop("tail_bounds")["correct"], 1)
@@ -378,7 +398,7 @@ class DecisionBounds(unittest.TestCase):
             (label, rows + [dict(seq=9, text=text)])
             for label, text in [("one", "x"), ("two", "long")]
         ]
-        with patch("audit_decisions.views", return_value=(iter(pair), [9])):
+        with patch("audit_decisions.views", return_value=iter([(*v, [9]) for v in pair])):
             result = audit("adoption-canary", CASES["adoption-canary"], 1)
         self.assertEqual(result["decision_bounds"]["jsonl_bytes"], 2)
         self.assertFalse(result["both_correct"])

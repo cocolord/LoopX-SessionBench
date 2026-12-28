@@ -453,12 +453,12 @@ def audit_panel(data):
 
 
 def audit(family, case, limit, *, tail_tokens=None, encode=None, labels=None):
-    pair, ids = views(case)
-    pair = list(pair)
-    decisive = ids[case.change]
+    bound = list(views(case))
+    pair = [(target, history) for target, history, _ in bound]
     results = []
     selections = []
-    for expected, history in pair:
+    for expected, history, ids in bound:
+        decisive = ids[case.change]
         answer, selected, stats = measure(family, history, limit)
         selections.append(selected)
         # Withhold without renumbering. The original grade no longer applies.
@@ -484,7 +484,12 @@ def audit(family, case, limit, *, tail_tokens=None, encode=None, labels=None):
         decision_bounds=decision_bounds(pair),
     )
     if labels is not None:
-        result["handoff_lookup"] = handoff_lookup(case.brief, family, ids, labels)
+        labels = list(labels)
+        if all(ids == bound[0][2] for _, _, ids in bound):
+            result["handoff_lookup"] = handoff_lookup(case.brief, family, bound[0][2], labels)
+        else:
+            for row, (_, _, ids) in zip(results, bound, strict=True):
+                row["handoff_lookup"] = handoff_lookup(case.brief, family, ids, labels)
     if tail_tokens is not None:
         result["tail_bounds"] = tail_bounds(pair, tail_tokens, encode)
     return result
