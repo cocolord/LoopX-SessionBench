@@ -33,12 +33,16 @@ def trial(view_id, **changes):
 
 
 class Acceptance(unittest.TestCase):
-    def test_panel_checks_verifier_files_on_both_views(self):
+    def test_panel_checks_repair_inputs_and_verifier_on_both_views(self):
         kit = executable.KIT
         family = "review-page-drift"
+        checkout = b"synthetic parent tree"
         suite = b"synthetic regression suite"
         case = replace(
-            executable.CASES[family], suite_sha256=hashlib.sha256(suite).hexdigest()
+            executable.CASES[family],
+            source_sha256=hashlib.sha256(checkout).hexdigest(),
+            suite_sha256=hashlib.sha256(suite).hexdigest(),
+            editable=("service.py", "cache.py"),
         )
         views = {target: [{"seq": i}] for i, target in enumerate(case.targets, 1)}
         scripts = ("test.sh", "verify.py", "review_probe.py")
@@ -48,20 +52,31 @@ class Acceptance(unittest.TestCase):
             patch.object(executable, "views", return_value=(views.items(), [1])),
         ):
             root = Path(tmp)
-            files = {name: kit / name for name in scripts}
-            files["fixtures.tar"] = root / "fixtures.tar"
-            files["fixtures.tar"].write_bytes(suite)
+            files = {"tests/" + name: kit / name for name in scripts}
+            for name, data in [
+                ("tests/fixtures.tar", suite),
+                ("environment/source.tar", checkout),
+                ("environment/paths.json", json.dumps(case.editable).encode()),
+            ]:
+                files[name] = root / Path(name).name
+                files[name].write_bytes(data)
             for target, history in views.items():
                 task = root / family / target
                 tests = task / "tests"
                 tests.mkdir(parents=True)
                 (task / "instruction.md").write_text(case.instruction())
-                key = dict(policy=family, target=target, ids=[1], **case.regression())
+                key = dict(
+                    policy=family,
+                    target=target,
+                    ids=[1],
+                    paths=list(case.editable),
+                    **case.regression(),
+                )
                 (tests / "key.json").write_text(json.dumps(key))
                 (task / "environment").mkdir()
                 (task / "environment/history.jsonl").write_text(json.dumps(history[0]))
                 for name, original in files.items():
-                    (tests / name).write_bytes(original.read_bytes())
+                    (task / name).write_bytes(original.read_bytes())
 
             expected = list(acceptance.panel(root))
             self.assertEqual(len(expected), 2)
@@ -73,13 +88,17 @@ class Acceptance(unittest.TestCase):
                     list(acceptance.panel(root))
                 path.write_text(json.dumps(key))
                 for name, source in files.items():
-                    path = root / family / target / "tests" / name
+                    path = root / family / target / name
                     original = path.read_bytes()
                     for state in ("stale", "missing", "linked"):
                         with self.subTest(target=target, file=name, state=state):
                             path.unlink()
                             if state == "stale":
-                                path.write_bytes(original + b"\n")
+                                path.write_bytes(
+                                    b"[]"
+                                    if name.endswith(".json")
+                                    else original + b"\n"
+                                )
                             elif state == "linked":
                                 path.symlink_to(source)
                             try:
@@ -89,6 +108,31 @@ class Acceptance(unittest.TestCase):
                                 path.unlink(missing_ok=True)
                                 path.write_bytes(original)
                             self.assertEqual(list(acceptance.panel(root)), expected)
+
+                # Matching manifests can still omit a required edit.
+                task = root / family / target
+                manifest = task / "environment/paths.json"
+                key_path = task / "tests/key.json"
+                key = json.loads(key_path.read_text())
+                key_path.write_text(json.dumps(dict(key, paths=["service.py"])))
+                with self.assertRaisesRegex(ValueError, "editable paths"):
+                    list(acceptance.panel(root))
+                manifest.write_text(json.dumps(["service.py"]))
+                with self.assertRaisesRegex(ValueError, "editable paths"):
+                    list(acceptance.panel(root))
+                manifest.write_text(json.dumps(key["paths"]))
+                key_path.write_text(json.dumps(key))
+            for target in views:
+                (root / family / target / "environment/source.tar").write_bytes(
+                    b"stale"
+                )
+            with self.assertRaisesRegex(ValueError, "stale source.tar"):
+                list(acceptance.panel(root))
+            for target in views:
+                (root / family / target / "environment/source.tar").write_bytes(
+                    checkout
+                )
+            self.assertEqual(list(acceptance.panel(root)), expected)
 
             for target in views:
                 (root / family / target / "instruction.md").write_text(

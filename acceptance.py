@@ -95,7 +95,17 @@ def panel(exports):
                 or any(key.get(k) != v for k, v in case.regression().items())
             ):
                 raise ValueError("stale execution policy, regenerate both exports")
-            executable.check_suite(case, task / "tests/fixtures.tar")
+            env = task / "environment"
+            paths = env / "paths.json"
+            if (
+                paths.is_symlink()
+                or not paths.is_file()
+                or load(paths) != list(case.editable)
+                or key.get("paths") != list(case.editable)
+            ):
+                raise ValueError("stale editable paths, regenerate both exports")
+            executable.check_archive(env / "source.tar", case.source_sha256)
+            executable.check_archive(task / "tests/fixtures.tar", case.suite_sha256)
             for script in executable.verifier_scripts(family):
                 path = task / "tests" / script.name
                 if (

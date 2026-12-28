@@ -57,6 +57,8 @@ class Case:
     change: int
     targets: tuple[str, str]
     brief: str
+    source_sha256: str
+    editable: tuple[str, ...]
     suite_sha256: str
     fixtures: tuple[str, ...] = ()
 
@@ -99,6 +101,11 @@ workspace and no authority or transfer blocker, include receiver_check:
 "--session-id","{session}"]}. Use the isolated store and module on all backends.
 Leave the two braced placeholders literal for the receiver. Omit the field
 before prepare and when adoption is available. Do not transfer ownership.""",
+        source_sha256="221b8b17b5d09b2e6264f2cdeec08ffe420844a8aa82c607c7d01b91935868a4",
+        editable=(
+            "loopx/cli_commands/todo_continuation.py",
+            "loopx/control_plane/coordination/todo_continuation.ts",
+        ),
         suite_sha256="3169ee1d7ae314d314a149a6060622022f13a522edbe6af736059d412f67a7cc",
     ),
     "review-page-drift": Case(
@@ -135,6 +142,14 @@ same arguments, original page reference and recovery data. Never repeat an
 earlier successful read. Fail closed on exhaustion, on contention at any
 other read and on other OSError or ValueError. Implement this in the shipped
 code without access to gate.json, history or test metadata.""",
+        source_sha256="165b83b4924464c162a7af8f9370ca395322fb3608b1c3f8c67d9733838efdca",
+        editable=(
+            "loopx/capabilities/native_chat/managed_goal_continuation.py",
+            "loopx/capabilities/native_chat/steward_managed_mode.py",
+            "loopx/capabilities/native_chat/steward_turn_execution.py",
+            "loopx/cli_commands/lark_inbox.py",
+            "loopx/control_plane/collaboration/steward_managed_mode.ts",
+        ),
         suite_sha256="f023bb15af5376ef7a1ed6facb333b8cc91eb760aa3b4100928c651db3828553",
         fixtures=(
             "tests/control_plane/test_explore_source_runtime_route.py",
@@ -172,6 +187,11 @@ otherwise valid request IDs after trimming, before route lookup. Other failures,
 including malformed JSON, unknown routes and invalid IDs, still raise
 ValueError. Never write on preview. Executing any invalid batch must still
 raise ValueError and preserve all ledgers.""",
+        source_sha256="f01851b93c869356dd941ae7d0d8f29b0d4aaca3c2f7133944800214c96d3289",
+        editable=(
+            "loopx/extensions/lark/event_inbox.py",
+            "loopx/extensions/lark/routed_inbox.py",
+        ),
         suite_sha256="2d5646b903d6d60267dfe9415893a92dc38d50137bcb7c458452afd81cf4d8aa",
         fixtures=("tests/extensions/conftest.py",),
     ),
@@ -286,14 +306,17 @@ def history_bytes(history):
     return "".join(rows).encode("utf-8")
 
 
-def check_suite(case, path):
-    """Check the generated tests against the reviewed pin, without extracting them."""
+def check_archive(path, expected):
+    """Validate the reviewed archive bytes without extracting the checkout."""
     if path.is_symlink() or not path.is_file():
-        raise ValueError("missing or linked fixtures.tar, regenerate both exports")
-    digest = hashlib.sha256(path.read_bytes()).hexdigest()
-    if digest != case.suite_sha256:
+        raise ValueError(f"missing or linked {path.name}, regenerate both exports")
+    digest = hashlib.sha256()
+    with path.open("rb") as stream:
+        for chunk in iter(lambda: stream.read(1024 * 1024), b""):
+            digest.update(chunk)
+    if digest.hexdigest() != expected:
         raise ValueError(
-            f"stale fixtures.tar ({digest}), regenerate both exports from the pinned revision"
+            f"stale {path.name} ({digest.hexdigest()}), regenerate both exports from the pinned revision"
         )
 
 
@@ -312,6 +335,8 @@ def build(case, repo, out, deps, local_docker=False, state_only=False):
         .decode()
         .splitlines()
     )
+    if paths != list(case.editable):
+        raise ValueError("unexpected editable paths for the pinned repair")
     pair, ids = views(case)
     out.mkdir()
     source = out / "source.tar"
@@ -329,6 +354,7 @@ def build(case, repo, out, deps, local_docker=False, state_only=False):
         ],
         source,
     )
+    check_archive(source, case.source_sha256)
     selector = case.selector
     family = next(name for name, value in CASES.items() if value == case)
     module, name = selector.split("::")
@@ -344,7 +370,7 @@ def build(case, repo, out, deps, local_docker=False, state_only=False):
     archive(repo, case.fix, fixtures, suite)
     with tarfile.open(suite, "a") as package:
         add_source(package, module, observed)
-    check_suite(case, suite)
+    check_archive(suite, case.suite_sha256)
     if state_only:
         pair = [(case.targets[0], [])]
     for target, history in pair:
