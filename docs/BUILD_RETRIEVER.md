@@ -61,6 +61,19 @@ a family. Across families it also rejects a single insertion, deletion or
 replacement if at least two distinct unchanged texts remain. This applies
 between external families and against the public checkout.
 
+Splitting a long event for an index or merging adjacent lines can change
+all the event numbers while retaining the entire episode. Across families
+the operator also rejects equal full text in order, comparing both exact
+concatenation and a version with a space between events and whitespace
+collapsed. This check ignores session labels. It can flag template copies
+and miss a mix of different separator conventions. Keep related variants
+in the same external family. Exclude any public derivative from confirmation.
+
+中文说明　把长日志拆成短事件或合并相邻行后，编号会变，内容仍可能完全相同。
+跨题族检查会按顺序直接拼接全文再比较，也会在事件间加空格并合并连续空白后比较。
+相同模板可能触发检查，混用不同分隔方式也可能漏检。请核查来源，将同源的外部
+变体放在同一题族中，公开材料的衍生版本只用于开发。
+
 Suppose a public task marks an inspection and another marks a permit.
 A new task needs exactly those two records. A solver can look up both
 texts in the new history even after renumbering and rewriting distractors.

@@ -15,6 +15,17 @@ def event_keys(history):
     )
 
 
+def episode_keys(history):
+    """Compare complete streams under two common event boundary conventions."""
+    texts = [row["text"] for row in history]
+    # A log chunk can end inside a sentence. A line exporter can drop the
+    # separator between two words. Compare like with like in each projection.
+    return (
+        hashlib.sha256("".join(texts).encode()).digest(),
+        hashlib.sha256(" ".join(" ".join(texts).split()).encode()).digest(),
+    )
+
+
 def single_edit(a, b):
     """One event differs and at least two distinct events still match in order."""
     if len(a) > len(b):
@@ -108,6 +119,7 @@ def verify(pack):
 
     public_tasks = set()
     histories = {}
+    episodes = {}
     public_labels = set()
     evidence_families = {}
 
@@ -123,6 +135,8 @@ def verify(pack):
                 raise ValueError("public family")
             key = event_keys(h)
             histories[key] = t["family"]
+            for projection in enumerate(episode_keys(h)):
+                episodes[projection] = t["family"]
             public_labels.update(required(key, gold))
 
     tasks = pack / "tasks"
@@ -146,6 +160,9 @@ def verify(pack):
             for prior, other in histories.items()
         ):
             raise ValueError("single-event variant across families")
+        for projection in enumerate(episode_keys(h)):
+            if episodes.setdefault(projection, family) != family:
+                raise ValueError("resegmented history across families")
         chain = required(key, gold)
         # A solver can pool public labels without knowing which task supplied each.
         # Checkpoint labels are private, so compare external chains separately.

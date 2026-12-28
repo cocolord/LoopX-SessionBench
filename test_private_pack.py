@@ -113,6 +113,42 @@ class External(unittest.TestCase):
                     with self.assertRaisesRegex(ValueError, message):
                         private_pack.verify(self.pack)
 
+    def test_resegmented_public_episode(self):
+        with TemporaryDirectory() as d, patch.object(bench, "TASKS", Path(d)):
+            source = self.pack / "tasks/east"
+            public = shutil.copytree(source, Path(d) / "original")
+            write_history(
+                public,
+                ["bridge inspected span east", "bridge paint dried", "reopen bridge at noon"],
+                family="public",
+            )
+            for texts in (
+                ["bridge inspected span", "east bridge paint", "dried reopen bridge at noon"],
+                ["bridge inspected span east bridge paint dried", "reopen bridge at noon"],
+            ):
+                with self.subTest(texts=texts):
+                    write_history(source, texts)
+                    with self.assertRaisesRegex(ValueError, "resegmented"):
+                        private_pack.verify(self.pack)
+            write_history(
+                source,
+                ["bridge inspected span", "east bridge paint", "dried reopen bridge at dusk"],
+            )
+            self.assertEqual(len(private_pack.verify(self.pack)[0]), 2)
+
+    def test_resegmented_external_episode(self):
+        tasks = self.pack / "tasks"
+        first = ["bridge inspected span。", "bridge 封闭。重测。", "reroute"]
+        split = ["bridge inspected span。", "bridge 封闭。", "重测。", "reroute"]
+        write_history(tasks / "east", first)
+        write_history(tasks / "west", split)
+        with self.assertRaisesRegex(ValueError, "resegmented"):
+            private_pack.verify(self.pack)
+        write_history(tasks / "west", ["bridge inspected span west", "bridge open"])
+        variant = shutil.copytree(tasks / "east", tasks / "variant")
+        write_history(variant, split)
+        self.assertEqual(len(private_pack.verify(self.pack)[0]), 3)
+
     def test_stage_overlap_and_same_family_variants(self):
         with TemporaryDirectory() as d, patch.object(bench, "TASKS", Path(d)):
             tasks = self.pack / "tasks"
