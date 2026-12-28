@@ -504,6 +504,30 @@ def view_digest(task):
     return hashlib.sha256((task / "environment/history.jsonl").read_bytes()).hexdigest()
 
 
+def setup_records(worker, arm):
+    """Wait for the index (if any) and both help receipts before handoff."""
+    expected = 3 if arm == "indexed" else 2
+    for delay in (0, 0.02, 0.05, 0.1, 0.2, 0.4):
+        if delay:
+            time.sleep(delay)
+        records = docker("logs", worker, timeout=5).splitlines()
+        if len(records) < expected:
+            continue
+        if len(records) != expected or any(
+            json.loads(line).get("attempts") != 0 for line in records[-2:]
+        ):
+            raise RuntimeError("unexpected recall setup records")
+        return records
+    raise RuntimeError("missing recall setup records")
+
+
+def solver_records(worker, before):
+    records = docker("logs", worker).splitlines()
+    if records[: len(before)] != before:
+        raise RuntimeError("recall setup records changed")
+    return [json.loads(line) for line in records[len(before) :]]
+
+
 def run(
     task,
     arm,
@@ -564,8 +588,7 @@ def run(
                 except RuntimeError:
                     help_ok.append(False)
             info["interface_ok"] = all(help_ok)
-            before = docker("logs", name + "-tool").splitlines()
-            probes = len(before)
+            before = setup_records(name + "-tool", arm)
             if arm == "indexed":
                 info["index_build"] = json.loads(before[0])["index"]
                 info["interface_ok"] &= info["index_build"]["ok"]
@@ -669,12 +692,11 @@ def run(
         if on_seal:
             on_seal(submission)
         if product:
-            logs = docker("logs", name + "-tool").splitlines()[probes:]
-            invocations = [json.loads(line) for line in logs]
+            invocations = solver_records(name + "-tool", before)
             info.update(
                 recall_samples=samples if batch_finished is not None else None,
                 recall_attempts=invocations[-1]["attempts"] if invocations else 0,
-                tool_calls=len(logs),
+                tool_calls=len(invocations),
                 tool_errors=sum(not r["ok"] for r in invocations),
                 tool_bytes=sum(r["size"] for r in invocations),
                 tool_ms=sum(r["ms"] for r in invocations),

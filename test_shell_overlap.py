@@ -201,6 +201,7 @@ class ShellOverlap(unittest.TestCase):
                     patch.object(native, "start", return_value="guest"),
                     patch.object(native, "attach_candidate", return_value="a" * 64),
                     patch.object(native, "docker", return_value=b""),
+                    patch.object(native, "setup_records", return_value=[]),
                     patch.object(native, "collect", side_effect=exports),
                     patch.object(native.subprocess, "run", side_effect=execute),
                     patch.object(solver, "request", side_effect=reply),

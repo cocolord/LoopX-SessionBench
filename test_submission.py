@@ -20,6 +20,14 @@ class Submission(unittest.TestCase):
         now = [0]
         replies = []
         sealed = []
+        probe = b'{"attempts":0,"ok":true,"size":7,"ms":1}\n'
+        search = b'{"attempts":1,"ok":true,"size":4,"ms":2}\n'
+        snapshots = iter([probe, probe * 2])
+
+        def docker(command, *args, **kwargs):
+            if command == "logs":
+                return probe * 2 + search if replies else next(snapshots)
+            return b"help"
 
         def receive():
             if len(replies) == 1:
@@ -44,7 +52,7 @@ class Submission(unittest.TestCase):
                 patch.object(native, "budget", return_value=(1, 10)),
                 patch.object(native, "start", return_value="unit"),
                 patch.object(native, "attach_candidate", return_value="hash"),
-                patch.object(native, "docker", return_value=b""),
+                patch.object(native, "docker", side_effect=docker),
                 patch.object(native, "freeze_edits", return_value={"file": "before"}),
                 patch.object(native.time, "monotonic", side_effect=lambda: now[0]),
                 patch.object(native.time, "perf_counter", side_effect=[0, 2, 8, 25]),
@@ -59,6 +67,9 @@ class Submission(unittest.TestCase):
                 receipt = native.run(
                     task, arm, None, receive, replies.append, on_seal=sealed.append
                 )
+            if arm == "evidence":
+                self.assertEqual(receipt["tool_calls"], 1)
+                self.assertEqual(receipt["tool_bytes"], 4)
             self.assertEqual(receipt["setup_seconds"], 2)
             self.assertEqual(receipt["seconds"], now[0])
             self.assertEqual(receipt["grading_seconds"], 17)

@@ -50,6 +50,13 @@ from each model response. It counts attempts, including failures, except
 the exact `--help` invocation. No arguments or output are recorded by the
 counter. Setup probes and index creation are excluded.
 
+Before the solver starts, the runner checks for both help receipts and
+any index build receipt. Delayed receipts count toward setup time. If
+the records stay incomplete or the setup prefix changes, treat the run
+as an infrastructure failure. A recorded help or index failure still
+counts against the interface. A solver's own `recall --help` counts
+toward tool calls, bytes and worker time even before the first search.
+
 The paired report counts observed views by `recall_activity`:
 
 - `unused` and `help_only` separate no calls from help alone.
