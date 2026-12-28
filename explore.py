@@ -60,9 +60,9 @@ if __name__ == "__main__":
     if args.loopx:
         batches = loopx_search(args.loopx, history, args.query)
     else:
-        from obelisk_baseline import search
+        from obelisk_baseline import search_many
 
-        batches = [search(args.obelisk, history, q) for q in args.query]
+        batches = search_many(args.obelisk, history, args.query)
     for q, ids in zip(args.query, batches, strict=True):
         print(
             json.dumps(

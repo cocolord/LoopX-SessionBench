@@ -11,7 +11,7 @@ import time
 import bench
 import executable
 from execution.verify import TIMEOUT_EXITS
-from obelisk_baseline import project
+from obelisk_baseline import project, validate_inventory
 
 ROOT = Path(__file__).resolve().parent
 SESS = """#!/usr/bin/env python3
@@ -115,8 +115,7 @@ def install(ct, arm, history, source):
             raise ValueError("Obelisk CLI version or build failed")
         shell("rm -rf /tmp/.codex")
         index = json.loads(cli("--query", "/srv/check.js"))
-        if {s["id"]: s["message_count"] for s in index} != counts:
-            raise ValueError("incomplete projected sessions")
+        validate_inventory(counts, index)
 
 
 def attach_candidate(name, task, source, *, bm25=False, indexed=False):

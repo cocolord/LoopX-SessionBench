@@ -47,12 +47,16 @@ def project(home, history):
     return counts, messages
 
 
-def map_hits(counts, messages, index, hits):
+def validate_inventory(counts, index):
     if (
         len(index) != len(counts)
         or {s["id"]: s["message_count"] for s in index} != counts
     ):
         raise ValueError("Obelisk session inventory differs from projection")
+
+
+def map_hits(counts, messages, index, hits):
+    validate_inventory(counts, index)
     result = []
     for hit in hits:
         msg = hit["message"]
@@ -64,7 +68,15 @@ def map_hits(counts, messages, index, hits):
 
 
 def search(cli, history, query):
-    if query.startswith("-"):
+    return search_many(cli, history, [query])[0]
+
+
+def search_many(cli, history, queries):
+    """Build once per frozen history and preserve query order, including repeats."""
+    queries = list(queries)
+    if not queries:
+        return []
+    if any(query.startswith("-") for query in queries):
         raise ValueError("Obelisk adapter requires a query without a leading dash")
     binary = cli.resolve(strict=True)
     with TemporaryDirectory() as tmp:
@@ -100,9 +112,12 @@ def search(cli, history, query):
             if json.loads(run("--build"))["ok"] is not True:
                 raise ValueError("Obelisk build failed")
             index = json.loads(run("--query", "inventory.js"))
-            hits = json.loads(
-                run("--search", query, "--limit", "5", "--context-limit", "0")
-            )
-            return map_hits(counts, messages, index, hits)
+            results = []
+            for query in queries:
+                hits = json.loads(
+                    run("--search", query, "--limit", "5", "--context-limit", "0")
+                )
+                results.append(map_hits(counts, messages, index, hits))
+            return results
         except (KeyError, TypeError, IndexError):
             raise ValueError("unexpected Obelisk response or unknown event") from None

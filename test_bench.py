@@ -287,6 +287,30 @@ class Authoring(unittest.TestCase):
             result = bench.compare([self.slug])
             self.assertEqual(result["rank_at_5"][self.slug]["recent"], 2)
 
+    def test_obelisk_query_batch(self):
+        from obelisk_baseline import project, search_many
+        from types import SimpleNamespace
+
+        rows = [dict(seq=1, session="a", text="one")]
+        counts, messages = project(self.root, rows)
+        sid = next(iter(counts))
+        hit = dict(session=dict(id=sid), message=dict(uuid=next(iter(messages)), text="one"))
+        index = [dict(id=sid, message_count=1)]
+        outputs = ["0.5.0", '{"ok":true}', json.dumps(index), "[]", json.dumps([hit]), "[]"]
+        with patch("obelisk_baseline.subprocess.run") as run:
+            run.side_effect = [SimpleNamespace(stdout=x) for x in outputs]
+            queries = ["none", "one", "none"]
+            self.assertEqual(search_many(self.folder, rows, queries), [[], [1], []])
+            calls = [c.args[0][1:] for c in run.call_args_list]
+            self.assertEqual(calls[:3], [["--version"], ["--build"], ["--query", "inventory.js"]])
+            self.assertEqual(calls[3:], [
+                ["--search", q, "--limit", "5", "--context-limit", "0"] for q in queries
+            ])
+            run.reset_mock()
+            with self.assertRaises(ValueError):
+                search_many(self.folder, rows, ["one", "--build"])
+            run.assert_not_called()
+
     def test_obelisk_projection_and_partial_inventory(self):
         from obelisk_baseline import project, map_hits
 
@@ -303,6 +327,8 @@ class Authoring(unittest.TestCase):
         self.assertEqual(map_hits(counts, messages, index, hits), [3])
         with self.assertRaises(ValueError):
             map_hits(counts, messages, index[:1], hits)
+        with self.assertRaises(ValueError):
+            map_hits(counts, messages, index + index[:1], hits)
         hits[0]["message"]["text"] = "wrong"
         with self.assertRaises(ValueError):
             map_hits(counts, messages, index, hits)

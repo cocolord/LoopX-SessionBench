@@ -20,6 +20,27 @@
 
 Keep a private run sheet with one preassigned row per family, view, arm and repetition. Freeze source and dependency revisions, image, instructions, model, effort, budgets and randomization seed. Group shared origins per [open evaluation](OPEN_EVALUATION.md). Never pool different series. Keep development families separate from fresh confirmation families. Use another arm for combined raw and native access. Count build time separately.
 
+### Interpret Obelisk comparisons
+
+Pass all preselected queries for one history to one `explore.py` invocation.
+Both adapters import that history once per invocation. Obelisk runs a separate
+CLI search for each query against the same disposable index. A new invocation
+starts cold. Keep adaptive rounds separate when later queries depend on earlier
+hits. Report build time separately from search time when instrumented. Never
+interpret total process time as warm search latency.
+
+Fixed and controlled Obelisk searches return five hits at most with no adjacent
+context. Native solvers can inspect `obelisk --help`, use context windows or
+write a JS query with `sessions`, `search` and `messages`. Map message UUIDs
+back to event numbers before citing them. Record which operations were actually
+used. The default brief does not load a vendor skill. Freeze any extra guidance
+for both providers as a separate condition and include it in the token budget.
+
+Both imports flatten events to user text. They preserve session grouping and
+order but cannot establish native tool-call or role fidelity. Do not infer
+missing roles from prose. A role-preserving study needs structured source
+records and independent checks of roles, call IDs and result links.
+
 ## Operate a single trial
 
 Generate the [offline Docker tasks](EXECUTION.md) first. Use trusted local exports, Docker images and pinned dependencies only. Use Python 3.11+, a clean LoopX checkout with Node 24 compatible daemon sources, and the installed package directory for Obelisk CLI 0.5.0. No agent needs host access.
