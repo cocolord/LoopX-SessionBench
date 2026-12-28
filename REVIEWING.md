@@ -44,7 +44,9 @@ even if no positions transfer.
 
 For aligned alternatives, [compare fixed reads with follow-up
 reads](docs/EXECUTION.md#could-fixed-addresses-replace-follow-up-reads).
-Check whether opposite actions share a citation set. Withdraw duplicate
+Check whether opposite actions share a citation set. Even when the IDs
+move, compare `citations.metadata_hits` with `citations.fixed_hits` to see
+whether record lengths or kinds reveal the new positions. Withdraw duplicate
 reports together before claiming that one fact is necessary.
 
 For a claim about what a retrieval path exposes, use

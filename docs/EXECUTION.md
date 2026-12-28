@@ -164,6 +164,16 @@ distinct required addresses for `ids`. Group copies of a fact in
   identical required address sets, ignoring order. Here it is one out of
   one `opposite_pairs`. Copying the positions can earn citation credit
   without reading the changed fact.
+* `citations.fixed_hits` counts how many views one constant set of IDs
+  can match exactly. `citations.metadata_hits` lets the reader guess
+  one set per distinct sequence of sessions, event kinds, character counts
+  and UTF-8 byte lengths. Compare both counts to `views`. These are
+  in-sample ceilings. A unique layout for each view gives a perfect
+  lookup even if the pattern never transfers to a new case.
+  For example, swap a short deployment receipt with a longer preview
+  in half the views. The shorter record now gives away the citation
+  even if it tells you nothing about the decision. Cross each layout
+  with both outcomes and try equal-length alternatives.
 * `full_history` groups views by identical exported JSONL bytes, including
   metadata and key order. For each group in input order, `withdrawals`
   recomputes that ceiling after hiding each address separately
@@ -177,7 +187,10 @@ distinct required addresses for `ids`. Group copies of a fact in
 将同一事实的多处记录编为一组，对所有版本同步撤证，保留其余序号。
 例中逐条撤证仍能全对，整组撤掉后只能猜对一半。两个相反决策还共用整套引用。
 对照固定位置与自适应读取的上限，再用相同工具和预算验证追问是否改善交付。
-输入和答案留在本地。上限只能提示捷径，无法证明真实 Agent 的表现。
+`citations.fixed_hits` 统计始终提交同一组序号最多能命中几个版本。
+`citations.metadata_hits` 允许按会话、事件类型、字符数和 UTF-8 字节数的组合分别猜一组。
+即使位置不同，较短的记录也可能总是正式回执。让每种布局都搭配相反的决策，再用等长记录复查。
+每个版本布局都不同时，查表可以全对。输入和答案留在本地。上限不能证明捷径能迁移到新题。
 
 ### Does the recent history give away the decision?
 

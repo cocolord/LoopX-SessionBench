@@ -382,14 +382,21 @@ def audit_panel(data):
         if len(set(encoded)) > 1:
             varying.append((column[0]["seq"], encoded))
 
+    def lookup_hits(observations, answers):
+        # A reader familiar with the panel can guess once per observable group.
+        buckets = defaultdict(Counter)
+        for observation, answer in zip(observations, answers, strict=True):
+            buckets[observation][answer] += 1
+        return sum(max(counts.values()) for counts in buckets.values())
+
     def ceiling(hidden):
         # Use the same mask in every view. Removing just the gold events
         # from each one can reveal the answer through the resulting holes.
-        buckets = defaultdict(Counter)
-        for i, (label, _) in enumerate(panel):
-            remaining = tuple(values[i] for seq, values in varying if seq not in hidden)
-            buckets[remaining][label] += 1
-        return sum(max(counts.values()) for counts in buckets.values())
+        remaining = (
+            tuple(values[i] for seq, values in varying if seq not in hidden)
+            for i in range(len(panel))
+        )
+        return lookup_hits(remaining, (label for label, _ in panel))
 
     opposite = [
         keys[i] == keys[j]
@@ -399,6 +406,8 @@ def audit_panel(data):
     result = decision_bounds(panel, fixed=True)
     result["citations"] = dict(
         distinct_sets=len(set(keys)),
+        fixed_hits=max(Counter(keys).values()),
+        metadata_hits=lookup_hits((_metadata(h) for _, h in panel), keys),
         opposite_pairs=len(opposite),
         reusable_pairs=sum(opposite),
     )

@@ -83,12 +83,49 @@ class PanelAudit(unittest.TestCase):
         )
         self.assertEqual(
             result["citations"],
-            dict(distinct_sets=2, opposite_pairs=2, reusable_pairs=1),
+            dict(
+                distinct_sets=2,
+                fixed_hits=2,
+                metadata_hits=3,
+                opposite_pairs=2,
+                reusable_pairs=1,
+            ),
         )
         # Keep the same two labels but make one fact fully redundant.
         data["views"] = rows[:2]
         group = audit_panel(data)["withdrawals"][0]
         self.assertEqual(group, dict(events=2, together=1, individually=[2, 2]))
+
+    def test_metadata_can_expose_citations_without_exposing_the_decision(self):
+        rows = [
+            view(label, texts, ids)
+            for label, token in [("ship", "x"), ("hold", "z")]
+            for texts, ids in [((token, "é"), (11,)), (("é", token), (13,))]
+        ]
+        result = audit_panel(dict(views=rows, withdraw=[]))
+        self.assertEqual(result["metadata"], 2)
+        self.assertEqual(result["citations"]["fixed_hits"], 2)
+        self.assertEqual(result["citations"]["metadata_hits"], 4)
+
+        # Preserve the distinct texts but remove the UTF-8 length clue.
+        for row in rows:
+            for event in row["history"]:
+                event["text"] = event["text"].replace("é", "y")
+        result = audit_panel(dict(views=rows, withdraw=[]))
+        self.assertEqual(result["citations"]["metadata_hits"], 2)
+
+    def test_citation_ceiling_counts_views_and_ignores_id_order(self):
+        rows = [
+            view("a", "ab", (11, 13)),
+            view("b", "cd", (13, 11)),
+            view("c", "ef", (11,)),
+            view("d", "gh", (13,)),
+        ]
+        rows[-1]["history"][0]["kind"] = "request"
+        for order in (rows, rows[::-1]):
+            counts = audit_panel(dict(views=order, withdraw=[]))["citations"]
+            self.assertEqual(counts["fixed_hits"], 2)
+            self.assertEqual(counts["metadata_hits"], 3)
 
     def test_withdrawal_preserves_remaining_metadata(self):
         rows = [view("yes", ["a", "x"]), view("no", ["b", "x"])]
