@@ -29,8 +29,10 @@ def main():
         parser.error("use nonnegative offsets, 1–100 hits and 1–16000 characters")
     history = data["history"]
     ids = bench.bm25(history, args.query, limit=None)
+    # Review packets may omit an event while retaining the original IDs.
+    by_id = {row["seq"]: row["text"] for row in history}
     for seq in ids[args.offset : args.offset + args.limit]:
-        text = history[seq - 1]["text"]
+        text = by_id[seq]
         print(
             json.dumps(
                 dict(
