@@ -108,7 +108,9 @@ def shell_overlap(records, history, outputs, ends):
     )
 
 
-def solve(task, arm, source, key, record, *, on_seal=None, on_overlap=None):
+def solve(
+    task, arm, source, key, record, *, on_seal=None, on_overlap=None, image_id=None
+):
     """Fresh conversation per view. No task paths or judge messages in the client."""
     shells, seconds = native.budget(arm)
     policy = EVIDENCE_POLICY if arm == "evidence" else POLICY
@@ -227,6 +229,7 @@ def solve(task, arm, source, key, record, *, on_seal=None, on_overlap=None):
         receive,
         send,
         on_seal=on_seal,
+        image_id=image_id,
         batch_finished=lambda: not pending,
     )
     if on_overlap is not None:
@@ -261,11 +264,11 @@ def main():
     args = parser.parse_args()
     if (args.study is None) != (args.round is None):
         parser.error("--study and --round must be specified together")
-    assignment = {}
+    assignment, image_id = {}, None
     if args.study:
         import paired
 
-        assignment = paired.admit(
+        assignment, image_id = paired.admit(
             args.study,
             args.round,
             args.task,
@@ -284,7 +287,13 @@ def main():
 
     overlap = {}
     result = solve(
-        args.task, args.arm, args.source, key, record, on_overlap=overlap.update
+        args.task,
+        args.arm,
+        args.source,
+        key,
+        record,
+        on_overlap=overlap.update,
+        image_id=image_id,
     )
     (args.destination / "result").write_text(json.dumps(result | assignment))
     record("shell_overlap", overlap)

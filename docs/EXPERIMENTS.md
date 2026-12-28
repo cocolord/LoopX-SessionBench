@@ -183,6 +183,20 @@ Do not count repeated solver calls as independent builds. Use a fresh study
 directory per frozen build. Use the same predeclared solver configuration,
 counterbalance order and retain the run sheet with the operator.
 
+Freezing starts one read-only, offline container per view. Use only trusted
+local exports and images. The operator resolves each tag to a full Docker
+image ID and checks the history inside that image against the export.
+Keep those images until all trials finish. A paired solver and its engineering
+grader use the same frozen ID even if the tag changes. If an image disappears,
+restore that exact image or freeze a new study. Record freeze time separately.
+Reporting checks the receipt against the saved ID without Docker. Read older
+studies with their original checkout. This check does not attest the installed
+dependencies or the contents of the engineering checkout.
+
+中文说明　冻结配对实验时，每个视图启动一次断网只读容器，核对实际历史并记录镜像 ID。
+求解与工程判题沿用同一 ID。保留镜像至实验结束，缺失时恢复原镜像或重新建组。
+单列冻结耗时。离线汇总无需 Docker，旧实验使用原版本回读。源码与依赖仍需单独核验。
+
 ### Share one delivery trial across both layers
 
 For a new stateless study, add `--two-layer` when freezing. This adds one
@@ -243,7 +257,7 @@ python3 flash_solver.py "$exports/$view" "$arm" "$study/$arm/$round/$view" \
 
 Use `python3 paired.py "$study"` again on the frozen checkout. Keep the
 original study file immutable. The digest binds the runtime, task files,
-providers, lineages and rates to the trial. Independently check image pins,
+image IDs, providers, lineages and rates to the trial. Independently check builds,
 access isolation, provenance, ordering and provider identity. A digest
 cannot certify the behavior of an operator or a remote model alias.
 

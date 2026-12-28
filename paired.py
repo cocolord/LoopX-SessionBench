@@ -129,6 +129,10 @@ def freeze(
         **({"two_layer": True} if two_layer else {}),
         runtime=runtime(),
         views=views,
+        images={
+            key: native.freeze_image(exports / key, entry["view"])
+            for key, entry in views.items()
+        },
         lineages=lineages,
         repeats=repeats,
         model=model,
@@ -154,6 +158,13 @@ def binding(plan, number):
     )
 
 
+def study_image(plan, key):
+    images = plan.get("images")
+    if not isinstance(images, dict) or images.keys() != plan["views"].keys():
+        raise ValueError("expected one image per frozen view")
+    return native.checked_image_id(images[key])
+
+
 def admit(root, number, task, arm, source, dest, model, effort):
     plan = acceptance.load(root / "study.json")
     key = f"{task.parent.name}/{task.name}"
@@ -172,7 +183,7 @@ def admit(root, number, task, arm, source, dest, model, effort):
         )
     ):
         raise ValueError("trial does not match frozen study")
-    return binding(plan, number)
+    return binding(plan, number), study_image(plan, key)
 
 
 def difference(scores, control, lineages):
@@ -303,6 +314,7 @@ def report(root, plan, exports=None):
             if (
                 row["arm"] != arm
                 or row["view"] != plan["views"][key]["view"]
+                or row.get("image_id") != study_image(plan, key)
                 or row["protocol"] != plan["protocol"]
                 or row["model"] != plan["model"]
                 or row["effort"] != plan["effort"]
