@@ -42,6 +42,11 @@ handoff alone](docs/EXECUTION.md#can-a-reader-copy-citations-from-a-public-hando
 Record both results beside the tested revision. Review source overlap
 even if no positions transfer.
 
+For aligned alternatives, [compare fixed reads with follow-up
+reads](docs/EXECUTION.md#could-fixed-addresses-replace-follow-up-reads).
+Check whether opposite actions share a citation set. Withdraw duplicate
+reports together before claiming that one fact is necessary.
+
 For a claim about what a retrieval path exposes, use
 [`lexical_search`](docs/EXECUTION.md#can-the-reader-distinguish-the-two-histories)
 to record the tested path, the evidence visible on each side and any

@@ -1,4 +1,4 @@
-"""Measure cheap CI decisions on public execution views, outside the solver."""
+"""Audit decision shortcuts on public execution views or a local panel."""
 
 import argparse
 from collections import Counter, defaultdict
@@ -7,6 +7,7 @@ from functools import cache
 from itertools import combinations
 import json
 import re
+import sys
 
 import bench
 from executable import CASES, history_bytes, views
@@ -241,7 +242,7 @@ def tail_bounds(examples, token_budget, encode):
     )
 
 
-def decision_bounds(examples):
+def decision_bounds(examples, *, fixed=False):
     """Best in-sample counts for a reader that already knows the labeled panel."""
     panel = _aligned_panel(examples)
     labels, histories = zip(*panel)
@@ -291,7 +292,7 @@ def decision_bounds(examples):
             layout[shape, lengths[i]].add(i)
     pools = [frozenset(group) for group in layout.values()]
     unordered = partition(tuple(sorted(r["text"] for r in h)) for h in histories)
-    return dict(
+    result = dict(
         views=len(panel),
         controls=_control_pairs(panel),
         unordered_text=sum(map(majority, unordered)),
@@ -302,6 +303,115 @@ def decision_bounds(examples):
             sum(best(group, depth) for group in pools) for depth in range(5)
         ],
     )
+    if fixed:
+        # A fixed reader commits to the same addresses in every branch.
+        # Equal partitions never need to be read twice. Stop as soon as the
+        # adaptive upper bound is reached, even if fewer reads suffice.
+        codes = []
+        for split in sorted(splits):
+            column = [None] * len(panel)
+            for group, members in enumerate(split):
+                for index in members:
+                    column[index] = group
+            codes.append(column)
+        scores = [majority(pool)]
+        for depth, ceiling in enumerate(result["adaptive"][1:], 1):
+            wins = scores[-1]
+            if wins < ceiling:
+                for columns in combinations(codes, depth):
+                    groups = partition(zip(*columns))
+                    wins = max(wins, sum(map(majority, groups)))
+                    if wins == ceiling:
+                        break
+            scores.append(wins)
+        result["fixed"] = scores
+    return result
+
+
+def audit_panel(data):
+    """Compare aligned alternatives to one handoff. Return counts only."""
+    if not isinstance(data, dict) or data.keys() != {"views", "withdraw"}:
+        raise ValueError("expected views and withdraw")
+    if not isinstance(data["views"], list) or not isinstance(data["withdraw"], list):
+        raise ValueError("expected lists of views and withdrawal groups")
+
+    def addresses(values, known):
+        if (
+            not isinstance(values, list)
+            or not values
+            or any(type(i) is not int or i not in known for i in values)
+        ):
+            raise ValueError("expected nonempty lists of known event addresses")
+        if len(set(values)) != len(values):
+            raise ValueError("duplicate event address")
+        return frozenset(values)
+
+    examples, keys = [], []
+    for view in data["views"]:
+        if not isinstance(view, dict) or view.keys() != {"target", "history", "ids"}:
+            raise ValueError("expected target, history and ids")
+        label, history = view["target"], view["history"]
+        if (
+            not isinstance(label, str)
+            or not label.strip()
+            or not isinstance(history, list)
+        ):
+            raise ValueError("expected a nonempty target and an event list")
+        for row in history:
+            if (
+                not isinstance(row, dict)
+                or row.keys() != {"seq", "session", "kind", "text"}
+                or type(row["seq"]) is not int
+                or any(not isinstance(row[k], str) for k in ("session", "kind", "text"))
+            ):
+                raise ValueError("expected typed history records")
+        examples.append((label, history))
+        keys.append(addresses(view["ids"], {r["seq"] for r in history}))
+
+    panel = _aligned_panel(examples)
+    known = {r["seq"] for r in panel[0][1]}
+    groups = [addresses(g, known) for g in data["withdraw"]]
+    if len(set(groups)) != len(groups):
+        raise ValueError("duplicate withdrawal group")
+
+    # Common records cannot distinguish aligned histories. Serialize once
+    # and retain only varying columns, including any metadata differences.
+    varying = []
+    for column in zip(*(history for _, history in panel), strict=True):
+        encoded = tuple(history_bytes([row]) for row in column)
+        if len(set(encoded)) > 1:
+            varying.append((column[0]["seq"], encoded))
+
+    def ceiling(hidden):
+        # Use the same mask in every view. Removing just the gold events
+        # from each one can reveal the answer through the resulting holes.
+        buckets = defaultdict(Counter)
+        for i, (label, _) in enumerate(panel):
+            remaining = tuple(values[i] for seq, values in varying if seq not in hidden)
+            buckets[remaining][label] += 1
+        return sum(max(counts.values()) for counts in buckets.values())
+
+    opposite = [
+        keys[i] == keys[j]
+        for i, j in combinations(range(len(panel)), 2)
+        if panel[i][0] != panel[j][0]
+    ]
+    result = decision_bounds(panel, fixed=True)
+    result["citations"] = dict(
+        distinct_sets=len(set(keys)),
+        opposite_pairs=len(opposite),
+        reusable_pairs=sum(opposite),
+    )
+    result["full_history"] = ceiling(set())
+    result["withdrawals"] = [
+        dict(
+            events=len(group),
+            together=ceiling(group),
+            individually=[ceiling({seq}) for seq in order],
+        )
+        for group, order in zip(groups, data["withdraw"], strict=True)
+    ]
+    return result
 
 
 def audit(family, case, limit, *, tail_tokens=None, encode=None, labels=None):
@@ -344,9 +454,7 @@ def audit(family, case, limit, *, tail_tokens=None, encode=None, labels=None):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument(
-        "--limit", type=int, default=5, help="Maximum matches returned per view"
-    )
+    parser.add_argument("--limit", type=int, help="Maximum matches returned per view")
     parser.add_argument(
         "--tail-tokens", type=int, help="Audit a whole-event suffix using o200k_base"
     )
@@ -355,7 +463,27 @@ if __name__ == "__main__":
         action="store_true",
         help="also try copying public citation sets using only the handoff",
     )
+    parser.add_argument(
+        "--panel-stdin",
+        action="store_true",
+        help="audit one local JSON panel instead of the public execution pairs",
+    )
     args = parser.parse_args()
+    if args.panel_stdin:
+        if (
+            args.limit is not None
+            or args.tail_tokens is not None
+            or args.public_handoffs
+        ):
+            parser.error("run --panel-stdin without public audit options")
+        try:
+            report = audit_panel(json.load(sys.stdin, object_pairs_hook=bench.unique))
+        except (ValueError, RecursionError):
+            parser.error("invalid panel: check fields, aligned addresses and groups")
+        print(json.dumps(report))
+        sys.exit(0)
+    if args.limit is None:
+        args.limit = 5
     if args.limit < 1:
         parser.error("expected a positive event limit")
     encode = None
