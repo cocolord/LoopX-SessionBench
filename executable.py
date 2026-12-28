@@ -226,6 +226,7 @@ def render(case, row):
 
 
 def views(case):
+    """Bind each target to its rendered history and ordered evidence addresses."""
     def read(name):
         return git(HERE, "show", case.tree + ":" + name).decode()
 
@@ -238,7 +239,10 @@ def views(case):
     if case.targets[0] == case.targets[1] or other == history:
         raise ValueError("execution pairs require a changed action and observation")
     pair = [[render(case, row) for row in h] for h in (history, other)]
-    return zip(case.targets, pair, strict=True), ids
+    return [
+        (target, rows, ids.copy())
+        for target, rows in zip(case.targets, pair, strict=True)
+    ]
 
 
 def archive(repo, rev, paths, dest):
@@ -337,7 +341,7 @@ def build(case, repo, out, deps, local_docker=False, state_only=False):
     )
     if paths != list(case.editable):
         raise ValueError("unexpected editable paths for the pinned repair")
-    pair, ids = views(case)
+    pair = views(case)
     out.mkdir()
     source = out / "source.tar"
     archive(
@@ -372,8 +376,9 @@ def build(case, repo, out, deps, local_docker=False, state_only=False):
         add_source(package, module, observed)
     check_archive(suite, case.suite_sha256)
     if state_only:
-        pair = [(case.targets[0], [])]
-    for target, history in pair:
+        target, _, ids = pair[0]
+        pair = [(target, [], ids)]
+    for target, history, ids in pair:
         task = out / secrets.token_hex(6)
         env, tests, solve = (task / n for n in ("environment", "tests", "solution"))
         for d in (env, tests, solve):

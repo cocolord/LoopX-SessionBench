@@ -53,9 +53,12 @@ Check how many marked positions the original selection includes. A cheap choice 
 ### Can a reader copy citations from a public handoff?
 
 Run `python3 audit_decisions.py --public-handoffs` in a trusted public
-checkout. Record the checkout revision. The command adds one
-`handoff_lookup` per family because the two views share an instruction
-and citation positions even when the evidence and required repairs differ.
+checkout. Record the checkout revision. The current public pairs share citation positions, so the command
+adds one `handoff_lookup` per family. If the ordered citations differ,
+each entry in `views` gets its own lookup against the same label pool.
+The exporter and panel bind the target, exact exported JSONL bytes
+and ordered citation IDs together. Keep the generated JSONL unchanged.
+Reformatting a history requires regenerating the export.
 
 The operator validates the public tasks with `bench.load`. The predictor
 gets only the executable brief and pairs of public instructions and
@@ -76,7 +79,7 @@ a solver saw. A miss cannot certify independence. Check source records
 and prior exposure separately. Keep the probe outside scoring and never
 train a submission on it.
 
-中文说明　两份历史可能要求不同的修复，却共用同一组证据序号。先用公开题面匹配，再排除同题族重试。命中时复查旧题曝光和同源关系。未命中也不能据此认定题目独立。
+中文说明　两份历史可能要求不同的修复，却共用同一组证据序号。引用序号或顺序不同时，分别在两侧的 `views` 条目中报告匹配结果。验收按目标核对导出历史的原始字节和有序引用，重新格式化过的历史需要重新导出。先用公开题面匹配，再排除同题族重试。命中时复查旧题曝光和同源关系。未命中也不能据此认定题目独立。
 
 ### Can a reader recognize a familiar view?
 

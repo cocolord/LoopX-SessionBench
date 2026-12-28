@@ -81,8 +81,10 @@ def frozen(run):
 def panel(exports):
     """Bind each public pair to the two histories and keys pinned by executable.py."""
     for family, case in executable.CASES.items():
-        views, ids = executable.views(case)
-        expected = dict(views)
+        expected = {
+            target: (executable.history_bytes(rows), ids)
+            for target, rows, ids in executable.views(case)
+        }
         tasks = sorted((exports / family).glob("*/instruction.md"))
         if len(tasks) != 2 or tasks[0].read_bytes() != tasks[1].read_bytes():
             raise ValueError("expected two identical handoffs")
@@ -116,12 +118,17 @@ def panel(exports):
                     raise ValueError(
                         f"missing or stale {script.name}, regenerate both exports"
                     )
-            history = (task / "environment/history.jsonl").read_text().splitlines()
-            if key["ids"] != ids or expected.pop(key["target"], None) != list(
-                map(json.loads, history)
+            history = (env / "history.jsonl").read_bytes()
+            ids = key.get("ids")
+            target = key.get("target")
+            if (
+                not isinstance(target, str)
+                or not isinstance(ids, list)
+                or any(type(i) is not int for i in ids)
+                or expected.pop(target, None) != (history, ids)
             ):
                 raise ValueError("unmatched history or action")
-            yield family, task.name, native.view_digest(task)
+            yield family, task.name, hashlib.sha256(history).hexdigest()
 
 
 def validate_budget(row):
