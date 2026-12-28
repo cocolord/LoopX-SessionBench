@@ -98,6 +98,44 @@ class Worksheet(unittest.TestCase):
                 self.sheet("changed_implementation")["case"], dest, verify=False
             )
 
+    def test_omissions_distinguish_a_new_decision_from_missing_evidence(self):
+        from test_batch_handoffs import Unresolved, telemetry
+
+        slug = "harbour-reading"
+        shutil.copytree(bench.TASKS / slug, self.root / "tasks" / slug)
+        head = self.commit()
+        plain = review.worksheet(head, slug, "multi_hop_decision")
+        sheet = review.worksheet(head, slug, "multi_hop_decision", omit_events=True)
+        with self.assertRaisesRegex(ValueError, "decision"):
+            review.worksheet(head, slug, "changed_implementation", omit_events=True)
+        with self.assertRaisesRegex(ValueError, "changed"):
+            review.inspect(sheet, plain)
+        dest = self.root / "contrast"
+        review.packets(sheet["case"], dest, verify=False)
+        review.packets(sheet["case"], dest, verify=True)
+        with self.assertRaisesRegex(ValueError, "revision"):
+            review.packets(plain["case"], dest, verify=True)
+
+        labels = json.loads((dest / "key.json").read_bytes())["labels"]
+        paths = [dest / f"{label}.json" for label in labels]
+        self.assertEqual(len(paths), 9)
+        original = json.loads(paths[0].read_bytes())
+        self.assertEqual(telemetry(original["history"])[0], "validation")
+        marks = bench.evidence(bench.load(slug)[3])
+        for i, mark in enumerate(marks, 1):
+            changed = json.loads(paths[i].read_bytes())
+            missing = json.loads(paths[i + 4].read_bytes())
+            self.assertEqual(telemetry(changed["history"])[0], "egress")
+            with self.assertRaises(Unresolved):
+                telemetry(missing["history"])
+            for full in (original, changed):
+                kept = [r for r in full["history"] if r["seq"] != mark["seq"]]
+                self.assertEqual(missing, dict(full, history=kept))
+            self.assertIn(f"omission_{i}", review.inspect(sheet, sheet)["gaps"])
+        paths[-1].write_bytes(paths[4].read_bytes())
+        with self.assertRaisesRegex(ValueError, "content"):
+            review.packets(sheet["case"], dest, verify=True)
+
     def test_same_native_history_distinct_claims(self):
         decision = self.sheet()
         repair = self.sheet("changed_implementation")

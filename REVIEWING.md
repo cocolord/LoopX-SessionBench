@@ -82,12 +82,40 @@ pending. A reference is a pointer for the reviewer to open locally.
 For decision reviews, `--packets` creates a new private directory from that
 same commit, even when the trusted checkout has different task files.
 Keep `key.json` private. Its labels list the original first, then one
-withdrawal per marked fact in judgment order. Assign each fresh reader
+authored replacement per marked fact in judgment order. Assign each fresh reader
 one opaque JSON file only. Never share the directory or let readers
 compare sibling views. Lock responses before using the key to grade them.
 Treat the shared original as one observation across all contrasts.
 
-With `--record`, the same option checks the key, inventory and exact reader
+### Does changing an event test what happens without it?
+
+In `harbour-reading`, changing the active ticket can send the investigation
+from validation to egress. Removing the ticket binding instead leaves a
+question about which feed is active. Grade the replacement against
+`control_accept`. For the missing record, ask what the remaining history
+supports and whether another observation resolves the choice.
+
+For a decision claim, add `--omit-events` to **both** commands above, using
+a new record and packet directory. For four marks the key lists nine views
+in order, one original, four replacements and four omissions. Each group
+follows judgment order. Record the replacement under `removal_i` and the
+whole-event omission under `omission_i`. Report both under `each_removal`.
+Existing worksheets and packet sets keep their original format by default.
+
+Omitting the same event from the original and its replacement produces
+one identical input. Check whether both complete versions are plausible
+and require different actions. A reader abstaining alone leaves that
+question open. Sequence IDs stay fixed for citations. A visible gap may
+reveal the intervention, and a whole event can contain several facts.
+Use a matched field-level control to isolate one fact.
+
+中文说明　替换记录可能直接改变正确行动。加上 `--omit-events` 可另测整条记录缺失时，
+其余历史是否仍足以支持原决策。创建和核对时都要加该选项。逐项区分改判、需要补证和
+仍有依据的原判。保留原序号会留下可见缺口，不能据此宣称盲测通过。
+
+### Check the record
+
+With `--record`, `--packets` checks the key, inventory and exact reader
 inputs against the committed case. Omit it for worksheet-only checks and
 executable claims. It cannot establish reader isolation, source independence
 or the content actually delivered. Record missing challenges as pending.
