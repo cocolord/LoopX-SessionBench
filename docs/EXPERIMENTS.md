@@ -20,6 +20,44 @@
 
 Keep a private run sheet with one preassigned row per family, view, arm and repetition. Freeze source and dependency revisions, image, instructions, model, effort, budgets and randomization seed. Group shared origins per [open evaluation](OPEN_EVALUATION.md). Never pool different series. Keep development families separate from fresh confirmation families. Use another arm for combined raw and native access. Count build time separately.
 
+### Interpret Obelisk comparisons
+
+Pass all preselected queries for one history to one `explore.py` invocation.
+Both adapters import that history once per invocation. Obelisk runs a separate
+CLI search for each query against the same disposable index. A new invocation
+starts cold. Keep adaptive rounds separate when later queries depend on earlier
+hits. Report build time separately from search time when instrumented. Never
+interpret total process time as warm search latency.
+
+Fixed and controlled Obelisk searches return five hits at most with no adjacent
+context. Native solvers can inspect `obelisk --help`, use context windows or
+write a JS query with `sessions`, `search` and `messages`. Map message UUIDs
+back to event numbers before citing them. Record which operations were actually
+used. The default brief does not load a vendor skill. Freeze any extra guidance
+for both providers as a separate condition and include it in the token budget.
+
+By default both imports flatten events to user text. They preserve session grouping and
+order but cannot establish native tool-call or role fidelity. Do not infer
+missing roles from prose. A role-preserving study needs structured source
+records and independent checks of roles, call IDs and result links.
+
+### Optional Obelisk diagnostics (standalone native.py only)
+
+Add either flag or both to the native Obelisk command. Save a separate
+`--receipt` for each condition. The paired runner retains its original baseline.
+
+- `--obelisk-roles` labels each text with its original event kind and maps
+  request to user, note and handoff to assistant, and tool_result to tool.
+  These are synthetic message roles. Source histories lack original call IDs
+  and authors, so no function calls or result links are fabricated. The kind
+  prefix changes searchable text too. Report this as an event projection.
+- `--obelisk-skill PATH` takes a trusted local Git checkout of
+  [the official skill](https://github.com/tommy0103/obelisk-skill/tree/8cafe7d510b80e2e6ca8a7ff4c8456b6badd937e/skills/obelisk).
+  The runner reads the pinned commit, appends SKILL.md to the access brief
+  and stages Markdown references under /srv/guide. No installer runs.
+  Charge the brief and any reference reads to the solver. Record the revision
+  and projection separately from default runs. Never pool these arms.
+
 ## Operate a single trial
 
 Generate the [offline Docker tasks](EXECUTION.md) first. Use trusted local exports, Docker images and pinned dependencies only. Use Python 3.11+, a clean LoopX checkout with Node 24 compatible daemon sources, and the installed package directory for Obelisk CLI 0.5.0. No agent needs host access.

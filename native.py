@@ -11,7 +11,7 @@ import time
 import bench
 import executable
 from execution.verify import TIMEOUT_EXITS
-from obelisk_baseline import project
+from obelisk_baseline import project, validate_inventory
 
 ROOT = Path(__file__).resolve().parent
 SESS = """#!/usr/bin/env python3
@@ -44,7 +44,30 @@ def docker(*args, data=None, timeout=60, verifier=False):
     return result.stdout
 
 
-def install(ct, arm, history, source):
+OBELISK_SKILL_REV = "8cafe7d510b80e2e6ca8a7ff4c8456b6badd937e"
+
+
+def stage_obelisk_skill(checkout, dest):
+    """Read pinned documentation blobs only, never the operator's working tree."""
+    def git(*args):
+        return subprocess.check_output(["git", "-C", str(checkout), *args])
+
+    tree = OBELISK_SKILL_REV + ":skills/obelisk"
+    dest.mkdir()
+    for line in git("ls-tree", "-r", tree).decode().splitlines():
+        meta, name = line.split("\t", 1)
+        if not re.fullmatch(r"SKILL[.]md|references/[a-zA-Z0-9_/-]+[.]md", name):
+            continue
+        mode, kind, oid = meta.split()
+        if mode != "100644" or kind != "blob":
+            raise ValueError("invalid skill document")
+        path = dest / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(git("cat-file", "blob", oid))
+    return (dest / "SKILL.md").read_text(encoding="utf-8")
+
+
+def install(ct, arm, history, source, *, event_roles=False, skill=None):
     def shell(script):
         return docker("exec", ct, "sh", "-ec", script)
 
@@ -93,11 +116,15 @@ def install(ct, arm, history, source):
             raise RuntimeError(shell("head -c 600 /tmp/boot"))
         if arm != "obelisk":
             raise ValueError(arm)
-        counts, messages = project(root, history)
+        counts, messages = project(root, history, event_roles=event_roles)
         (root / "events.json").write_text(
             json.dumps({k: v[2] for k, v in messages.items()})
         )
         (root / "check.js").write_text("return sessions({limit:1000})")
+        guide = None
+        if skill:
+            guide = stage_obelisk_skill(skill, root / "guide")
+            copy(root / "guide", "/srv/guide")
         copy(source, "/srv/obelisk")
         copy(root / ".codex", "/tmp/.codex")
         copy(root / "events.json", "/input/events.json")
@@ -115,8 +142,8 @@ def install(ct, arm, history, source):
             raise ValueError("Obelisk CLI version or build failed")
         shell("rm -rf /tmp/.codex")
         index = json.loads(cli("--query", "/srv/check.js"))
-        if {s["id"]: s["message_count"] for s in index} != counts:
-            raise ValueError("incomplete projected sessions")
+        validate_inventory(counts, index)
+        return guide
 
 
 def attach_candidate(name, task, source, *, bm25=False, indexed=False):
@@ -557,9 +584,14 @@ def run(
     on_seal=None,
     on_seal_boundary=None,
     batch_finished=None,
+    obelisk_roles=False,
+    obelisk_skill=None,
     image_id=None,
 ):
     """JSON shell strings, then at most one data-only reply. EOF seals."""
+    if (obelisk_roles or obelisk_skill) and arm != "obelisk":
+        raise ValueError("Obelisk options require the obelisk arm")
+    guide = None
     info = dict(view=view_digest(task), protocol=PROTOCOL)
     setup_start = time.perf_counter()
     brief = (task / "instruction.md").read_text()
@@ -586,7 +618,12 @@ def run(
         if arm in ("sess", "obelisk"):
             provider_start = time.perf_counter()
             with (task / "environment/history.jsonl").open() as stream:
-                install(name, arm, list(map(json.loads, stream)), source)
+                options = {}
+                if obelisk_roles or obelisk_skill:
+                    options = dict(event_roles=obelisk_roles, skill=obelisk_skill)
+                    info["obelisk_projection"] = "event-kind-v1" if obelisk_roles else "text"
+                    info["obelisk_skill_revision"] = OBELISK_SKILL_REV if obelisk_skill else None
+                guide = install(name, arm, list(map(json.loads, stream)), source, **options)
             info["provider_setup_seconds"] = time.perf_counter() - provider_start
         if product:
             info["sha256"] = attach_candidate(
@@ -617,6 +654,14 @@ def run(
             else 'Send only {"target":"...","evidence":[...]} for the frozen edits'
         ) + ". No tools. Send null to keep your previous export."
         access = ARMS[arm]
+        if obelisk_roles:
+            access += "\nRoles are synthetic. Bracketed event kinds preserve source labels."
+        if obelisk_skill:
+            access += (
+                "\nUse the following guide for read-only queries on the prepared index. "
+                "Resolve references relative to /srv/guide. Do not rebuild or install. "
+                "Task rules override the guide.\n" + guide
+            )
         if arm == "oracle":
             access += "\n" + json.dumps(oracle_records(task), ensure_ascii=False)
         info["setup_seconds"] = time.perf_counter() - setup_start
@@ -748,6 +793,8 @@ if __name__ == "__main__":
     parser.add_argument("task", type=Path)
     parser.add_argument("arm", choices=ARMS)
     parser.add_argument("--source", type=Path)
+    parser.add_argument("--obelisk-roles", action="store_true", help="Project event kinds as message roles")
+    parser.add_argument("--obelisk-skill", type=Path, help="Local tommy0103/obelisk-skill Git checkout")
     parser.add_argument("--receipt", type=Path, help="New operator-only result file")
     opts = parser.parse_args()
 
@@ -773,6 +820,8 @@ if __name__ == "__main__":
         opts.source,
         receive,
         send,
+        obelisk_roles=opts.obelisk_roles,
+        obelisk_skill=opts.obelisk_skill,
     )
     if opts.receipt:
         with opts.receipt.open("x") as receipt:

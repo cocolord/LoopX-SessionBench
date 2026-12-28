@@ -3,6 +3,7 @@ import os
 from pathlib import Path
 import subprocess
 import sys
+from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import patch
 
@@ -10,6 +11,39 @@ import native
 
 
 class Native(unittest.TestCase):
+    def test_obelisk_roles_are_opt_in_and_citable(self):
+        kinds = ["request", "note", "tool_result", "handoff"]
+        rows = [dict(session="s", seq=i, kind=k, text="same")
+                for i, k in enumerate(kinds, 1)]
+        for enabled in (False, True):
+            with TemporaryDirectory() as tmp:
+                home = Path(tmp)
+                _, mapping = native.project(home, rows, event_roles=enabled)
+                lines = next(home.rglob("*.jsonl")).read_text().splitlines()
+                payloads = [json.loads(line)["payload"] for line in lines[1:]]
+                roles = ["user", "assistant", "tool", "assistant"]
+                self.assertEqual([p["role"] for p in payloads],
+                                 roles if enabled else ["user"] * 4)
+                for i, payload in enumerate(payloads, 1):
+                    text = f"[{kinds[i-1]}] same" if enabled else "same"
+                    self.assertEqual(payload["content"][0]["text"], text)
+                    self.assertEqual(list(mapping.values())[i-1][1:], (text, i))
+
+    def test_obelisk_skill_reads_pinned_docs_only(self):
+        tree = (b"100644 blob a\tSKILL.md\n100644 blob b\treferences/query.md\n"
+                b"100644 blob c\tscript.js\n")
+        with TemporaryDirectory() as tmp, patch.object(
+            subprocess, "check_output", side_effect=[tree, b"guide", b"reference"]
+        ) as git:
+            dest = Path(tmp) / "guide"
+            self.assertEqual(native.stage_obelisk_skill(Path(tmp), dest), "guide")
+            self.assertIn(native.OBELISK_SKILL_REV + ":skills/obelisk",
+                          git.call_args_list[0].args[0])
+            self.assertEqual((dest / "references/query.md").read_text(), "reference")
+            self.assertFalse((dest / "script.js").exists())
+        with self.assertRaisesRegex(ValueError, "Obelisk options"):
+            native.run(None, "sess", None, None, None, obelisk_roles=True)
+
     def test_setup_waits_for_both_probes_and_keeps_solver_help(self):
         probe = b'{"attempts":0,"ok":true,"size":8,"ms":1}\n'
         help_call = b'{"call":3,"attempts":0,"ok":true,"size":8,"ms":1}\n'
