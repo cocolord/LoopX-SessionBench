@@ -1,12 +1,96 @@
+from pathlib import Path
 import unittest
 from unittest.mock import patch
 
-from audit_decisions import audit, decision_bounds, observe, tail_bounds
+from audit_decisions import (
+    audit,
+    decision_bounds,
+    handoff_lookup,
+    observe,
+    predict_ids,
+    public_labels,
+    tail_bounds,
+)
 from executable import CASES
 
 
 def report(seq, *variants, name="example.py::test_release"):
     return dict(seq=seq, text=name + "".join(f"\n[{v}] FAILED" for v in variants))
+
+
+class HandoffLookup(unittest.TestCase):
+    def test_same_topic_is_not_the_same_answer(self):
+        examples = [
+            ("same", "Queue dispatch retry", [3, 1]),
+            ("same", "Queue dispatch", [1, 3]),
+            ("other", "Queue dispatch cancel", [2, 3]),
+        ]
+        result = handoff_lookup("queue dispatch retry", "same", [1, 3], iter(examples))
+        self.assertEqual(
+            result["public"], dict(candidates=3, attempted=True, exact=True)
+        )
+        self.assertEqual(
+            result["without_family"], dict(candidates=1, attempted=True, exact=False)
+        )
+        changed = handoff_lookup("queue dispatch retry", "same", [1], examples)
+        self.assertFalse(changed["public"]["exact"])
+
+    def test_lookup_normalizes_word_sets_and_can_match_outside_family(self):
+        bank = [
+            ("first", "ship build to staging", [1, 2]),
+            ("second", "RETRY, retry ship", [4, 3]),
+        ]
+        result = handoff_lookup("ship retry build", "first", [3, 4], bank)
+        self.assertTrue(result["public"]["exact"])
+        self.assertTrue(result["without_family"]["exact"])
+
+    def test_public_bank_keeps_only_family_instruction_and_all_marks(self):
+        with (
+            patch("audit_decisions.bench.TASKS") as tasks,
+            patch(
+                "audit_decisions.bench.load",
+                return_value=(
+                    "build",
+                    {"family": "sibling"},
+                    object(),
+                    {"seq": 5, "links": [{"seq": 2}]},
+                ),
+            ) as load,
+        ):
+            tasks.iterdir.return_value = [Path(__file__).parent, Path(__file__)]
+            self.assertEqual(list(public_labels()), [("sibling", "build", [5, 2])])
+            load.assert_called_once_with(Path(__file__).parent.name)
+
+    def test_abstention_and_ties(self):
+        examples = [("build linux", [1, 2]), ("build windows", [2, 1])]
+        self.assertEqual(predict_ids("BUILD", examples), {1, 2})
+        examples.append(("build mac", [3, 4]))
+        for order in (examples, examples[::-1]):
+            self.assertIsNone(predict_ids("build", order))
+            self.assertEqual(predict_ids("build mac", order), {3, 4})
+        self.assertIsNone(predict_ids("release", examples))
+        self.assertIsNone(predict_ids("", [("", [1])]))
+        self.assertIsNone(predict_ids("build", []))
+
+    def test_exposure_only_changes_the_optional_report(self):
+        case = CASES["adoption-canary"]
+        pair = [("a", [report(1, "a")]), ("b", [report(1, "b")])]
+        with patch("audit_decisions.views", return_value=(pair, [1])):
+            before = audit("adoption-canary", case, 2)
+            after = audit(
+                "adoption-canary",
+                case,
+                2,
+                labels=[("adoption-canary", case.brief, [1])],
+            )
+        self.assertEqual(
+            after.pop("handoff_lookup"),
+            dict(
+                public=dict(candidates=1, attempted=True, exact=True),
+                without_family=dict(candidates=0, attempted=False, exact=False),
+            ),
+        )
+        self.assertEqual(after, before)
 
 
 class DecisionProbe(unittest.TestCase):

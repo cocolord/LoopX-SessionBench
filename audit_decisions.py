@@ -2,12 +2,62 @@
 
 import argparse
 from collections import Counter, defaultdict
+from fractions import Fraction
 from functools import cache
 from itertools import combinations
 import json
 import re
 
+import bench
 from executable import CASES, history_bytes, views
+
+
+def public_labels():
+    """Read validated public tasks once. Keep only the family, handoff and IDs."""
+    for folder in sorted(bench.TASKS.iterdir()):
+        if folder.is_dir():
+            brief, task, _, gold = bench.load(folder.name)
+            yield task["family"], brief, [m["seq"] for m in bench.evidence(gold)]
+
+
+def predict_ids(brief, examples):
+    """Look up a citation set without observing the target history or key."""
+
+    def words(text):
+        return set(re.findall(r"\w+", text.casefold()))
+
+    query = words(brief)
+    best = 0
+    winners = set()
+    for text, ids in examples:
+        terms = words(text)
+        if not query & terms:
+            continue
+        similarity = Fraction(len(query & terms), len(query | terms))
+        if similarity > best:
+            best = similarity
+            winners.clear()
+        if similarity == best:
+            winners.add(frozenset(ids))
+    return winners.pop() if len(winners) == 1 else None
+
+
+def handoff_lookup(brief, family, ids, labels):
+    """One probe per shared handoff. Family membership only selects the pool."""
+
+    def probe(pool):
+        prediction = predict_ids(brief, pool)
+        return dict(
+            candidates=len(pool),
+            attempted=prediction is not None,
+            exact=prediction == set(ids),
+        )
+
+    labels = list(labels)
+    return dict(
+        public=probe([(text, key) for _, text, key in labels]),
+        without_family=probe([(text, key) for f, text, key in labels if f != family]),
+    )
 
 
 def select(history, limit):
@@ -254,7 +304,7 @@ def decision_bounds(examples):
     )
 
 
-def audit(family, case, limit, *, tail_tokens=None, encode=None):
+def audit(family, case, limit, *, tail_tokens=None, encode=None, labels=None):
     pair, ids = views(case)
     pair = list(pair)
     decisive = ids[case.change]
@@ -285,6 +335,8 @@ def audit(family, case, limit, *, tail_tokens=None, encode=None):
         views=results,
         decision_bounds=decision_bounds(pair),
     )
+    if labels is not None:
+        result["handoff_lookup"] = handoff_lookup(case.brief, family, ids, labels)
     if tail_tokens is not None:
         result["tail_bounds"] = tail_bounds(pair, tail_tokens, encode)
     return result
@@ -298,6 +350,11 @@ if __name__ == "__main__":
     parser.add_argument(
         "--tail-tokens", type=int, help="Audit a whole-event suffix using o200k_base"
     )
+    parser.add_argument(
+        "--public-handoffs",
+        action="store_true",
+        help="also try copying public citation sets using only the handoff",
+    )
     args = parser.parse_args()
     if args.limit < 1:
         parser.error("expected a positive event limit")
@@ -310,9 +367,15 @@ if __name__ == "__main__":
         except ImportError:
             parser.error("install tiktoken==0.12.0 for --tail-tokens")
         encode = tiktoken.get_encoding("o200k_base").encode_ordinary
+    labels = list(public_labels()) if args.public_handoffs else None
     for name, case in CASES.items():
         result = audit(
-            name, case, args.limit, tail_tokens=args.tail_tokens, encode=encode
+            name,
+            case,
+            args.limit,
+            tail_tokens=args.tail_tokens,
+            encode=encode,
+            labels=labels,
         )
         if encode is not None:
             result["tail_bounds"]["tokenizer"] = "o200k_base"

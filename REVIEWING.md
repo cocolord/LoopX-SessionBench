@@ -32,6 +32,11 @@ bind `export_binding` to the tested export, source and verifier revisions
 in local evidence. Replay controls against those actual inputs. A file swap
 failure alone leaves the possibility of a shared patch open.
 
+For an executable pair, [try recovering citation positions from the
+handoff alone](docs/EXECUTION.md#can-a-reader-copy-citations-from-a-public-handoff).
+Record both results beside the tested revision. Review source overlap
+even if no positions transfer.
+
 When revising an executable pair, [try an earlier repair on the new
 contract](docs/EXECUTION.md#challenge-a-revised-pair). Use one local
 evidence ID for the version comparison under `export_binding` and one for
