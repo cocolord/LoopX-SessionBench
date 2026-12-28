@@ -42,6 +42,14 @@ if (process.argv[2] === '--indexed') {
 
 // The operator samples this counter after a model batch. Never log arguments.
 let attempts = 0;
+let calls = 0;
+let sealed = false;
+// Only the operator can signal this container. Count calls completed before
+// this callback, including any synchronous invocation already in progress.
+process.once('SIGUSR2', () => {
+  sealed = true;
+  console.log(JSON.stringify({sealed: calls}));
+});
 createServer({allowHalfOpen: true}, socket => {
   let request = '';
   socket.setEncoding('utf8');
@@ -52,6 +60,7 @@ createServer({allowHalfOpen: true}, socket => {
     if (request.length > 65536) socket.destroy();
   });
   socket.on('end', () => {
+    if (sealed) return socket.destroy();
     let argv;
     try { argv = JSON.parse(request); } catch { return socket.destroy(); }
     if (!Array.isArray(argv) || argv.some(x => typeof x !== 'string')) return socket.destroy();
@@ -59,7 +68,7 @@ createServer({allowHalfOpen: true}, socket => {
       ? {ok: false, output: '', size: 0, ms: 0}
       : invoke(prefix + JSON.stringify(argv) + '}', 32768);
     if (argv.length !== 1 || argv[0] !== '--help') attempts++;
-    console.log(JSON.stringify({ok, size, ms, attempts}));
+    console.log(JSON.stringify({ok, size, ms, attempts, call: ++calls}));
     socket.end(JSON.stringify({ok, output}));
   });
 }).listen(7412, '127.0.0.1');

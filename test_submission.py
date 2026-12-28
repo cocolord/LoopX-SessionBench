@@ -21,12 +21,14 @@ class Submission(unittest.TestCase):
         replies = []
         sealed = []
         probe = b'{"attempts":0,"ok":true,"size":7,"ms":1}\n'
-        search = b'{"attempts":1,"ok":true,"size":4,"ms":2}\n'
+        search = b'{"call":3,"attempts":1,"ok":true,"size":4,"ms":2}\n'
         snapshots = iter([probe, probe * 2])
 
         def docker(command, *args, **kwargs):
             if command == "logs":
-                return probe * 2 + search if replies else next(snapshots)
+                if replies:
+                    return probe * 2 + search + b'{"sealed":3}\n'
+                return next(snapshots)
             return b"help"
 
         def receive():
@@ -55,7 +57,13 @@ class Submission(unittest.TestCase):
                 patch.object(native, "docker", side_effect=docker),
                 patch.object(native, "freeze_edits", return_value={"file": "before"}),
                 patch.object(native.time, "monotonic", side_effect=lambda: now[0]),
-                patch.object(native.time, "perf_counter", side_effect=[0, 2, 8, 25]),
+                patch.object(
+                    native.time,
+                    "perf_counter",
+                    side_effect=[0, 2, 5, 6, 8, 25]
+                    if arm == "evidence"
+                    else [0, 2, 8, 25],
+                ),
                 patch.object(native, "collect", return_value=b"[1]"),
                 patch.object(
                     native.subprocess,
@@ -68,6 +76,7 @@ class Submission(unittest.TestCase):
                     task, arm, None, receive, replies.append, on_seal=sealed.append
                 )
             if arm == "evidence":
+                self.assertEqual(receipt["recall_close_seconds"], 1)
                 self.assertEqual(receipt["tool_calls"], 1)
                 self.assertEqual(receipt["tool_bytes"], 4)
             self.assertEqual(receipt["setup_seconds"], 2)

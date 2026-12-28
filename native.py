@@ -522,10 +522,29 @@ def setup_records(worker, arm):
 
 
 def solver_records(worker, before):
-    records = docker("logs", worker).splitlines()
-    if records[: len(before)] != before:
-        raise RuntimeError("recall setup records changed")
-    return [json.loads(line) for line in records[len(before) :]]
+    """Wait for an operator cut after submission. Help calls also need receipts."""
+    docker("kill", "--signal=USR2", worker, timeout=5)
+    # Allow one in-flight invocation (5s) plus log delivery. Equal snapshots
+    # or equal attempt counts cannot distinguish idle from a delayed help row.
+    deadline = time.monotonic() + 8
+    for delay in (0, 0.02, 0.05, 0.1, 0.2, 0.4, 0.8, 1, 1, 1, 1, 1):
+        if delay:
+            time.sleep(delay)
+        remaining = deadline - time.monotonic()
+        if remaining <= 0:
+            break
+        records = docker("logs", worker, timeout=remaining).splitlines()
+        if records[: len(before)] != before:
+            raise RuntimeError("recall setup records changed")
+        if len(records) == len(before) or "sealed" not in json.loads(records[-1]):
+            continue
+        rows = [json.loads(line) for line in records[len(before) : -1]]
+        if json.loads(records[-1]) != {"sealed": len(rows) + 2} or any(
+            row.get("call") != n for n, row in enumerate(rows, 3)
+        ):
+            raise RuntimeError("incomplete recall invocation records")
+        return rows
+    raise RuntimeError("missing recall end record")
 
 
 def run(
@@ -692,8 +711,10 @@ def run(
         if on_seal:
             on_seal(submission)
         if product:
+            close_start = time.perf_counter()
             invocations = solver_records(name + "-tool", before)
             info.update(
+                recall_close_seconds=time.perf_counter() - close_start,
                 recall_samples=samples if batch_finished is not None else None,
                 recall_attempts=invocations[-1]["attempts"] if invocations else 0,
                 tool_calls=len(invocations),

@@ -177,7 +177,7 @@ def replay_key(row):
         {
             k: v
             for k, v in row.items()
-            if k not in ("verification", "grading_seconds", "round", "study")
+            if k not in ("verification", "grading_seconds", "recall_close_seconds", "round", "study")
         },
         sort_keys=True,
     )
@@ -339,9 +339,15 @@ def metering(rows, rates):
     totals = dict.fromkeys(fields, 0)
     missing_usage = False
     unresolved = untracked = 0
+    close_times = []
     grading_seconds = 0.0
     timed = 0
     for row in rows:
+        if "recall_close_seconds" in row:
+            elapsed = row["recall_close_seconds"]
+            if type(elapsed) not in (int, float) or not 0 <= elapsed < math.inf:
+                raise ValueError("invalid recall close time")
+            close_times.append(elapsed)
         if "grading_seconds" in row:
             elapsed = row["grading_seconds"]
             if type(elapsed) not in (int, float) or not 0 <= elapsed < math.inf:
@@ -386,6 +392,8 @@ def metering(rows, rates):
         estimated_cost=cost,
         unresolved_attempts=unresolved,
         untracked_rows=untracked,
+        recall_close_timed_rows=len(close_times),
+        observed_recall_close_seconds=sum(close_times) if close_times else None,
         grading_timed_rows=timed,
         observed_grading_seconds=grading_seconds if timed else None,
     )
