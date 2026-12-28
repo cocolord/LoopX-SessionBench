@@ -138,7 +138,7 @@ def measure(family, history, limit):
     )
 
 
-def _control_pairs(panel):
+def _control_pairs(panel, keys):
     """Classify each pair once. Sequence alignment is checked by _aligned_panel."""
     counts = dict(
         changed_target=0,
@@ -149,7 +149,10 @@ def _control_pairs(panel):
         unaligned_metadata=0,
     )
     positions = set()
-    for (left, a), (right, b) in combinations(panel, 2):
+    witnessed = [set() for _ in panel] if keys is not None else None
+    for i, j in combinations(range(len(panel)), 2):
+        left, a = panel[i]
+        right, b = panel[j]
         changes = []
         for x, y in zip(a, b, strict=True):
             if x.get("session") != y.get("session") or x.get("kind") != y.get("kind"):
@@ -167,7 +170,20 @@ def _control_pairs(panel):
             else:
                 counts["changed_target"] += 1
                 positions.add(changes[0])
-    return dict(**counts, reversing_positions=len(positions))
+                if witnessed is not None:
+                    for index in (i, j):
+                        if changes[0] in keys[index]:
+                            witnessed[index].add(changes[0])
+    result = dict(controls=dict(**counts, reversing_positions=len(positions)))
+    if witnessed is not None:
+        result["citation_reversals"] = dict(
+            marks=sum(map(len, keys)),
+            witnessed_marks=sum(map(len, witnessed)),
+            fully_witnessed_views=sum(
+                found == required for found, required in zip(witnessed, keys, strict=True)
+            ),
+        )
+    return result
 
 
 def _aligned_panel(examples):
@@ -281,7 +297,7 @@ def _bounds(panel, *, fixed, keys=None):
     unordered = partition(tuple(sorted(r["text"] for r in h)) for h in histories)
     result = dict(
         views=len(panel),
-        controls=_control_pairs(panel),
+        **_control_pairs(panel, keys),
         unordered_text=sum(map(majority, unordered)),
         jsonl_bytes=sum(map(majority, sizes)),
         metadata=sum(map(majority, shapes)),
