@@ -36,10 +36,27 @@ back to event numbers before citing them. Record which operations were actually
 used. The default brief does not load a vendor skill. Freeze any extra guidance
 for both providers as a separate condition and include it in the token budget.
 
-Both imports flatten events to user text. They preserve session grouping and
+By default both imports flatten events to user text. They preserve session grouping and
 order but cannot establish native tool-call or role fidelity. Do not infer
 missing roles from prose. A role-preserving study needs structured source
 records and independent checks of roles, call IDs and result links.
+
+### Optional Obelisk diagnostics (standalone native.py only)
+
+Add either flag or both to the native Obelisk command. Save a separate
+`--receipt` for each condition. The paired runner retains its original baseline.
+
+- `--obelisk-roles` labels each text with its original event kind and maps
+  request to user, note and handoff to assistant, and tool_result to tool.
+  These are synthetic message roles. Source histories lack original call IDs
+  and authors, so no function calls or result links are fabricated. The kind
+  prefix changes searchable text too. Report this as an event projection.
+- `--obelisk-skill PATH` takes a trusted local Git checkout of
+  [the official skill](https://github.com/tommy0103/obelisk-skill/tree/8cafe7d510b80e2e6ca8a7ff4c8456b6badd937e/skills/obelisk).
+  The runner reads the pinned commit, appends SKILL.md to the access brief
+  and stages Markdown references under /srv/guide. No installer runs.
+  Charge the brief and any reference reads to the solver. Record the revision
+  and projection separately from default runs. Never pool these arms.
 
 ## Operate a single trial
 

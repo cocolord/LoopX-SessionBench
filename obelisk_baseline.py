@@ -9,7 +9,7 @@ from tempfile import TemporaryDirectory
 from uuid import UUID
 
 
-def project(home, history):
+def project(home, history, *, event_roles=False):
     sessions = home / ".codex/sessions"
     paths, messages, counts = {}, {}, {}
     for row in history:
@@ -35,8 +35,15 @@ def project(home, history):
         sid, path = paths[label]
         counts[sid] += 1
         text = row["text"]
+        role = "user"
+        if event_roles:
+            kind = row["kind"]
+            role = {"request": "user", "note": "assistant", "handoff": "assistant",
+                    "tool_result": "tool"}[kind]
+            text = f"[{kind}] {text}"
+        content_type = "output_text" if role == "assistant" else "input_text"
         payload = dict(
-            type="message", role="user", content=[dict(type="input_text", text=text)]
+            type="message", role=role, content=[dict(type=content_type, text=text)]
         )
         with path.open("a", encoding="utf-8") as out:
             print(
