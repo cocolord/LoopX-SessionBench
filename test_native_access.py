@@ -32,7 +32,7 @@ def fixture(task):
         history[1 + i * (len(history) // 3)]["text"] = f"{route} cleared {proof}"
     for route, proof in zip(routes, receipts):
         history[-1]["text"] = f"{ticket} selects {route}"
-        yield ticket, proof, "".join(json.dumps(row) + "\n" for row in history)
+        yield ticket, route, proof, "".join(json.dumps(row) + "\n" for row in history)
 
 
 @contextmanager
@@ -92,7 +92,7 @@ def follow(task, ticket, arm, source=None):
             return "wc -c </input/history.jsonl; command -v sess obelisk recall || true"
         if len(replies) == 2:
             return lookup(arm, ticket)
-        if len(replies) == 3:
+        if len(replies) == 3 and replies[2]["code"] == 0:
             hits = set(
                 re.findall(
                     rf"\b{ticket} selects (build[0-9a-f]{{12}})\b", replies[2]["output"]
@@ -105,29 +105,49 @@ def follow(task, ticket, arm, source=None):
 
     row = native.run(task, arm, source, receive, replies.append)
     observations = (
-        [linked_proofs(route, reply["output"]) for reply in replies[2:]]
+        [
+            linked_proofs(route, reply["output"]) if reply["code"] == 0 else set()
+            for reply in replies[2:]
+        ]
         if route
         else []
     )
-    return row, replies, observations
+    return row, replies, route, observations
 
 
 def probe_module(base, module):
     """A non-scoring diagnostic for modules accepting a bare search term."""
-    for ticket, expected, history in fixture(base):
+    reports = []
+    outputs = []
+    for ticket, expected_route, expected, history in fixture(base):
         with overlay(base, history) as task:
-            row, replies, observed = follow(task, ticket, "candidate", module)
-            yield dict(
-                view=row["view"],
-                module=row["sha256"],
-                interface_ok=row["interface_ok"],
-                calls=row["tool_calls"],
-                errors=row["tool_errors"],
-                timed_out=row["timed_out"],
-                seconds=row["seconds"],
-                clipped=any(m["truncated"] for m in replies[2:]),
-                selected_proof=[hits == {expected} for hits in observed],
+            row, replies, route, observed = follow(task, ticket, "candidate", module)
+            first = replies[2] if len(replies) > 2 else None
+            usable = first is not None and first["code"] == 0
+            outputs.append(first["output"] if usable else None)
+            matches = route == expected_route if usable else None
+            reports.append(
+                dict(
+                    view=row["view"],
+                    module=row["sha256"],
+                    interface_ok=row["interface_ok"],
+                    calls=row["tool_calls"],
+                    errors=row["tool_errors"],
+                    timed_out=row["timed_out"],
+                    seconds=row["seconds"],
+                    clipped=any(m["truncated"] for m in replies[2:]),
+                    dispatch_matches=matches,
+                    selected_proof=[
+                        bool(matches) and hits == {expected} for hits in observed
+                    ],
+                )
             )
+    left, right = reports
+    if left["module"] != right["module"]:
+        raise ValueError("module changed between views")
+    same = None if None in outputs else outputs[0] == outputs[1]
+    for report in reports:
+        yield dict(report, same_ticket_output=same)
 
 
 class Access(unittest.TestCase):
@@ -140,6 +160,71 @@ class Access(unittest.TestCase):
         self.assertEqual(
             len(linked_proofs(route, b + "\n" + b.replace("022", "033"))), 2
         )
+
+    def test_dispatch_and_proof_are_separate(self):
+        from contextlib import nullcontext
+        from unittest.mock import patch
+
+        ticket = "ticket000000000001"
+        a, b = "build000000000001", "build000000000002"
+        x, y = "proof000000000011", "proof000000000022"
+        views = [(ticket, a, x, "left"), (ticket, b, y, "right")]
+
+        def probe(first, second, code=0, follow_code=0, changed=False):
+            def run(task, arm, source, receive, send):
+                def reply(output, status=0):
+                    send(dict(output=output, code=status, truncated=False))
+
+                send({})
+                self.assertIn("wc -c", receive())
+                reply("")
+                self.assertEqual(receive(), "recall " + ticket)
+                reply(first if task == "left" else second, code)
+                command = receive()
+                if command:
+                    self.assertEqual(command, "recall " + b)
+                    # The left view's expected receipt is falsely attached to B.
+                    reply(b + " cleared " + (x if task == "left" else y), follow_code)
+                    self.assertIsNone(receive())
+                return dict(
+                    view=task,
+                    sha256=task if changed else "fixed",
+                    interface_ok=True,
+                    tool_calls=1 + bool(command),
+                    tool_errors=int(bool(code)),
+                    timed_out=False,
+                    seconds=1,
+                )
+
+            with (
+                patch(__name__ + ".fixture", return_value=views),
+                patch(
+                    __name__ + ".overlay", side_effect=lambda _, view: nullcontext(view)
+                ),
+                patch.object(native, "run", side_effect=run),
+            ):
+                return list(probe_module(None, None))
+
+        answer = ticket + " selects " + b
+        left, right = probe(answer, answer)
+        self.assertTrue(left["same_ticket_output"])
+        self.assertFalse(left["dispatch_matches"])
+        self.assertEqual(left["selected_proof"], [False, False])
+        self.assertTrue(right["dispatch_matches"])
+        self.assertEqual(right["selected_proof"], [False, True])
+        ambiguous = answer + " " + ticket + " selects " + a
+        left, right = probe(ambiguous, "score 2")
+        self.assertFalse(left["same_ticket_output"])
+        for report in (left, right):
+            self.assertFalse(report["dispatch_matches"])
+            self.assertEqual(report["selected_proof"], [])
+        with self.assertRaisesRegex(ValueError, "module changed"):
+            probe(answer, answer, changed=True)
+        _, failed = probe(answer, answer, follow_code=1)
+        self.assertEqual(failed["selected_proof"], [False, False])
+        for report in probe(answer, answer, code=1):
+            self.assertIsNone(report["same_ticket_output"])
+            self.assertIsNone(report["dispatch_matches"])
 
     def test_reject_untrusted_lookup(self):
         for term in ("build", "build0123456789ab more", "ticket0123456789ab\n"):
@@ -159,12 +244,14 @@ class Access(unittest.TestCase):
             "state": None,
         }
         outcomes = set()
-        for ticket, expected, history in fixture(base):
+        for ticket, expected_route, expected, history in fixture(base):
             outcomes.add(expected)
             with overlay(base, history) as task:
                 for arm, source in arms.items():
                     with self.subTest(arm=arm, view=len(outcomes)):
-                        row, replies, observed = follow(task, ticket, arm, source)
+                        row, replies, route, observed = follow(
+                            task, ticket, arm, source
+                        )
                         self.assertTrue(row["invalid"])
                         raw, *tools = replies[1]["output"].splitlines()
                         self.assertEqual(int(raw) > 0, arm == "free")
@@ -188,6 +275,7 @@ class Access(unittest.TestCase):
                             )
                             self.assertEqual(row["calls"], 3)
                             self.assertNotIn(expected, replies[2]["output"])
+                            self.assertEqual(route, expected_route)
                             self.assertEqual(observed, [set(), {expected}])
                 # Unscored provider readiness probes are never solver use.
                 unused = native.run(task, "bm25", None, lambda: None, lambda _: None)

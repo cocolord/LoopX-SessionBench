@@ -42,6 +42,12 @@ handoff alone](docs/EXECUTION.md#can-a-reader-copy-citations-from-a-public-hando
 Record both results beside the tested revision. Review source overlap
 even if no positions transfer.
 
+For a claim about what a retrieval path exposes, use
+[`lexical_search`](docs/EXECUTION.md#can-the-reader-distinguish-the-two-histories)
+to record the tested path, the evidence visible on each side and any
+missing link. Different rankings alone cannot establish that the reader
+saw the deciding fact. Keep the repair checks separate.
+
 When revising an executable pair, [try an earlier repair on the new
 contract](docs/EXECUTION.md#challenge-a-revised-pair). Use one local
 evidence ID for the version comparison under `export_binding` and one for

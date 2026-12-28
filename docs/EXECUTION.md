@@ -411,14 +411,37 @@ The state-only control gets no match for the same file search. An idle
 BM25 solver makes zero calls even though setup checks the CLI. Neither
 the exported tasks nor the original images are changed.
 
-The second command is optional for a frozen module that accepts
-`recall TERM` and returns verbatim text. It reports two views separately.
-`selected_proof` checks each response for the receipt **bound to the
-selected build**. For example, `[false, true]` means only the follow-up
-returned that receipt. `[true, false]` means it appeared early and was
-missing on the retry. An empty list means the first response gave no
-unambiguous build to follow. Check errors, clipping and timeout as well.
-Other interfaces may need different commands.
+The optional second command probes a frozen module that accepts
+`recall TERM` and returns verbatim text. Other interfaces may need
+different commands. It returns one row per view. Check errors, clipping
+and timeout before interpreting the results.
+
+* `same_ticket_output` compares the visible text of the two initial ticket
+  searches, including scores and ordering. It is null on both rows if
+  either search failed or never returned. A module change aborts the pair.
+* `dispatch_matches` checks whether the ticket reply unambiguously selected
+  the expected build for this view. A missing or conflicting selection is
+  false. A failed or absent ticket reply gives null.
+* `selected_proof` checks each successful response for the expected receipt
+  bound to that build. Following the wrong build cannot earn a match even
+  if its text quotes the expected receipt. A failed command contributes
+  false. An empty list means no usable build was selected for follow-up.
+
+### Can the reader distinguish the two histories?
+
+When testing a retrieval claim on a real pair, keep the same opening
+command and budget. Record which follow-ups were chosen from visible
+results. Compare the text the reader received before committing to an
+action. Keep commands and replies local. The synthetic probe above only
+checks its own ticket and build.
+
+Suppose the ticket selects different builds in the two views. Identical
+ticket replies leave that choice unresolved by this search alone. A change
+in ranking score can make the replies differ without showing either
+dispatch. Look for the selected build and the receipt linked to it.
+`[false, true]` means that the follow-up supplied the first matching
+receipt. If a different documented lookup recovers it, report both paths.
+A successful lookup still leaves the implementation to verify.
 
 Keep these synthetic controls out of the scored panel. They test access
 and scripted follow-ups. They cannot establish which commands an agent
