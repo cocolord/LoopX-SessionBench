@@ -131,6 +131,54 @@ blindness, evidence recovery or a working patch.
 影响决策的长度信息。实际工具能看到的元数据可能更少。
 这项检查不改变评分，也不限制 Agent 自由检索。
 
+### Could fixed addresses replace follow-up reads?
+
+Use a small, trusted panel with the same checkout and handoff in every
+view. Pipe one JSON object to the local audit. Keep the input, answer keys
+and group definitions away from solvers and out of the repository.
+This synthetic example has two copies of a release decision.
+
+```sh
+python3 - <<'PY' | python3 audit_decisions.py --panel-stdin
+import json
+views = []
+for target, state in [("ship", "open"), ("hold", "shut")]:
+    history = [dict(seq=i, session="build", kind="note", text=state)
+               for i in (11, 13)]
+    views.append(dict(target=target, history=history, ids=[11, 13]))
+print(json.dumps(dict(views=views, withdraw=[[11, 13]])))
+PY
+```
+
+Use a nonempty action label for `target`, a full ordered history with the
+same positive integer addresses in each view, and a nonempty list of
+distinct required addresses for `ids`. Group copies of a fact in
+`withdraw`. Each group uses distinct known addresses. Use `[]` for no groups.
+
+* `fixed[k]` commits to at most k text addresses across all views.
+  Compare it to `adaptive[k]` at the same depth. Here both give
+  `[1, 2, 2, 2, 2]`. One known address suffices. Where the curves diverge,
+  try fixed and follow-up queries with the same tool and budget. Track
+  records returned, cost and independently verified delivery.
+* `citations.reusable_pairs` counts pairs with differing targets and
+  identical required address sets, ignoring order. Here it is one out of
+  one `opposite_pairs`. Copying the positions can earn citation credit
+  without reading the changed fact.
+* `full_history` groups views by identical exported JSONL bytes, including
+  metadata and key order. For each group in input order, `withdrawals`
+  recomputes that ceiling after hiding each address separately
+  (`individually`, in supplied order) and the whole group (`together`).
+  Hide the same addresses in every view and leave the rest in place.
+  Here the full score is two, single removals give `[2, 2]` and removing
+  both leaves one. If a shortcut survives, check the remaining records
+  for another copy or an incidental clue.
+
+中文说明　把同一交接任务的不同历史交给本地审计。每个版本提供决策、完整历史和必引序号。
+将同一事实的多处记录编为一组，对所有版本同步撤证，保留其余序号。
+例中逐条撤证仍能全对，整组撤掉后只能猜对一半。两个相反决策还共用整套引用。
+对照固定位置与自适应读取的上限，再用相同工具和预算验证追问是否改善交付。
+输入和答案留在本地。上限只能提示捷径，无法证明真实 Agent 的表现。
+
 ### Does the recent history give away the decision?
 
 Install `tiktoken==0.12.0` to run this optional check.

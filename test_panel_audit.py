@@ -1,0 +1,124 @@
+"""Independent controls for the contributor panel audit."""
+
+from collections import Counter, defaultdict
+from itertools import combinations, product
+import json
+from pathlib import Path
+import subprocess
+import sys
+import unittest
+
+from audit_decisions import audit_panel
+
+
+def view(label, values, ids=(11,)):
+    return dict(
+        target=label,
+        ids=list(ids),
+        history=[
+            dict(seq=11 + 2 * i, session="build", kind="note", text=v)
+            for i, v in enumerate(values)
+        ],
+    )
+
+
+def run_cli(data, *args):
+    return subprocess.run(
+        [
+            sys.executable,
+            Path(__file__).with_name("audit_decisions.py"),
+            "--panel-stdin",
+            *args,
+        ],
+        input=data,
+        capture_output=True,
+        text=True,
+    )
+
+
+class PanelAudit(unittest.TestCase):
+    def test_lookup_can_branch_but_fixed_reads_cannot(self):
+        rows = [view(v[int(v[0]) + 1], v) for v in product("01", repeat=3)]
+        result = audit_panel(dict(views=rows, withdraw=[]))
+        self.assertEqual(result["adaptive"], [4, 6, 8, 8, 8])
+        self.assertEqual(result["fixed"], [4, 6, 6, 8, 8])
+        self.assertEqual(result["citations"]["reusable_pairs"], 16)
+
+    def test_fixed_matches_exhaustive_subsets_on_uneven_panel(self):
+        # Repeated columns with different wording supply the same partition.
+        rows = [
+            view(str((a + b + c + d) % 2), [str(a), str(b), str(c), str(d), str(a + 2)])
+            for a, b, c, d in product(range(2), repeat=4)
+        ]
+        rows.extend([rows[0], view("other", "00002")])
+        result = audit_panel(dict(views=rows, withdraw=[]))
+
+        def count(indices):
+            buckets = defaultdict(Counter)
+            for v in rows:
+                key = tuple(v["history"][i]["text"] for i in indices)
+                buckets[key][v["target"]] += 1
+            return sum(max(c.values()) for c in buckets.values())
+
+        for k in range(5):
+            expected = max(map(count, combinations(range(5), k)))
+            self.assertEqual(result["fixed"][k], expected)
+        self.assertEqual(result["full_history"], 17)
+        self.assertEqual(result["controls"]["conflicting"], 2)
+
+    def test_redundant_reports_and_counterfactuals(self):
+        rows = [
+            view("hold", ["red", "red", "same"], (11, 13)),
+            view("send", ["blue", "blue", "same"], (13, 11)),
+            view("send", ["blue", "red", "same"], (15,)),
+        ]
+        data = dict(views=rows, withdraw=[[11, 13], [15, 11]])
+        result = audit_panel(data)
+        self.assertEqual(
+            result["withdrawals"],
+            [
+                dict(events=2, together=2, individually=[2, 3]),
+                dict(events=2, together=2, individually=[3, 2]),
+            ],
+        )
+        self.assertEqual(
+            result["citations"],
+            dict(distinct_sets=2, opposite_pairs=2, reusable_pairs=1),
+        )
+        # Keep the same two labels but make one fact fully redundant.
+        data["views"] = rows[:2]
+        group = audit_panel(data)["withdrawals"][0]
+        self.assertEqual(group, dict(events=2, together=1, individually=[2, 2]))
+
+    def test_withdrawal_preserves_remaining_metadata(self):
+        rows = [view("yes", ["a", "x"]), view("no", ["b", "x"])]
+        rows[1]["history"][1]["session"] = "other"
+        result = audit_panel(dict(views=rows, withdraw=[[11], [11, 13]]))
+        self.assertEqual([g["together"] for g in result["withdrawals"]], [2, 1])
+
+    def test_cli_stays_aggregate_and_rejects_invalid_input(self):
+        rows = [view("private-choice", ["private-text"]), view("hold", ["other"])]
+        data = dict(views=rows, withdraw=[[11]])
+        raw = json.dumps(data)
+        proc = run_cli(raw)
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        self.assertEqual(json.loads(proc.stdout), audit_panel(data))
+        self.assertNotIn("private", proc.stdout + proc.stderr)
+        for bad in (raw[:-1], raw.replace('"ids":', '"ids": [], "ids":', 1)):
+            proc = run_cli(bad)
+            self.assertNotEqual(proc.returncode, 0)
+            self.assertNotIn("private", proc.stdout + proc.stderr)
+        self.assertNotEqual(run_cli(raw, "--limit", "5").returncode, 0)
+
+    def test_bad_keys_or_masks_are_never_silently_ignored(self):
+        one = view("a", ["red", "green"])
+        two = view("b", ["green", "red"])
+        for wrong in ([], [False], [11, 11], [1], [13.0], "11"):
+            with self.assertRaises(ValueError):
+                audit_panel(dict(views=[one, dict(two, ids=wrong)], withdraw=[]))
+            with self.assertRaises(ValueError):
+                audit_panel(dict(views=[one, two], withdraw=[wrong]))
+        with self.assertRaises(ValueError):
+            audit_panel(dict(views=[one, two], withdraw=[[11, 13], [13, 11]]))
+        with self.assertRaises(ValueError):
+            audit_panel(dict(views=[one, view("b", ["green"])], withdraw=[]))
