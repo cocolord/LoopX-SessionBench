@@ -138,7 +138,7 @@ def measure(family, history, limit):
     )
 
 
-def _control_pairs(panel, keys):
+def _control_pairs(panel, keys, tails=None):
     """Classify each pair once. Sequence alignment is checked by _aligned_panel."""
     counts = dict(
         changed_target=0,
@@ -148,6 +148,8 @@ def _control_pairs(panel, keys):
         multiple=0,
         unaligned_metadata=0,
     )
+    if tails is not None:
+        counts.update(same_tail=0, same_tail_and_layout=0)
     positions = set()
     witnessed = [set() for _ in panel] if keys is not None else None
     for i, j in combinations(range(len(panel)), 2):
@@ -170,6 +172,10 @@ def _control_pairs(panel, keys):
             else:
                 counts["changed_target"] += 1
                 positions.add(changes[0])
+                if tails is not None and tails[i][0] == tails[j][0]:
+                    counts["same_tail"] += 1
+                    if tails[i][1] == tails[j][1]:
+                        counts["same_tail_and_layout"] += 1
                 if witnessed is not None:
                     for index in (i, j):
                         if changes[0] in keys[index]:
@@ -217,11 +223,15 @@ def _metadata(history):
 
 def tail_bounds(examples, token_budget, encode):
     """Count best in-sample decisions given only the exported whole-event suffix."""
+    return _tail_report(_aligned_panel(examples), token_budget, encode)[0]
+
+
+def _tail_report(panel, token_budget, encode):
+    """Keep group membership local so paired controls can use the same windows."""
     if not callable(encode):
         raise ValueError("supply an event text encoder")
     if type(token_budget) is not int or token_budget < 1:
         raise ValueError("expected a positive token budget")
-    panel = _aligned_panel(examples)
 
     # Repeated views often share almost all their events. Keep only counts
     # across views, never full token arrays or a process-wide history cache.
@@ -229,8 +239,14 @@ def tail_bounds(examples, token_budget, encode):
     def cost(text):
         return len(encode(text))
 
-    groups = defaultdict(Counter)
-    combined = defaultdict(Counter)
+    groups, combined = {}, {}
+    memberships = []
+
+    def record(buckets, key, label):
+        group, counts = buckets.setdefault(key, (len(buckets), Counter()))
+        counts[label] += 1
+        return group
+
     events, tokens = [], []
     for label, history in panel:
         used = 0
@@ -242,20 +258,21 @@ def tail_bounds(examples, token_budget, encode):
             used += size
             start -= 1
         suffix = history_bytes(history[start:])
-        groups[suffix][label] += 1
         layout = (len(history_bytes(history)), _metadata(history))
-        combined[suffix, layout][label] += 1
+        tail_group = record(groups, suffix, label)
+        combined_group = record(combined, (suffix, layout), label)
+        memberships.append((tail_group, combined_group))
         events.append(len(history) - start)
         tokens.append(used)
     return dict(
         token_budget=token_budget,
         views=len(panel),
         no_history=max(Counter(label for label, _ in panel).values()),
-        correct=sum(max(counts.values()) for counts in groups.values()),
-        with_layout=sum(max(counts.values()) for counts in combined.values()),
+        correct=sum(max(counts.values()) for _, counts in groups.values()),
+        with_layout=sum(max(counts.values()) for _, counts in combined.values()),
         events=[min(events), max(events)],
         tokens=[min(tokens), max(tokens)],
-    )
+    ), memberships
 
 
 def decision_bounds(examples, *, fixed=False):
@@ -263,7 +280,7 @@ def decision_bounds(examples, *, fixed=False):
     return _bounds(_aligned_panel(examples), fixed=fixed)
 
 
-def _bounds(panel, *, fixed, keys=None):
+def _bounds(panel, *, fixed, keys=None, tails=None):
     labels, histories = zip(*panel)
 
     def partition(values):
@@ -297,7 +314,7 @@ def _bounds(panel, *, fixed, keys=None):
     unordered = partition(tuple(sorted(r["text"] for r in h)) for h in histories)
     result = dict(
         views=len(panel),
-        **_control_pairs(panel, keys),
+        **_control_pairs(panel, keys, tails),
         unordered_text=sum(map(majority, unordered)),
         jsonl_bytes=sum(map(majority, sizes)),
         metadata=sum(map(majority, shapes)),
@@ -357,7 +374,7 @@ def _bounds(panel, *, fixed, keys=None):
     return result
 
 
-def audit_panel(data):
+def audit_panel(data, *, tail_tokens=None, encode=None):
     """Compare aligned alternatives to one handoff. Return counts only."""
     if not isinstance(data, dict) or data.keys() != {"views", "withdraw"}:
         raise ValueError("expected views and withdraw")
@@ -432,7 +449,12 @@ def audit_panel(data):
         for i, j in combinations(range(len(panel)), 2)
         if panel[i][0] != panel[j][0]
     ]
-    result = _bounds(panel, fixed=True, keys=keys)
+    report = tails = None
+    if tail_tokens is not None:
+        report, tails = _tail_report(panel, tail_tokens, encode)
+    result = _bounds(panel, fixed=True, keys=keys, tails=tails)
+    if report is not None:
+        result["tail_bounds"] = report
     result["citations"] = dict(
         distinct_sets=len(set(keys)),
         fixed_hits=max(Counter(keys).values()),
@@ -512,19 +534,8 @@ if __name__ == "__main__":
         help="audit one local JSON panel instead of the public execution pairs",
     )
     args = parser.parse_args()
-    if args.panel_stdin:
-        if (
-            args.limit is not None
-            or args.tail_tokens is not None
-            or args.public_handoffs
-        ):
-            parser.error("run --panel-stdin without public audit options")
-        try:
-            report = audit_panel(json.load(sys.stdin, object_pairs_hook=bench.unique))
-        except (ValueError, RecursionError):
-            parser.error("invalid panel: check fields, aligned addresses and groups")
-        print(json.dumps(report))
-        sys.exit(0)
+    if args.panel_stdin and (args.limit is not None or args.public_handoffs):
+        parser.error("run --panel-stdin without public audit options")
     if args.limit is None:
         args.limit = 5
     if args.limit < 1:
@@ -538,6 +549,19 @@ if __name__ == "__main__":
         except ImportError:
             parser.error("install tiktoken==0.12.0 for --tail-tokens")
         encode = tiktoken.get_encoding("o200k_base").encode_ordinary
+    if args.panel_stdin:
+        try:
+            report = audit_panel(
+                json.load(sys.stdin, object_pairs_hook=bench.unique),
+                tail_tokens=args.tail_tokens,
+                encode=encode,
+            )
+        except (ValueError, RecursionError):
+            parser.error("invalid panel: check fields, aligned addresses and groups")
+        if encode is not None:
+            report["tail_bounds"]["tokenizer"] = "o200k_base"
+        print(json.dumps(report))
+        sys.exit(0)
     labels = list(public_labels()) if args.public_handoffs else None
     for name, case in CASES.items():
         result = audit(
