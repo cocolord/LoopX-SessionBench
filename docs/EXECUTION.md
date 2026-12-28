@@ -192,6 +192,46 @@ distinct required addresses for `ids`. Group copies of a fact in
 即使位置不同，较短的记录也可能总是正式回执。让每种布局都搭配相反的决策，再用等长记录复查。
 每个版本布局都不同时，查表可以全对。输入和答案留在本地。上限不能证明捷径能迁移到新题。
 
+### Could one reader predict both the action and the citations?
+
+In the local panel report, compare `adaptive[k]` with
+`action_and_ids.adaptive[k]`. The second reader has the same budget of
+up to k event bodies. To earn a hit it must guess **both** the action
+and the entire unordered set of required addresses for that view.
+It may guess an address it never opened. The answer key is used to
+compute the best possible guesses on the labeled panel. The reader
+never gets the current view's key as input. Compare the corresponding
+`adaptive_with_layout` arrays to check for extra clues from file size
+and event metadata.
+
+Try this from the repository root.
+
+```bash
+python3 -m unittest -v test_panel_audit.PanelAudit.test_copying_an_unread_address_breaks_after_a_layout_change
+```
+
+The first event says send or hold. The reader must also cite the live
+receipt. When it always appears second, reading only the action suffices
+to guess both answers. Move the receipt to third in two more views,
+keeping both actions equally common in each layout. With one read the
+action ceiling stays at 4/4, but the combined ceiling drops to 2/4.
+Make a neighboring record longer in the new layout and a reader with
+metadata can get both right in 4/4 again.
+
+For a transfer check, freeze a reader on the original layout. Move an
+independent observation without changing causal order, update its
+address in the key and run the **same** reader again. Compare what it
+received, what it cited and whether its repair still works. Recomputing
+a ceiling on each layout allows a different strategy each time. These
+counts cannot certify reading, successful delivery or generalization.
+Keep them out of the benchmark scores.
+
+中文说明　只看一条记录能选对动作，也可能靠固定位置猜中从没打开的凭据。
+`action_and_ids` 统计同一读取策略同时猜对动作和整套引用的次数上限。
+让两种布局都出现两种动作，再检查长度是否泄露了位置。实际复测时冻结原策略，
+仅移动不影响因果顺序的独立记录，更新引用答案。分别核对返回内容、引用和修复结果。
+每种布局重新算出的上限不能证明原策略可以迁移。
+
 ### Does the recent history give away the decision?
 
 Install `tiktoken==0.12.0` to run this optional check.
