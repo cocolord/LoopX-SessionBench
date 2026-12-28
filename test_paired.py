@@ -156,6 +156,17 @@ console.log(argv[0] === 'second' ? 'next page' : 'ok');""")
         one.write_text(json.dumps(dict(row, verification=observed)))
         arm = paired.report(self.root, self.plan)["arms"]["free"]
         self.assertEqual(arm["verifier_stages"], {"pytest": 1, "unobserved": 11})
+        self.assertIsNone(arm["cost"]["observed_grading_seconds"])
+        self.assertEqual(arm["cost"]["grading_timed_rows"], 0)
+        for bad in (-1, False, None, float("inf"), float("nan")):
+            one.write_text(json.dumps(dict(row, grading_seconds=bad)))
+            with self.assertRaisesRegex(ValueError, "invalid grading time"):
+                paired.report(self.root, self.plan)
+        one.write_text(json.dumps(dict(row, verification=observed, grading_seconds=17)))
+        timed = paired.report(self.root, self.plan)["arms"]["free"]
+        self.assertEqual(timed["cost"]["observed_grading_seconds"], 17)
+        self.assertEqual(timed["cost"]["grading_timed_rows"], 1)
+        self.assertEqual(timed, dict(arm, cost=timed["cost"]))
         duplicate = dict(row, verification=dict(observed, pytest_ms=960))
         duplicate.update(paired.binding(self.plan, 2))
         two.write_text(json.dumps(duplicate))
