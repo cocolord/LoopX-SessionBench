@@ -100,6 +100,29 @@ With both present, changing their order cannot settle the conflict. These
 are fixture checks. They do not measure whether an agent will notice the
 conflict or ask the right question.
 
+### When do similar reports matter?
+
+**中文**　连续五词的重复率可以提示评审检查模板。先问重复记录各自在证明什么，再试着用一条相似记录替换另一条。即使五条引用仍能得分，测试顺序可能已经缺了一种，或同一个交付对象出现了两份冲突凭据。
+
+In these public Long cases, change one **uncited** event in memory. The
+five marked records stay identical and pass the citation check in both
+views. A reader restricted to those five cannot distinguish the two.
+
+| Case | Original check | Edit and required follow-up |
+| --- | --- | --- |
+| [fixture-boundary](../tasks/fixture-boundary/) | Cedar detects stale dispatch in all 120 distinct orders. | Replace 1345 with another copy of 1366. The two reports have the same set of words. All 120 reports still show detection, but only 119 orders remain. Keep the reservation and request the missing order before shipping. |
+| [caption-cache](../tasks/caption-cache/) | Only a sealed carton can assign the box for K751. A later return has no authority. | Make the return at 1362 a seal. Two eligible maps now assign different boxes. Hold dispatch and reconcile the seals. |
+| [route-inheritance](../tasks/route-inheritance/) | The delayed ledger at 1296 applies to an earlier cut. | Change its signed cut to 11. Two ledgers now name different customer runs. Recover the signed assignment before diagnosing the worker. |
+
+```bash
+python3 -m unittest -v test_repeated_records
+```
+
+These tests check one necessary condition per decision. They do not score a
+reader or establish that every event is necessary. When proposing a shorter
+history, rerun the checks on the original and the edited view. Report what
+can still be verified, including missing orders and competing records.
+
 ### Run an independent diagnostic
 
 For a similar diagnostic, freeze the views, budget and expected actions before
