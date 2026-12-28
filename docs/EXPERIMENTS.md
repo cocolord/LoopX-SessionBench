@@ -242,7 +242,7 @@ cannot certify the behavior of an operator or a remote model alias.
   retries and the last tool-free request. An unmatched entry may indicate a
   local interruption, a lost reply or a charged request. Keep the log even if
   no result was written. The paired report counts assigned destinations with
-  an attempt log but no result in `attempted_without_result`. It withholds the
+  an attempt or usage log but no result in `attempted_without_result`. It withholds the
   arm estimate in this case, retaining token totals from completed rows.
   Reconcile against independent gateway and billing
   records before claiming actual spend.
@@ -251,6 +251,13 @@ cannot certify the behavior of an operator or a remote model alias.
   remain available. `untracked_rows` counts rows without attempt counters.
   Their historical estimates cover only reported usage. Freeze a new study
   for the instrumented solver and keep earlier receipts with their runtime.
+- Both file-based reports count completed trials with inconsistent transport
+  records in `journal_mismatches`. For trials with counters, keep the original
+  logs beside each result. Reports compare ordered attempt numbers, response
+  counts, model and token totals by cache status. A discrepancy suppresses the
+  estimate for that arm or layer only. A retry with no reply can reconcile
+  with the logs and still leave an unresolved attempt. Matching logs alone
+  cannot establish the amount billed.
 - `candidate_minus_control` reports candidate pass rate minus each control
   rate. A negative oracle contrast means supplying evidence helped. Oracle
   is a diagnostic intervention. It offers no guarantee of success.

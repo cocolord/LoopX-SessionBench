@@ -288,14 +288,16 @@ def report(root, plan, exports=None):
     seen = set()
     for arm in arms(plan):
         groups = defaultdict(list)
-        rows = []
+        trials = []
         retrievals = []
         interrupted = 0
         for path, (lane, n, key) in expected.items():
             if lane != arm:
                 continue
             if not path.exists():
-                interrupted += path.with_name("attempt").exists()
+                interrupted += any(
+                    path.with_name(name).exists() for name in ("attempt", "usage")
+                )
                 continue
             row = acceptance.load(path)
             if (
@@ -326,7 +328,8 @@ def report(root, plan, exports=None):
                 )
             else:
                 groups[key.split("/")[0], n].append(acceptance.outcome(row)[0])
-            rows.append(row)
+            trials.append((path, row))
+        rows = [row for _, row in trials]
         complete = len(rows) == len(plan["views"]) * plan["repeats"]
         results[arm] = dict(
             available=complete,
@@ -345,7 +348,10 @@ def report(root, plan, exports=None):
             if rows
             else None,
             attempted_without_result=interrupted,
-            cost=acceptance.metering(rows, None if interrupted else plan["rates"])
+            cost=acceptance.checked_cost(
+                acceptance.metering(rows, None if interrupted else plan["rates"]),
+                trials,
+            )
             if rows
             else None,
             interface_failures=sum(r.get("interface_ok") is False for r in rows),
