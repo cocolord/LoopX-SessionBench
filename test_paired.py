@@ -180,6 +180,30 @@ console.log(argv[0] === 'second' ? 'next page' : 'ok');""")
         with self.assertRaisesRegex(ValueError, "verifier observation"):
             paired.report(self.root, self.plan)
 
+    def test_final_recall_cost_is_separate_and_cannot_create_another_attempt(self):
+        self.populate("candidate")
+        one, two = (self.root / f"candidate/{n}/a/v/result" for n in (1, 2))
+        row = json.loads(one.read_text())
+
+        def cost():
+            return paired.report(self.root, self.plan)["arms"]["candidate"]["cost"]
+
+        self.assertIsNone(cost()["observed_recall_close_seconds"])
+        for bad in (-1, False, None, float("nan"), float("inf")):
+            one.write_text(json.dumps(dict(row, recall_close_seconds=bad)))
+            with self.assertRaisesRegex(ValueError, "invalid recall close time"):
+                cost()
+        one.write_text(json.dumps(dict(row, recall_close_seconds=0.125)))
+        self.assertEqual(cost()["recall_close_timed_rows"], 1)
+        self.assertEqual(cost()["observed_recall_close_seconds"], 0.125)
+        two.write_text(
+            json.dumps(
+                dict(row, recall_close_seconds=0.25, **paired.binding(self.plan, 2))
+            )
+        )
+        with self.assertRaisesRegex(ValueError, "replayed trial"):
+            cost()
+
     def test_coupled_lineages_missing_arms_cost(self):
         self.populate("candidate")
         self.populate("free")

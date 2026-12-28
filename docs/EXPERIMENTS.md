@@ -57,6 +57,19 @@ as an infrastructure failure. A recorded help or index failure still
 counts against the interface. A solver's own `recall --help` counts
 toward tool calls, bytes and worker time even before the first search.
 
+After the submission is frozen, the operator signals the isolated worker.
+The worker finishes any synchronous invocation already running and stops
+processing requests when it handles that signal. It emits a final count.
+Missing, repeated or reordered calls invalidate the receipt. This includes
+help calls, which do not advance the search counter. An unfinished batch
+can still make the activity diagnosis incomplete. A late tool result
+cannot change the submission.
+
+Report `observed_recall_close_seconds` and `recall_close_timed_rows` with
+the other costs. Final collection runs outside the solver clock and
+grading. It is separate from `charged_seconds` (setup plus solver).
+It can overlap worker time. Absent timings remain unknown.
+
 The paired report counts observed views by `recall_activity`:
 
 - `unused` and `help_only` separate no calls from help alone.

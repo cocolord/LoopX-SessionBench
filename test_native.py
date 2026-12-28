@@ -12,7 +12,8 @@ import native
 class Native(unittest.TestCase):
     def test_setup_waits_for_both_probes_and_keeps_solver_help(self):
         probe = b'{"attempts":0,"ok":true,"size":8,"ms":1}\n'
-        search = b'{"attempts":1,"ok":false,"size":0,"ms":3}\n'
+        help_call = b'{"call":3,"attempts":0,"ok":true,"size":8,"ms":1}\n'
+        search = b'{"call":4,"attempts":1,"ok":false,"size":0,"ms":3}\n'
         index = b'{"index":{"ok":true,"ms":7,"size":10}}\n'
         for prefix in (b"", index):
             arm = "indexed" if prefix else "candidate"
@@ -21,14 +22,53 @@ class Native(unittest.TestCase):
                 native, "docker", side_effect=[b"", prefix + probe, setup]
             ):
                 before = native.setup_records("worker", arm)
-            with patch.object(native, "docker", return_value=setup + probe + search):
+            with patch.object(
+                native,
+                "docker",
+                return_value=setup + help_call + search + b'{"sealed":4}\n',
+            ):
                 self.assertEqual(
                     native.solver_records("worker", before),
-                    [json.loads(probe), json.loads(search)],
+                    [json.loads(help_call), json.loads(search)],
                 )
             with patch.object(native, "docker", return_value=probe + search):
                 with self.assertRaises(RuntimeError):
                     native.solver_records("worker", before)
+
+    def test_wait_for_counted_end_even_when_attempts_are_unchanged(self):
+        before = [b'{"attempts":0}'] * 2
+        setup = b"\n".join(before) + b"\n"
+        search = b'{"call":3,"attempts":1}\n'
+        help_call = b'{"call":4,"attempts":1}\n'
+        end = b'{"sealed":4}\n'
+        partial = setup + search
+        with (
+            patch.object(
+                native,
+                "docker",
+                side_effect=[b"", partial, partial, partial + help_call + end],
+            ) as docker,
+            patch("native.time.sleep"),
+        ):
+            rows = native.solver_records("worker", before)
+            self.assertEqual([r["call"] for r in rows], [3, 4])
+            self.assertEqual(
+                docker.call_args_list[0].args, ("kill", "--signal=USR2", "worker")
+            )
+        for suffix in (
+            b"",
+            search,
+            search + end,
+            search * 2 + end,
+            help_call + search + end,
+        ):
+            with (
+                self.subTest(suffix=suffix),
+                patch.object(native, "docker", return_value=setup + suffix),
+                patch("native.time.sleep"),
+                self.assertRaises(RuntimeError),
+            ):
+                native.solver_records("worker", before)
 
     def test_setup_distinguishes_failed_probes_from_missing_records(self):
         failed = b'{"attempts":0,"ok":false,"size":0,"ms":5}\n'
