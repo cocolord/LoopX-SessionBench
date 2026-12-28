@@ -50,6 +50,34 @@ Check how many marked positions the original selection includes. A cheap choice 
 
 中文说明　同一条规则扫描两份完整历史，按交接要求选择 CI。区分扫描量和返回量，比较两侧是否都选对、是否读到了相同内容。撤证后只记录能否作答，区分结果超限和证据不足。即使几条记录就能选对测试，也要独立验证能否找齐证据、修好代码。此检查仅用于出题诊断。
 
+### Can a reader copy citations from a public handoff?
+
+Run `python3 audit_decisions.py --public-handoffs` in a trusted public
+checkout. Record the checkout revision. The command adds one
+`handoff_lookup` per family because the two views share an instruction
+and citation positions even when the evidence and required repairs differ.
+
+The operator validates the public tasks with `bench.load`. The predictor
+gets only the executable brief and pairs of public instructions and
+citation sets. It copies the set with the greatest Jaccard similarity
+between the two instructions, using distinct case-folded words
+(Python `\w+`). It abstains on zero overlap or a tie between different
+answers. The CI scan limit and tail budget do not apply to this probe.
+
+Compare `public` with `without_family`, which omits every task with the
+same declared family. Each reports the pool size (`candidates`), whether
+the reader chose a set (`attempted`) and whether that set matched
+all and only the required positions (`exact`). No addresses are printed.
+
+If only the first lookup succeeds, check whether a public predecessor
+gave away the positions. If both succeed, inspect other families for
+shared material or coincident positions. Neither result establishes what
+a solver saw. A miss cannot certify independence. Check source records
+and prior exposure separately. Keep the probe outside scoring and never
+train a submission on it.
+
+中文说明　两份历史可能要求不同的修复，却共用同一组证据序号。先用公开题面匹配，再排除同题族重试。命中时复查旧题曝光和同源关系。未命中也不能据此认定题目独立。
+
 ### Can a reader recognize a familiar view?
 
 The same command also reports `decision_bounds`. Imagine a reader who has
