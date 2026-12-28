@@ -10,6 +10,37 @@ import native
 
 
 class Native(unittest.TestCase):
+    def test_setup_waits_for_both_probes_and_keeps_solver_help(self):
+        probe = b'{"attempts":0,"ok":true,"size":8,"ms":1}\n'
+        search = b'{"attempts":1,"ok":false,"size":0,"ms":3}\n'
+        index = b'{"index":{"ok":true,"ms":7,"size":10}}\n'
+        for prefix in (b"", index):
+            arm = "indexed" if prefix else "candidate"
+            setup = prefix + probe * 2
+            with self.subTest(arm=arm), patch.object(
+                native, "docker", side_effect=[b"", prefix + probe, setup]
+            ):
+                before = native.setup_records("worker", arm)
+            with patch.object(native, "docker", return_value=setup + probe + search):
+                self.assertEqual(
+                    native.solver_records("worker", before),
+                    [json.loads(probe), json.loads(search)],
+                )
+            with patch.object(native, "docker", return_value=probe + search):
+                with self.assertRaises(RuntimeError):
+                    native.solver_records("worker", before)
+
+    def test_setup_distinguishes_failed_probes_from_missing_records(self):
+        failed = b'{"attempts":0,"ok":false,"size":0,"ms":5}\n'
+        with patch.object(native, "docker", return_value=failed * 2):
+            self.assertEqual(len(native.setup_records("worker", "bm25")), 2)
+        for data in (failed, failed * 3, failed.replace(b'":0,', b'":1,') * 2):
+            with self.subTest(data=data), patch.object(
+                native, "docker", return_value=data
+            ), patch("native.time.sleep"):
+                with self.assertRaises(RuntimeError):
+                    native.setup_records("worker", "evidence")
+
     def test_bm25_worker_preserves_citations_after_omission(self):
         # Omit event 2. Positional access would show event 4 under ID 3
         # and run past the end of the history when querying event 4.
