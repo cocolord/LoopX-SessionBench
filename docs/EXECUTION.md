@@ -311,15 +311,17 @@ panel check the complete `environment/source.tar` against the family's
 verifier's `paths` in `tests/key.json` must list the reviewed `editable`
 files in order. The exporter checks this list against the parent-to-fix
 diff under `loopx`. For a new family, review that diff and derive the archive
-digest from a clean export of the pinned parent. Keep the previous study
-and its runner revision together. A new runner requires a fresh study.
+digest from a clean export of the pinned parent. A new runner requires a
+fresh study.
 These file checks cannot attest to the image that actually ran.
 
 Check both views against the same checkout. The panel compares `tests/test.sh` and `tests/verify.py` with the exporter’s copies, plus `tests/review_probe.py` for review-page-drift. Both export and admission check the complete `tests/fixtures.tar` against the family’s `suite_sha256` in `executable.py`. An older archive can run weaker regressions even when the scripts match. Regenerate both views if a required file is missing, linked or different.
 
-When intentionally changing generated tests, inspect the archive left by the failed export, review the test changes against the pinned Git sources, then update the pin in the same PR. Rebuild in a new directory and rerun the paired controls. Never take the expected digest from a submitted task. The checks cover the verifier scripts and test archive only. Keep existing studies with their original checkout and exports.
+When intentionally changing generated tests, inspect the archive left by the failed export, review the test changes against the pinned Git sources, then update the pin in the same PR. Rebuild in a new directory and rerun the paired controls. Never take the expected digest from a submitted task. Keep existing studies with their original checkout and exports.
 
-中文说明　同一份核验脚本也能运行旧版测试。导出和准入时都会按题族核对测试归档摘要。两侧的脚本或归档缺失、为符号链接或内容不符时，请成对重新导出。修改生成测试时，先把导出中止后留下的归档与固定版本的源码对照复核，再在同一 PR 更新摘要，用新目录重新导出并跑双侧对照。不要用待测包自己提供的摘要作为标准。检查仅覆盖核验脚本和测试归档。已有实验保留原代码和原题包。
+中文说明　两侧起点一致，也可能都用了错误版本。导出与准入时按题族核对父版本源码归档的摘要。提交端和核验端的可编辑文件列表都要与审定清单一致，包括顺序。新增题族时，按父版本到修复版本的差异复核清单，用固定父版本干净导出的归档计算摘要。这些检查不能证明运行时使用了哪份镜像。
+
+同一份核验脚本也能运行旧版测试。导出和准入时都会按题族核对测试归档摘要。两侧的脚本或归档缺失、为符号链接或内容不符时，请成对重新导出。修改生成测试时，先把导出中止后留下的归档与固定版本的源码对照复核，再在同一 PR 更新摘要，用新目录重新导出并跑双侧对照。不要用待测包自己提供的摘要作为标准。已有实验保留原代码和原题包。更换运行器版本后重新冻结实验。
 
 ## What a solver sees
 
