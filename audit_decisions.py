@@ -244,7 +244,10 @@ def tail_bounds(examples, token_budget, encode):
 
 def decision_bounds(examples, *, fixed=False):
     """Best in-sample counts for a reader that already knows the labeled panel."""
-    panel = _aligned_panel(examples)
+    return _bounds(_aligned_panel(examples), fixed=fixed)
+
+
+def _bounds(panel, *, fixed, keys=None):
     labels, histories = zip(*panel)
 
     def partition(values):
@@ -253,8 +256,8 @@ def decision_bounds(examples, *, fixed=False):
             buckets[value].append(index)
         return tuple(tuple(bucket) for bucket in buckets.values())
 
-    def majority(indices):
-        return max(Counter(labels[i] for i in indices).values())
+    def majority(indices, outcomes=labels):
+        return max(Counter(outcomes[i] for i in indices).values())
 
     # Each address partitions the views by exact text. Equivalent partitions
     # offer the same information, even if the records use different words.
@@ -263,22 +266,6 @@ def decision_bounds(examples, *, fixed=False):
         groups = partition(row["text"] for row in column)
         if len(groups) > 1:
             splits.add(groups)
-
-    @cache
-    def best(pool, remaining):
-        wins = majority(pool)
-        if not remaining or wins == len(pool):
-            return wins
-        for split in splits:
-            children = [pool.intersection(group) for group in split]
-            if pool in children:
-                continue
-            # After observing this record, choose the next address separately
-            # in each possible branch. A constant guess is always available.
-            wins = max(wins, sum(best(c, remaining - 1) for c in children if c))
-            if wins == len(pool):
-                break
-        return wins
 
     pool = frozenset(range(len(panel)))
     lengths = [len(history_bytes(h)) for h in histories]
@@ -298,11 +285,37 @@ def decision_bounds(examples, *, fixed=False):
         unordered_text=sum(map(majority, unordered)),
         jsonl_bytes=sum(map(majority, sizes)),
         metadata=sum(map(majority, shapes)),
-        adaptive=[best(pool, depth) for depth in range(5)],
-        adaptive_with_layout=[
-            sum(best(group, depth) for group in pools) for depth in range(5)
-        ],
     )
+
+    def adaptive(outcomes):
+        @cache
+        def best(pool, remaining):
+            wins = majority(pool, outcomes)
+            if not remaining or wins == len(pool):
+                return wins
+            for split in splits:
+                children = [pool.intersection(group) for group in split]
+                if pool in children:
+                    continue
+                # After observing this record, choose the next address separately
+                # in each possible branch. A constant guess is always available.
+                wins = max(wins, sum(best(c, remaining - 1) for c in children if c))
+                if wins == len(pool):
+                    break
+            return wins
+
+        return dict(
+            adaptive=[best(pool, depth) for depth in range(5)],
+            adaptive_with_layout=[
+                sum(best(group, depth) for group in pools) for depth in range(5)
+            ],
+        )
+
+    result.update(adaptive(labels))
+    if keys is not None:
+        # One reading strategy must recover both. The address set is part
+        # of the answer to guess, never an observation supplied to the reader.
+        result["action_and_ids"] = adaptive(tuple(zip(labels, keys, strict=True)))
     if fixed:
         # A fixed reader commits to the same addresses in every branch.
         # Equal partitions never need to be read twice. Stop as soon as the
@@ -403,7 +416,7 @@ def audit_panel(data):
         for i, j in combinations(range(len(panel)), 2)
         if panel[i][0] != panel[j][0]
     ]
-    result = decision_bounds(panel, fixed=True)
+    result = _bounds(panel, fixed=True, keys=keys)
     result["citations"] = dict(
         distinct_sets=len(set(keys)),
         fixed_hits=max(Counter(keys).values()),

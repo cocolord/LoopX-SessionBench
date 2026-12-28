@@ -127,6 +127,48 @@ class PanelAudit(unittest.TestCase):
             self.assertEqual(counts["fixed_hits"], 2)
             self.assertEqual(counts["metadata_hits"], 3)
 
+    def test_copying_an_unread_address_breaks_after_a_layout_change(self):
+        original = [
+            view(action, [action, "live", "copy"], (11, 13))
+            for action in ("send", "hold")
+        ]
+        moved = [
+            view(action, [action, "copy", "live"], (15, 11))
+            for action in ("send", "hold")
+        ]
+        # The first event gives the action. Either layout alone permits
+        # copying the other citation without opening that record.
+        for rows in (original, moved):
+            counts = audit_panel(dict(views=rows, withdraw=[]))
+            self.assertEqual(counts["action_and_ids"]["adaptive"], [1, 2, 2, 2, 2])
+
+        rows = original + moved
+        counts = audit_panel(dict(views=rows, withdraw=[]))
+        self.assertEqual(counts["adaptive"], [2, 4, 4, 4, 4])
+        combined = counts["action_and_ids"]
+        self.assertEqual(combined["adaptive"], [1, 2, 4, 4, 4])
+        self.assertEqual(combined["adaptive_with_layout"], combined["adaptive"])
+
+        # Reveal the citation layout by length, keeping both actions balanced.
+        for row in moved:
+            row["history"][1]["text"] = "draft"
+        counts = audit_panel(dict(views=rows, withdraw=[]))
+        self.assertEqual(counts["action_and_ids"]["adaptive"], [1, 2, 4, 4, 4])
+        self.assertEqual(
+            counts["action_and_ids"]["adaptive_with_layout"], [2, 4, 4, 4, 4]
+        )
+
+    def test_joint_guess_keeps_multiplicity_and_ignores_citation_order(self):
+        rows = [
+            view("go", "xy", (11, 13)),
+            view("go", "xy", (13, 11)),
+            view("go", "xy", (11,)),
+            view("no", "xy", (11, 13)),
+        ]
+        counts = audit_panel(dict(views=rows, withdraw=[]))
+        self.assertEqual(counts["adaptive"], [3] * 5)
+        self.assertEqual(counts["action_and_ids"]["adaptive"], [2] * 5)
+
     def test_withdrawal_preserves_remaining_metadata(self):
         rows = [view("yes", ["a", "x"]), view("no", ["b", "x"])]
         rows[1]["history"][1]["session"] = "other"
