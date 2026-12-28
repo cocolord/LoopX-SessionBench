@@ -24,6 +24,7 @@ class Pairing(unittest.TestCase):
         ]
         with (
             patch("acceptance.panel", return_value=self.entries),
+            patch("native.freeze_image", return_value="sha256:" + "1" * 64),
             patch("acceptance.frozen", return_value="a" * 64),
             patch("paired.fixture", return_value=paired.fixture(self.task)),
         ):
@@ -65,6 +66,7 @@ class Pairing(unittest.TestCase):
                         prompt_cache_miss_tokens=2,
                         completion_tokens=1,
                     ),
+                    image_id=self.plan["images"][f"{f}/{v}"],
                     **paired.binding(self.plan, n),
                 )
                 path = self.root / arm / str(n) / f / v
@@ -353,6 +355,101 @@ console.log(argv[0] === 'second' ? 'next page' : 'ok');""")
                 path.write_text(json.dumps(data | {key: value}))
                 paired.report(self.root, self.plan)
 
+    def test_image_resolution_and_history_are_bound_before_use(self):
+        image = "sha256:" + "2" * 64
+        for actual in ("expected", "sibling"):
+            with patch(
+                "native.docker",
+                side_effect=[
+                    (image + "\n").encode(),
+                    f"{actual}  /input/history.jsonl\n".encode(),
+                ],
+            ) as docker:
+                if actual == "expected":
+                    self.assertEqual(native.freeze_image(self.task, "expected"), image)
+                else:
+                    with self.assertRaisesRegex(ValueError, "history differs"):
+                        native.freeze_image(self.task, "expected")
+                self.assertIn(
+                    native.task_image(self.task), docker.call_args_list[0].args
+                )
+                self.assertIn(image, docker.call_args.args)
+                self.assertIn("--pull=never", docker.call_args.args)
+
+    def test_paired_cli_pins_solver_and_engineering_grader(self):
+        import flash_solver
+
+        env = self.task / "environment"
+        env.mkdir()
+        (env / "history.jsonl").write_text("")
+        (env / "paths.json").write_text("[]")
+        self.plan["model"] = flash_solver.MODEL
+        self.plan["views"]["a/v"]["fixture"] = paired.fixture(self.task)
+        (self.root / "study.json").write_text(json.dumps(self.plan))
+        image = self.plan["images"]["a/v"]
+        dest = self.root / "free/1/a/v"
+        argv = [
+            "flash_solver.py",
+            str(self.task),
+            "free",
+            str(dest),
+            "--study",
+            str(self.root),
+            "--round",
+            "1",
+        ]
+        command = dict(name="shell", arguments=json.dumps(dict(script="true")))
+        message = dict(tool_calls=[dict(id="1", function=command)])
+        reply = dict(
+            model=flash_solver.MODEL,
+            usage=dict(
+                prompt_tokens=1,
+                prompt_cache_hit_tokens=0,
+                prompt_cache_miss_tokens=1,
+                completion_tokens=1,
+            ),
+            choices=[dict(message=message)],
+        )
+        with (
+            patch("sys.argv", argv),
+            patch.dict(os.environ, DEEPSEEK_API_KEY="unused"),
+            patch.object(flash_solver, "request", side_effect=[reply, None]),
+            patch("native.collect", return_value=b"{}"),
+            patch("native.docker", return_value=b"0\n") as docker,
+            patch("subprocess.run") as shell,
+        ):
+            shell.return_value.stdout = shell.return_value.stderr = b""
+            shell.return_value.returncode = 0
+            flash_solver.main()
+        calls = [c.args for c in docker.call_args_list if c.args[0] == "run"]
+        self.assertEqual(len(calls), 2)
+        for args in calls:
+            self.assertIn("--pull=never", args)
+            self.assertIn(image, args)
+            self.assertNotIn(native.task_image(self.task), args)
+        self.assertEqual(json.loads((dest / "result").read_text())["image_id"], image)
+
+    def test_report_requires_the_assigned_image_without_docker(self):
+        self.populate("free")
+        path = self.root / "free/1/a/v/result"
+        row = json.loads(path.read_text())
+        with patch("native.docker", side_effect=AssertionError):
+            paired.report(self.root, self.plan)
+            for value in (None, "sha256:" + "2" * 64):
+                path.write_text(json.dumps(dict(row, image_id=value)))
+                with self.assertRaisesRegex(ValueError, "mismatched trial"):
+                    paired.report(self.root, self.plan)
+
+    def test_no_tag_fallback_for_invalid_plan(self):
+        for value in (
+            None,
+            {},
+            {"a/v": "sha256:" + "0" * 64},
+            dict.fromkeys(self.plan["views"], "local:tag"),
+        ):
+            with self.assertRaisesRegex(ValueError, "image"):
+                paired.study_image(dict(self.plan, images=value), "a/v")
+
     def test_default_plan_keeps_the_l2_layout(self):
         self.assertNotIn("two_layer", self.plan)
         self.assertNotIn("evidence", paired.arms(self.plan))
@@ -395,7 +492,10 @@ console.log(argv[0] === 'second' ? 'next page' : 'ok');""")
             paired.admit(*args)
         self.plan["two_layer"] = True
         (self.root / "study.json").write_text(json.dumps(self.plan))
-        self.assertEqual(paired.admit(*args), paired.binding(self.plan, 1))
+        self.assertEqual(
+            paired.admit(*args),
+            (paired.binding(self.plan, 1), self.plan["images"]["a/v"]),
+        )
         module.write_text("changed")
         with self.assertRaisesRegex(ValueError, "study"):
             paired.admit(*args)
@@ -404,6 +504,7 @@ console.log(argv[0] === 'second' ? 'next page' : 'ok');""")
         exports = self.root / "exports"
         with (
             patch("acceptance.panel", return_value=self.entries),
+            patch("native.freeze_image", return_value="sha256:" + "1" * 64),
             patch("acceptance.frozen", return_value="a" * 64),
             patch("paired.fixture", return_value="fixture"),
         ):
@@ -507,7 +608,10 @@ console.log(argv[0] === 'second' ? 'next page' : 'ok');""")
             "local",
             "high",
         )
-        self.assertEqual(paired.admit(*args), paired.binding(self.plan, 1))
+        self.assertEqual(
+            paired.admit(*args),
+            (paired.binding(self.plan, 1), self.plan["images"]["a/v"]),
+        )
         (self.task / "instruction.md").write_text("drift")
         with self.assertRaises(ValueError):
             paired.admit(*args)

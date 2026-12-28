@@ -3,6 +3,7 @@
 import hashlib
 import json
 from pathlib import Path
+import re
 import subprocess
 from tempfile import TemporaryDirectory
 import time
@@ -230,7 +231,47 @@ message.uuid to event number. Batch calls and filter locally if useful.""",
 }
 
 
-def start(task, arm, source=None):
+def task_image(task, image_id=None):
+    if image_id is not None:
+        return checked_image_id(image_id)
+    return "sessionbench-local:" + task.name
+
+
+def checked_image_id(value):
+    if not isinstance(value, str) or not re.fullmatch(r"sha256:[0-9a-f]{64}", value):
+        raise ValueError("expected a full Docker image ID")
+    return value
+
+
+def freeze_image(task, view):
+    """Check the history in a trusted local task image by its immutable ID."""
+    image = checked_image_id(
+        docker("image", "inspect", "--format", "{{.Id}}", task_image(task))
+        .decode()
+        .strip()
+    )
+    history = "/input/history.jsonl"
+    output = docker(
+        "run",
+        "--rm",
+        "--pull=never",
+        "--network=none",
+        "--read-only",
+        "--security-opt=no-new-privileges",
+        "--user=1000:1000",
+        "--cpus=2",
+        "--memory=1g",
+        "--pids-limit=128",
+        "--entrypoint=sha256sum",
+        image,
+        history,
+    )
+    if output.decode().split() != [view, history]:
+        raise ValueError(f"image history differs from export for {task.name}")
+    return image
+
+
+def start(task, arm, source=None, *, image_id=None):
     """Operator only. Use trusted executable.py exports and dependencies."""
     import uuid
 
@@ -262,7 +303,7 @@ def start(task, arm, source=None):
         "--env",
         "HOME=/tmp",
         *flags,
-        "sessionbench-local:" + task.name,
+        task_image(task, image_id),
         "sleep",
         "3600",
     )
@@ -297,13 +338,14 @@ def validate_verification(data, regression):
         raise ValueError("inconsistent verifier observation")
 
 
-def verify(task, submission):
+def verify(task, submission, *, image_id=None):
     """Run the task's own grader against the collected bytes in a clean image."""
     if not submission or len(submission) > 2_000_000:
         return {"full": False, "invalid": True}
     raw = docker(
         "run",
         "--rm",
+        "--pull=never",
         "-i",
         "--network=none",
         "--cpus=2",
@@ -311,7 +353,7 @@ def verify(task, submission):
         "--pids-limit=256",
         "-v",
         str((task / "tests").resolve()) + ":/staging/fixed:ro",
-        "sessionbench-local:" + task.name,
+        task_image(task, image_id),
         "sh",
         "-ec",
         "chmod 700 /staging; cat >/out/submission.json; cp -r /staging/fixed /tests; "
@@ -462,7 +504,17 @@ def view_digest(task):
     return hashlib.sha256((task / "environment/history.jsonl").read_bytes()).hexdigest()
 
 
-def run(task, arm, source, receive, send, *, on_seal=None, batch_finished=None):
+def run(
+    task,
+    arm,
+    source,
+    receive,
+    send,
+    *,
+    on_seal=None,
+    batch_finished=None,
+    image_id=None,
+):
     """JSON shell strings, then at most one data-only reply. EOF seals."""
     info = dict(view=view_digest(task), protocol=PROTOCOL)
     setup_start = time.perf_counter()
@@ -481,7 +533,9 @@ def run(task, arm, source, receive, send, *, on_seal=None, batch_finished=None):
             brief = brief.replace(
                 "The chronological /input/history.jsonl", "The chronological history"
             )
-    name = start(task, arm, source)
+    if image_id is not None:
+        info["image_id"] = image_id
+    name = start(task, arm, source, image_id=image_id)
     product = arm in ("candidate", "indexed", "augmented", "evidence", "bm25")
     shells, seconds = budget(arm)
     try:
@@ -625,9 +679,12 @@ def run(task, arm, source, receive, send, *, on_seal=None, batch_finished=None):
                 ["docker", "rm", "-f", name + "-tool"], capture_output=True, timeout=30
             )
         docker("rm", "-f", name)
-    grade = verify_evidence if arm == "evidence" else verify
     grading_start = time.perf_counter()
-    verdict = grade(task, submission)
+    verdict = (
+        verify_evidence(task, submission)
+        if arm == "evidence"
+        else verify(task, submission, image_id=image_id)
+    )
     info["grading_seconds"] = time.perf_counter() - grading_start
     return dict(arm=arm, calls=calls, seconds=duration, **info, **verdict)
 
