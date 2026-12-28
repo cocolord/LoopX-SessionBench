@@ -284,6 +284,42 @@ class IncidentCores(unittest.TestCase):
             upstream(bench.removed(history, damaged))
         self.assertEqual(upstream(bench.removed(history, receipt)), ("gold", "birch", "B9"))
 
+    def test_queue_order_can_make_clearance_irrelevant(self):
+        _, _, history, key = bench.load("queue-bypass")
+        grant, _, order, check = bench.evidence(key)
+        fifo = bench.removed(history, order)
+        self.assertEqual(clearance(bench.removed(fifo, check)), ("hold", "Moss"))
+        self.assertEqual(clearance(bench.removed(fifo, grant)), ("hold", "lane"))
+
+        # With FIFO the head blocks Rush before its precheck matters.
+        def without_check(rows):
+            return [row for row in rows if row["seq"] != check["seq"]]
+
+        self.assertEqual(clearance(without_check(fifo)), ("hold", "Moss"))
+        with self.assertRaisesRegex(MissingBinding, "^clearance$"):
+            clearance(without_check(history))
+
+    def test_start_attribution_still_needs_the_route(self):
+        _, _, history, key = bench.load("shared-completion")
+        _, _, router, routes = bench.evidence(key)
+        start = bench.removed(history, router)
+        no_swap = bench.removed(start, routes)
+        self.assertEqual(completion(start), ("production", "R"))
+        self.assertEqual(completion(no_swap), ("production", "R"))
+
+        # The same record also binds the emitter to its starting slot.
+        reversed_slots = dict(
+            routes,
+            control_text=routes["control_text"].replace(
+                "pine=L fern=R", "pine=R fern=L"
+            ),
+        )
+        self.assertEqual(
+            completion(bench.removed(start, reversed_slots)), ("rehearsal", "L")
+        )
+        with self.assertRaisesRegex(MissingBinding, "^routes$"):
+            completion([row for row in start if row["seq"] != routes["seq"]])
+
     def test_queue_bypass(self):
         self.check_chain(
             "queue-bypass",
