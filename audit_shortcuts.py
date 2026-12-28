@@ -1,4 +1,4 @@
-"""Author-side paired position and formatting probes. No solver or grading inputs."""
+"""Author-side probes of position, formatting and instruction terms."""
 
 import argparse
 from collections import Counter
@@ -228,6 +228,48 @@ def session_lookup(history, gold):
     )
 
 
+def instruction_terms(instruction, history, gold, budget):
+    """Can one unchanged word reach every marked position in every view?"""
+    bench.require(type(budget) is int and budget > 0, "expected a positive budget")
+    marks = bench.evidence(gold)
+    needed = {m["seq"] for m in marks}
+    terms = {
+        word
+        for word in re.findall(r"\w+", instruction.casefold())
+        if len(word) >= 4 and any(c.isalpha() for c in word)
+    }
+    # Both rankings require the term to occur in each returned event. Avoid
+    # rescanning a long archive for words absent from any original mark.
+    possible = terms.copy()
+    for row in history:
+        if row["seq"] in needed:
+            text = row["text"].casefold()
+            possible = {word for word in possible if word in text}
+
+    def measure(rank):
+        def depths(rows, words):
+            return thresholds({word: rank(rows, word) for word in words}, needed)
+
+        original = depths(history, sorted(possible))
+        stable = original
+        for mark in marks:
+            if not stable:
+                break
+            hits = depths(bench.removed(history, mark), stable)
+            stable = {key: max(stable[key], depth) for key, depth in hits.items()}
+        return dict(
+            original_terms=len(original),
+            all_views_terms=len(stable),
+            min_all_views_budget=min(stable.values(), default=None),
+        )
+
+    return dict(
+        candidates=len(terms),
+        literal=measure(lambda h, q: bench.baseline(h, {"query": q})[:budget]),
+        bm25=measure(lambda h, q: bench.bm25(h, q, limit=budget)),
+    )
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("task", nargs="?")
@@ -256,6 +298,11 @@ def main():
         action="store_true",
         help="compare one identifier lookup from the shortest session and the tail",
     )
+    parser.add_argument(
+        "--instruction-terms",
+        action="store_true",
+        help="check single words from the instruction on the full history at --budget",
+    )
     args = parser.parse_args()
     if (args.starts_with is not None or args.tokens) and not args.filter_costs:
         parser.error("--starts-with and --tokens require --filter-costs")
@@ -274,7 +321,7 @@ def main():
         names = [args.task] if args.task else sorted(p.name for p in root.iterdir())
         bench.require(names, "no tasks")
         for name in names:
-            _, task, history, gold = bench.load(name, root=root)
+            instruction, task, history, gold = bench.load(name, root=root)
             result = audit(
                 history,
                 gold,
@@ -282,6 +329,10 @@ def main():
                 tail=args.tail_events,
                 sweep=args.sweep,
             )
+            if args.instruction_terms:
+                result["instruction_terms"] = instruction_terms(
+                    instruction, history, gold, args.budget
+                )
             if args.session_lookup:
                 result["session_lookup"] = session_lookup(history, gold)
             if args.filter_costs:

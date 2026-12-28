@@ -62,6 +62,8 @@ The checker rejects broken joins, literal evidence leaks and some sensitive patt
 
 To score another retriever, index only the allowed history and return up to five ranked sequence IDs. For instance, `python3 bench.py score harbour-reading '[1,2]'` should miss. Keep the query fixed for baseline comparisons. Separate free-query trials. Do not pass the task metadata, judgments or checkout to a solver.
 
+For a multi-hop claim, [check whether one instruction word reaches all marked positions](docs/METRICS.md#can-a-single-word-in-the-handoff-expose-every-marked-position). If so, explain what the reader still has to decide across records.
+
 For a long archive, [test a simple filter](docs/METRICS.md#how-much-history-survives-a-simple-filter) on both sides. Report how much a solver must scan, how much it could keep and whether it can still decide correctly. Keep the solver blind to the audit.
 
 ## 4. Challenge and submit
