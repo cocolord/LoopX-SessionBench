@@ -1,6 +1,8 @@
 import json
 import os
 from pathlib import Path
+import subprocess
+import sys
 import unittest
 from unittest.mock import patch
 
@@ -8,6 +10,31 @@ import native
 
 
 class Native(unittest.TestCase):
+    def test_bm25_worker_preserves_citations_after_omission(self):
+        # Omit event 2. Positional access would show event 4 under ID 3
+        # and run past the end of the history when querying event 4.
+        history = [
+            dict(seq=1, text="start"),
+            dict(seq=3, text="fence active"),
+            dict(seq=4, text="restore complete"),
+        ]
+        for query, seq, length, text in [
+            ("fence", 3, 12, "active"),
+            ("restore", 4, 16, "e comp"),
+        ]:
+            with self.subTest(query=query):
+                args = [query, "--start", "6", "--chars", "6"]
+                data = json.dumps(dict(history=history, argv=args))
+                output = subprocess.check_output(
+                    [sys.executable, "-m", "execution.query"],
+                    input=data,
+                    text=True,
+                    cwd=native.ROOT,
+                )
+                self.assertEqual(
+                    json.loads(output), dict(seq=seq, length=length, text=text)
+                )
+
     def test_grade(self):
         task = Path("example")
         for regression in (True, False):
