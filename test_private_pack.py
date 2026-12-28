@@ -1,10 +1,13 @@
 import json
 import shutil
+import subprocess
+import sys
 from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import patch
 
+import autonomous
 import bench
 import build_retriever as builder
 import private_pack
@@ -279,6 +282,47 @@ class External(unittest.TestCase):
                 builder.submit(
                     run, "checkpoint", run / "workspace/retriever.mjs", self.pack
                 )
+
+    def test_reviewed_pack_before_workspace_creation(self):
+        def groups(*args):
+            return json.loads(
+                subprocess.check_output(
+                    [sys.executable, builder.__file__, "groups", "--pack", self.pack, *args]
+                )
+            )
+
+        manifest = self.pack / "lineage.json"
+        bench.write(manifest, self.lineage())
+        review = groups("--with-digest")
+        self.assertEqual(review["groups"], groups())
+        self.assertNotIn("s-71", json.dumps(review))
+        expected = review["pack_sha256"]
+        self.assertEqual(expected, private_pack.verify(self.pack)[1])
+
+        run = self.pack.parent / "run"
+        work = self.pack.parent / "solver"
+        assignment = self.pack / "groups.json"
+        original = assignment.read_bytes()
+        bench.write(assignment, dict(checkpoint=["west"], final=["east"]))
+        with self.assertRaisesRegex(ValueError, "pack digest mismatch"):
+            autonomous.prepare(run, work, 30, self.pack, pack_sha256=expected)
+        self.assertFalse(run.exists())
+        self.assertFalse(work.exists())
+
+        assignment.write_bytes(original)
+        manifest.unlink()
+        with self.assertRaisesRegex(ValueError, "pack digest mismatch"):
+            builder.init(run, self.pack, pack_sha256=expected)
+        self.assertFalse(run.exists())
+        with self.assertRaisesRegex(ValueError, "external pack required"):
+            builder.init(run, pack_sha256=expected)
+        self.assertFalse(run.exists())
+
+        bench.write(manifest, self.lineage())
+        builder.init(run, self.pack, pack_sha256=expected)
+        self.assertEqual((run / "version").read_text(), builder.fingerprint(self.pack))
+        for file in (run / "workspace").iterdir():
+            self.assertNotIn(expected, file.read_text())
 
     def test_independent_names_and_text_do_not_erase_exposure(self):
         doc = self.lineage()

@@ -162,7 +162,9 @@ def evaluate(stage, source, first=None, pack=None):
     return {k: summary(rs) for k, rs in results.items()}, results
 
 
-def fingerprint(pack=None):
+def fingerprint(pack=None, *, pack_sha256=None):
+    if pack_sha256 is not None and pack is None:
+        raise ValueError("external pack required for digest check")
     digest = hashlib.sha256()
     for p in [
         Path(__file__),
@@ -174,18 +176,21 @@ def fingerprint(pack=None):
         if p.is_file():
             digest.update(p.relative_to(bench.ROOT).as_posix().encode() + b"\0")
             digest.update(hashlib.sha256(p.read_bytes()).digest())
-    if pack:
-        digest.update(private_pack.verify(pack)[1].encode())
+    if pack is not None:
+        _, verified = private_pack.verify(pack)
+        if pack_sha256 is not None and verified != pack_sha256:
+            raise ValueError("pack digest mismatch, check the reviewed release")
+        digest.update(verified.encode())
     return digest.hexdigest()
 
 
-def init(run, pack=None):
+def init(run, pack=None, *, pack_sha256=None):
     if pack and (
         run.resolve().is_relative_to(bench.ROOT)
         or run.resolve().is_relative_to(pack.resolve())
     ):
         raise ValueError("external run directory required")
-    version = fingerprint(pack)
+    version = fingerprint(pack, pack_sha256=pack_sha256)
     run.mkdir(mode=0o700, parents=True, exist_ok=False)
     prepare(run / "workspace")
     (run / "version").write_text(version)
@@ -237,17 +242,26 @@ if __name__ == "__main__":
     parser.add_argument("run", nargs="?", type=Path)
     parser.add_argument("module", nargs="?", type=Path)
     parser.add_argument("--pack", type=Path)
+    parser.add_argument(
+        "--with-digest", action="store_true", help="include the external pack SHA-256 with groups"
+    )
+    parser.add_argument("--pack-sha256", help="require this reviewed pack digest at init")
     opts = parser.parse_args()
+    if opts.with_digest and (opts.action != "groups" or not opts.pack):
+        parser.error("--with-digest requires groups and --pack")
+    if opts.pack_sha256 is not None and (opts.action != "init" or not opts.pack):
+        parser.error("--pack-sha256 requires init and --pack")
     if opts.action == "groups":
-        print(
-            json.dumps(
-                private_pack.verify(opts.pack)[0] if opts.pack else groups(), indent=2
-            )
-        )
+        if opts.pack:
+            rows, digest = private_pack.verify(opts.pack)
+            result = dict(pack_sha256=digest, groups=rows) if opts.with_digest else rows
+        else:
+            result = groups()
+        print(json.dumps(result, indent=2))
     elif not opts.run:
         parser.error("run directory required")
     elif opts.action == "init":
-        init(opts.run, opts.pack)
+        init(opts.run, opts.pack, pack_sha256=opts.pack_sha256)
     elif not opts.module:
         parser.error("submitted module required")
     else:

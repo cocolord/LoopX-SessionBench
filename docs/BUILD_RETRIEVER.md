@@ -130,9 +130,29 @@ must pass validation. `declared_disjoint` means the declarations are
 consistent. An independent reviewer still needs to verify that the source
 assignments are accurate and complete. Neither status certifies blindness.
 
+Before sharing a workspace, review the group assignments and source status.
+Save the review outside the pack on the operator machine. Use a new file
+for each review. Without `--with-digest`, the groups command still prints
+the original list.
+
 ```bash
-python3 build_retriever.py groups --pack "$PACK"
-python3 build_retriever.py init "$RUN" --pack "$PACK"
+(set -C && python3 build_retriever.py groups --pack "$PACK" --with-digest > "$REVIEW")
+```
+
+After review, set `APPROVED_SHA` to the saved `pack_sha256`. Keep the pack
+read-only. A changed stage assignment, task file or lineage declaration
+will fail the digest check before the run directory is created. Recomputing
+the expected digest from the current directory would defeat this check.
+A match proves byte identity only. A pack with unrecorded origins remains
+diagnostic. Submission still checks the benchmark fingerprint. Finish old
+runs on their original checkout and freeze new paired studies after upgrading.
+
+中文说明　评审时将题族、阶段和来源状态一起核对，把输出单独保存在评测方。
+启动时传入评审时留存的摘要，避免中途调换阶段或移除来源声明。摘要一致只说明
+题包内容未变，仍需独立确认授权和盲测资格。
+
+```bash
+python3 build_retriever.py init "$RUN" --pack "$PACK" --pack-sha256 "$APPROVED_SHA"
 python3 build_retriever.py checkpoint "$RUN" first.mjs --pack "$PACK"
 python3 build_retriever.py final "$RUN" last.mjs --pack "$PACK"
 ```
@@ -180,7 +200,8 @@ attempts. Record delivery rate as well as scores, time to first feedback,
 remaining time at submission, tool and token usage. Report a timeout as a
 missed delivery. Separate setup or inference faults from agent failures.
 An interruption ends that attempt. Retain its directory and start a new run.
-The optional `--pack` takes the same external release described above. The
+The optional `--pack` takes the same external release described above.
+Pass `--pack-sha256 "$APPROVED_SHA"` to `autonomous.py` for the same preflight. The
 solver still sees only public development data. Keep fixed and autonomous
 cohorts separate.
 
