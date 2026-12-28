@@ -7,7 +7,14 @@ from io import StringIO
 from unittest.mock import patch
 
 import bench
-from audit_shortcuts import audit, filter_costs, main, select, session_lookup
+from audit_shortcuts import (
+    audit,
+    filter_costs,
+    instruction_terms,
+    main,
+    select,
+    session_lookup,
+)
 
 
 def rows(*texts):
@@ -224,6 +231,64 @@ class FilterCosts(unittest.TestCase):
         extra = invoke("--session-lookup", "--tail-events", "20")
         self.assertIn("applicable", extra.pop("session_lookup"))
         self.assertEqual(extra, invoke("--tail-events", "20"))
+
+        extra = invoke("--instruction-terms", "--tail-events", "20")
+        counts = extra.pop("instruction_terms")
+        self.assertEqual(extra, invoke("--tail-events", "20"))
+        self.assertEqual(counts, invoke("--instruction-terms")["instruction_terms"])
+
+
+class InstructionTerms(unittest.TestCase):
+    def test_cannot_pick_different_terms_on_each_replacement(self):
+        history = rows("amber slate", "slate amber")
+        gold = dict(
+            seq=1, control_text="slate", links=[dict(seq=2, control_text="amber")]
+        )
+        result = instruction_terms("AMBER amber slate 1234 ___ no", history, gold, 2)
+        self.assertEqual(result["candidates"], 2)
+        for method in ("literal", "bm25"):
+            self.assertEqual(
+                result[method],
+                dict(
+                    original_terms=2,
+                    all_views_terms=0,
+                    min_all_views_budget=None,
+                ),
+            )
+        self.assertNotIn("amber", json.dumps(result))
+
+    def test_boundary_changes_count_and_later_distractor_costs_one_slot(self):
+        history = rows("spruce", "spruce", "sprucelab")
+        gold = dict(
+            seq=1, control_text="spruce", links=[dict(seq=2, control_text="spruces")]
+        )
+        result = instruction_terms("spruce", history, gold, 2)
+        self.assertEqual(result["literal"]["original_terms"], 0)
+        self.assertEqual(result["bm25"]["original_terms"], 1)
+        self.assertEqual(result["bm25"]["all_views_terms"], 0)
+        wider = instruction_terms("spruce", history, gold, 3)
+        self.assertEqual(wider["literal"]["min_all_views_budget"], 3)
+        self.assertEqual(wider["literal"]["all_views_terms"], 1)
+
+    def test_minimum_budget_includes_the_worst_replacement(self):
+        history = rows("wheel wheel wheel", "wheel")
+        mark = dict(seq=1, control_text="wheel")
+        small = instruction_terms("wheel", history, mark, 1)["bm25"]
+        self.assertEqual(small["original_terms"], 1)
+        self.assertEqual(small["all_views_terms"], 0)
+        wide = instruction_terms("wheel", history, mark, 2)["bm25"]
+        self.assertEqual(wide["min_all_views_budget"], 2)
+
+    def test_unicode_empty_and_invalid_budget(self):
+        history = rows("Straße")
+        mark = dict(seq=1, control_text="STRASSE")
+        for b in (0, -1, True):
+            with self.assertRaises(ValueError):
+                instruction_terms("strasse", history, mark, b)
+        self.assertEqual(instruction_terms("abc", history, mark, 1)["candidates"], 0)
+        result = instruction_terms("STRASSE", history, mark, 1)
+        self.assertEqual(result["literal"]["all_views_terms"], 1)
+        self.assertEqual(result["bm25"]["all_views_terms"], 1)
 
 
 class SessionLookup(unittest.TestCase):

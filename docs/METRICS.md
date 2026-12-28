@@ -161,6 +161,36 @@ An empty list cannot rule out other shortcuts, establish that a reader needs
 each fact or predict a correct engineering decision. Check semantic reversals
 and independent reader decisions separately.
 
+### Can a single word in the handoff expose every marked position?
+
+Run this author check on the trusted checkout. Keep its output away from readers.
+
+```sh
+python3 audit_shortcuts.py --instruction-terms --budget 10
+```
+
+The optional `instruction_terms` section tests distinct case-folded words in
+the reader instruction. A word consists of letters, numbers and underscores,
+contains a letter and has at least four characters. For each word, search the
+full history by newest-first literal substring and by the repository BM25
+ranking separately. The cap applies to each search. This probe gives no free
+tail, even when the structural probes use `--tail-events`.
+
+- `original_terms` counts words that return every marked position in the original.
+- `all_views_terms` requires the **same word** to reach those positions in the
+  original and every single replacement. A replacement occupies the old slot
+  even though its evidence has changed.
+- `min_all_views_budget` gives the smallest cap that works across those views
+  for one such word, or `null` if none worked up to the requested cap.
+
+For example, a log search for a short identifier can put a newer, similarly
+named test ahead of the evidence. Check the cap at which coverage changes.
+If one word suffices, explain what reasoning still connects the records.
+This retrospective search uses labels to count successful words. It cannot
+show which word an agent would choose, whether the agent understood the
+change or whether other shortcuts exist. Keep easy lookup controls when
+they serve the intended question. This check has no effect on scoring.
+
 ### How much history survives a simple filter?
 
 Before reading the labels, choose a filter a solver could infer from the
