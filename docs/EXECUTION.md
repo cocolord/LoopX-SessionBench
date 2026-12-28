@@ -173,6 +173,49 @@ Compare each family's views by history digest and then compare `paired.fixture(t
 
 中文说明　重新导出时按题族和历史摘要找到对应视图，再核对题面、环境与测试的完整摘要。固定归档时间并移除宿主机命令入口后，仍需保持目标架构、依赖内容和工具版本一致。新目录和镜像标签仍随机生成。复现实验请保留原导出与计划，不改写旧成绩。
 
+### Challenge a revised pair
+
+Suppose both histories now require a final page check, but they disagree
+about which read may retry. A patch missing the common check could fail
+on both sides even if it retries the correct read. Test the two changes
+separately before attributing a failure to retrieval.
+
+Use a trusted public fixture or a synthetic earlier implementation. If
+the old files no longer fit the interface, construct one compatible patch
+without the new behavior. Keep the historical run intact. In a fresh
+export, hold the starting code, instructions and verifier fixed across the
+pair. Use each side’s correct CI target and citations throughout this
+diagnostic.
+
+| Files under test | What to look for |
+| --- | --- |
+| Same earlier repair on both sides | A pass on both sides challenges the claim that history must change the implementation. Two failures alone are inconclusive. |
+| Add only the common check | Establish whether the common requirement explains the failure. A shared fix that passes both still challenges the claim. |
+| Add the matching retry to that fix | Each side should now pass. If one fails, check the repair and the fixture before swapping behaviors. |
+| Swap only the retry behavior | Both should fail on the disputed behavior. Check the [verification stage](#where-did-verification-stop) even when pytest exits successfully. |
+
+For the reverse control, keep the matching retry but remove the common
+final check. After [exporting both review views](#reproduce-locally),
+run this from the trusted checkout with the same `out` directory.
+
+```bash
+SESSIONBENCH_DOCKER_TASKS="$out" python3 -m unittest -v \
+  test_execution.Counterfactual.test_capture_retry_alone_cannot_certify_final_review
+```
+
+Check that both views ran. A passing test means the grader rejected the
+incomplete repairs. A skip provides no evidence. This test covers only the
+reverse control. Record operator edits separately from autonomous results.
+The same five positions can survive a rewrite of all five passages. Compare
+the history and fixture digests before interpreting a citation match.
+
+**中文**　改题时先把同一份旧修复放到两侧，各自配上正确的 CI 选择和引用。
+两侧都失败时，先补共同要求，再分别加入符合历史的行为，最后只交换这部分行为。
+例如两侧都要核实原页，历史决定哪一次读取可以重试。上面的反向检查保留正确重试，
+撤掉原页核验。测试通过表示判题器拒绝了不完整修复。若跳过，仍缺验证。
+记录两版题包和历史摘要，引用编号相同也要核对正文。操作员补写的代码单独报告，
+不计入 Agent 成绩。
+
 ## Before freezing a paired study
 
 Check both views against the same checkout. The panel compares `tests/test.sh` and `tests/verify.py` with the exporter’s copies, plus `tests/review_probe.py` for review-page-drift. Both export and admission check the complete `tests/fixtures.tar` against the family’s `suite_sha256` in `executable.py`. An older archive can run weaker regressions even when the scripts match. Regenerate both views if a required file is missing, linked or different.

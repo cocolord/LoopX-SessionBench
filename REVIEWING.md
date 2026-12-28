@@ -32,6 +32,13 @@ bind `export_binding` to the tested export, source and verifier revisions
 in local evidence. Replay controls against those actual inputs. A file swap
 failure alone leaves the possibility of a shared patch open.
 
+When revising an executable pair, [try an earlier repair on the new
+contract](docs/EXECUTION.md#challenge-a-revised-pair). Use one local
+evidence ID for the version comparison under `export_binding` and one for
+the common patch result under `shared_patch_fails`.
+If the older files cannot run against the new interface, record that
+limitation. A build error alone tells you nothing about history dependence.
+
 ### Record the evidence
 
 From a clean trusted base with the proposed commit available locally, use
