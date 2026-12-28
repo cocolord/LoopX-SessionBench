@@ -287,6 +287,7 @@ class TwoLayers(unittest.TestCase):
                 patch.object(native, "start", return_value="guest"),
                 patch.object(native, "attach_candidate", return_value="a" * 64),
                 patch.object(native, "docker", return_value=b""),
+                patch.object(native, "setup_records", return_value=[]),
                 patch.object(native.subprocess, "run") as cleanup,
                 patch.object(native, "verify_evidence", return_value={}),
             ):
