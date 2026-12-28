@@ -1,5 +1,7 @@
 # Build a long-history task
 
+For changes to scoring or shared protocols, see the [RFC process · 提案流程](docs/rfcs/README.md).
+
 ## 中文起步
 
 基础检查只需 Git 和 Python 3.10+。[三层出题与十项检查](docs/PANELS.md)覆盖工程场景与 Native 投稿。从 [提案表单](https://github.com/loopx-project/LoopX-SessionBench/issues/new?template=task.yml) 开始。提案用合成例子说明旧证据为什么能改变下一步行动。维护者确认后，按下方命令建目录、填四个文件、运行检查和对照实验。最后提交关联提案的 PR。缺少独立读者时在 PR 标为待复核。已有题目如果能靠捷径猜中，可以直接[报告反例](https://github.com/loopx-project/LoopX-SessionBench/issues/new?template=repair.yml)。
