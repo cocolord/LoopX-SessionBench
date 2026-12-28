@@ -191,3 +191,26 @@ Check whether the proposed action still passes independent verification.
 Preserve negative results. Record missing reader or engineering tests as
 pending. For executable tasks repeat on the actual rendered histories and
 use that task's verifier. This command measures archived decision tasks only.
+
+### Can one short session lead to the rest of the evidence?
+
+A short rollback session may name a test that also appears in early failure
+reports. Run `python3 audit_shortcuts.py ledger-backout --session-lookup`
+to see whether following one such name exposes every reference position.
+
+The probe groups events by session even when they interleave. It skips ties
+for shortest and sessions longer than 20 events. It compares that seed with
+an equal number of events from the end. In each seed it takes the longest
+ASCII identifier with an internal underscore that occurs in two distinct
+events, breaking ties lexicographically. It adds the first 20 other events
+with that exact identifier in chronological order. The probe uses all event
+kinds and the whole archive regardless of `--budget` and `--tail-events`.
+
+Compare `seed_covered` with `covered` for each strategy. All session labels
+are counted first. `inspected` counts event texts examined, including the
+seed. `retained` counts events kept and `text_bytes` measures their UTF-8
+text. A lookup may scan thousands of events to keep just a few. Each control
+reselects the identifier after one replacement in judgment order. Complete
+coverage includes the replacement slot and says nothing about whether a
+reader can still choose the right action. Keep this exploratory diagnostic
+out of solver inputs and scores.
