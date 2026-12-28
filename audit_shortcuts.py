@@ -4,6 +4,7 @@ import argparse
 from collections import Counter
 import json
 from pathlib import Path
+import re
 
 import bench
 from metrics import shortcut_rankings
@@ -166,6 +167,67 @@ def filter_costs(history, gold, *, starts_with=None, encode=None):
     )
 
 
+# One bounded follow-up from a repeated identifier. Never emit the identifier.
+IDENTIFIER = re.compile(r"\b[A-Za-z][A-Za-z0-9]*_[A-Za-z0-9_]+\b", re.ASCII)
+
+
+def session_lookup(history, gold):
+    """Compare a short session and an equal-length tail, before and after edits."""
+    marks = bench.evidence(gold)
+    needed = {m["seq"] for m in marks}
+    counts = Counter(row["session"] for row in history)
+    size = min(counts.values())
+    if list(counts.values()).count(size) != 1:
+        return dict(applicable=False, reason="tied_shortest")
+    if size > 20:
+        return dict(applicable=False, reason="over_limit")
+
+    def measure(rows, seed):
+        seen = Counter()
+        for row in seed:
+            seen.update(set(IDENTIFIER.findall(row["text"])))
+        key = min(
+            (word for word, n in seen.items() if n >= 2),
+            key=lambda word: (-len(word), word),
+            default=None,
+        )
+        held = {row["seq"] for row in seed}
+        extra = []
+        inspected = len(seed)
+        if key is not None:
+            for row in rows:
+                if row["seq"] in held:
+                    continue
+                inspected += 1
+                if key in IDENTIFIER.findall(row["text"]):
+                    extra.append(row)
+                    if len(extra) == 20:
+                        break
+        kept = seed + extra
+        covered = len(needed.intersection(row["seq"] for row in kept))
+        return dict(
+            seed_covered=len(needed & held),
+            lookup=key is not None,
+            inspected=inspected,
+            retained=len(kept),
+            text_bytes=sum(len(row["text"].encode()) for row in kept),
+            covered=covered,
+            complete=covered == len(needed),
+        )
+
+    def compare(rows):
+        short = [row for row in rows if counts[row["session"]] == size]
+        return dict(short=measure(rows, short), tail=measure(rows, rows[-size:]))
+
+    return dict(
+        applicable=True,
+        seed_events=size,
+        required=len(needed),
+        original=compare(history),
+        controls=[compare(bench.removed(history, m)) for m in marks],
+    )
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("task", nargs="?")
@@ -188,6 +250,11 @@ def main():
     )
     parser.add_argument(
         "--tokens", action="store_true", help="add o200k_base counts to --filter-costs"
+    )
+    parser.add_argument(
+        "--session-lookup",
+        action="store_true",
+        help="compare one identifier lookup from the shortest session and the tail",
     )
     args = parser.parse_args()
     if (args.starts_with is not None or args.tokens) and not args.filter_costs:
@@ -215,6 +282,8 @@ def main():
                 tail=args.tail_events,
                 sweep=args.sweep,
             )
+            if args.session_lookup:
+                result["session_lookup"] = session_lookup(history, gold)
             if args.filter_costs:
                 result["full_history_filter"] = filter_costs(
                     history, gold, starts_with=args.starts_with, encode=encode

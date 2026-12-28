@@ -7,7 +7,7 @@ from io import StringIO
 from unittest.mock import patch
 
 import bench
-from audit_shortcuts import audit, filter_costs, main, select
+from audit_shortcuts import audit, filter_costs, main, select, session_lookup
 
 
 def rows(*texts):
@@ -220,3 +220,54 @@ class FilterCosts(unittest.TestCase):
         report = filtered.pop("full_history_filter")
         self.assertEqual(filtered, invoke("--budget", "1", "--tail-events", "20"))
         self.assertEqual(report, invoke("--filter-costs")["full_history_filter"])
+
+        extra = invoke("--session-lookup", "--tail-events", "20")
+        self.assertIn("applicable", extra.pop("session_lookup"))
+        self.assertEqual(extra, invoke("--tail-events", "20"))
+
+
+class SessionLookup(unittest.TestCase):
+    def test_noncontiguous_session_and_reselection_per_view(self):
+        history = rows("run_check a_b", "run_check", "run_check a_b", "a_b", "other")
+        for row, session in zip(history, "ababb"):
+            row["session"] = session
+        gold = dict(seq=1, control_text="a_b", links=[dict(seq=2, control_text="x")])
+        before = json.dumps(history)
+        result = session_lookup(history, gold)
+        short = result["original"]["short"]
+        self.assertEqual(short["seed_covered"], 1)
+        self.assertEqual(short["retained"], 3)
+        self.assertEqual(short["text_bytes"], 35)
+        self.assertEqual(short["inspected"], 5)
+        self.assertTrue(short["complete"])
+        self.assertFalse(result["original"]["tail"]["lookup"])
+        first, second = result["controls"]
+        self.assertTrue(first["short"]["lookup"])
+        self.assertEqual(first["short"]["covered"], 1)
+        self.assertFalse(second["short"]["complete"])
+        self.assertNotIn("run_check", json.dumps(result))
+        self.assertEqual(before, json.dumps(history))
+
+    def test_repetition_across_records_and_whole_identifier_tie_break(self):
+        history = rows("z_z a_a q_long q_long", "z_z a_a", "a_a_x", "a_a", "z_z")
+        for row, session in zip(history, "aabbb"):
+            row["session"] = session
+        result = session_lookup(history, dict(seq=4, control_text="a_a_x"))
+        self.assertTrue(result["original"]["short"]["complete"])
+        self.assertEqual(result["original"]["short"]["retained"], 3)
+        self.assertFalse(result["controls"][0]["short"]["complete"])
+
+    def test_limit_ties_and_missing_match(self):
+        def run(a, b):
+            history = rows(*(["a_b"] * (a + b)))
+            for row in history:
+                row["session"] = "s" if row["seq"] <= a else "t"
+            return session_lookup(history, dict(seq=a + b, control_text="c_d"))
+
+        self.assertEqual(run(3, 3)["reason"], "tied_shortest")
+        self.assertEqual(run(21, 22)["reason"], "over_limit")
+        self.assertFalse(run(1, 3)["original"]["short"]["lookup"])
+        short = run(20, 21)["original"]["short"]
+        self.assertEqual(short["retained"], 40)
+        self.assertEqual(short["inspected"], 40)
+        self.assertFalse(short["complete"])
