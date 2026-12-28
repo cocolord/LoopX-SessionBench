@@ -192,6 +192,54 @@ distinct required addresses for `ids`. Group copies of a fact in
 即使位置不同，较短的记录也可能总是正式回执。让每种布局都搭配相反的决策，再用等长记录复查。
 每个版本布局都不同时，查表可以全对。输入和答案留在本地。上限不能证明捷径能迁移到新题。
 
+### Does every citation change the decision in this view?
+
+A release engineer must restore the exact build before re-enabling a
+feature lost during rollback. Two builds can pass the same tests. Try
+changing only the initial build ID while keeping the restore receipt
+fixed. Then change only the feature lost during rollback.
+
+```sh
+python3 - <<'PY' | python3 audit_decisions.py --panel-stdin
+import json
+from itertools import product
+
+views = []
+for start, lost, end in product("AB", ("export", "import"), "AB"):
+    reports = [f"Deployed build {start}", f"Rollback disabled {lost}",
+               f"Restored build {end} and smoke tests passed"]
+    rows = [dict(seq=i, session="release", kind="tool_result", text=text)
+            for i, text in enumerate(reports, 1)]
+    views.append(dict(target=lost if start == end else "hold",
+                      ids=[1, 2, 3], history=rows))
+print(json.dumps(dict(views=views, withdraw=[[1], [2], [3]])))
+PY
+```
+
+All three positions can reverse a decision somewhere in this panel.
+But when the builds differ, the release stays on hold whichever feature
+was lost. Only four of eight views have a reversal for every citation.
+
+Read `citation_reversals` in the local report. Each required address in
+each view counts once toward `marks` (24). It counts once toward
+`witnessed_marks` (20) if another view has a different target and changes
+only that event's text, with all sessions and event kinds unchanged.
+Check each side against its own citation set. Several alternatives for
+the same mark still count once. `fully_witnessed_views` (4) counts views
+where every mark has such an alternative, possibly a different one for
+each mark.
+
+Check conflicting labels and layout clues separately. Missing alternatives
+can mean incomplete coverage or a record needed for verification alone.
+Try adding a plausible control before removing the citation. For an
+executable case, swap the patches and verify the changed behavior too.
+These author diagnostics leave solver access and grading unchanged.
+
+中文说明　恢复后的测试通过了，部署版本却可能和回滚前不同。逐条检查每份历史里的
+必引记录，能否只改这一条正文就让行动翻转。例中三个位置都能影响决定，但版本不符时，
+无论撤回哪个功能都应暂停。八份历史只有四份的全部引用都各有反例。
+缺少反例时，先区分对照不足、仅供复核和确实多余的引用，再用交换补丁检验工程行为。
+
 ### Could one reader predict both the action and the citations?
 
 In the local panel report, compare `adaptive[k]` with

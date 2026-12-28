@@ -96,6 +96,50 @@ class PanelAudit(unittest.TestCase):
         group = audit_panel(data)["withdrawals"][0]
         self.assertEqual(group, dict(events=2, together=1, individually=[2, 2]))
 
+    def test_each_citation_needs_its_own_reversal_in_the_same_view(self):
+        rows = [
+            view(loss if before == after else "hold", [before, loss, after], (11, 13, 15))
+            for before, loss, after in product("AB", ("export", "import"), "AB")
+        ]
+        for order in (rows, rows[::-1]):
+            result = audit_panel(dict(views=order, withdraw=[]))
+            self.assertEqual(result["controls"]["reversing_positions"], 3)
+            # On a mismatched restore, changing the lost capability
+            # cannot change the decision to hold.
+            self.assertEqual(
+                result["citation_reversals"],
+                dict(marks=24, witnessed_marks=20, fully_witnessed_views=4),
+            )
+
+    def test_reversal_counts_each_side_using_its_own_required_addresses(self):
+        rows = [
+            view("hold", "ax", (11, 13)),
+            view("ship", "bx", (13,)),
+            view("ship", "cx", (11,)),
+        ]
+        # Two alternatives witness the same first mark only once.
+        # The second view does not cite the first event.
+        self.assertEqual(
+            audit_panel(dict(views=rows, withdraw=[]))["citation_reversals"],
+            dict(marks=4, witnessed_marks=2, fully_witnessed_views=1),
+        )
+
+    def test_invalid_controls_do_not_witness_a_mark(self):
+        base = view("ship", "aa")
+        for other in [
+            view("ship", "ba"),
+            view("hold", "aa"),
+            view("hold", "bb"),
+            view("hold", "ab"),
+        ]:
+            result = audit_panel(dict(views=[base, other], withdraw=[]))
+            self.assertEqual(result["citation_reversals"]["witnessed_marks"], 0)
+        for field in ("session", "kind"):
+            other = view("hold", "ba")
+            other["history"][1][field] = "changed"
+            result = audit_panel(dict(views=[base, other], withdraw=[]))
+            self.assertEqual(result["citation_reversals"]["witnessed_marks"], 0)
+
     def test_metadata_can_expose_citations_without_exposing_the_decision(self):
         rows = [
             view(label, texts, ids)
