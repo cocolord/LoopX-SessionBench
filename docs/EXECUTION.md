@@ -304,6 +304,17 @@ the history and fixture digests before interpreting a citation match.
 
 ## Before freezing a paired study
 
+Check the starting code before freezing a study. Two views can match each
+other and still contain the wrong checkout. The exporter and the public
+panel check the complete `environment/source.tar` against the family's
+`source_sha256`. Both the solver's `environment/paths.json` and the
+verifier's `paths` in `tests/key.json` must list the reviewed `editable`
+files in order. The exporter checks this list against the parent-to-fix
+diff under `loopx`. For a new family, review that diff and derive the archive
+digest from a clean export of the pinned parent. Keep the previous study
+and its runner revision together. A new runner requires a fresh study.
+These file checks cannot attest to the image that actually ran.
+
 Check both views against the same checkout. The panel compares `tests/test.sh` and `tests/verify.py` with the exporter’s copies, plus `tests/review_probe.py` for review-page-drift. Both export and admission check the complete `tests/fixtures.tar` against the family’s `suite_sha256` in `executable.py`. An older archive can run weaker regressions even when the scripts match. Regenerate both views if a required file is missing, linked or different.
 
 When intentionally changing generated tests, inspect the archive left by the failed export, review the test changes against the pinned Git sources, then update the pin in the same PR. Rebuild in a new directory and rerun the paired controls. Never take the expected digest from a submitted task. The checks cover the verifier scripts and test archive only. Keep existing studies with their original checkout and exports.
