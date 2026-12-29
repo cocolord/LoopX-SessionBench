@@ -370,7 +370,7 @@ class Solver(unittest.TestCase):
             return dict(arm=arm)
 
         def api(key, messages, deadline, *, before_send, final):
-            before_send(0)
+            before_send(0, "a" * 64)
             last = messages[-1]
             command = None
             if last["role"] == "user":

@@ -1,3 +1,4 @@
+import hashlib
 import json
 import os
 import shutil
@@ -80,7 +81,7 @@ class Pairing(unittest.TestCase):
         import flash_solver
 
         def api(key, messages, deadline, *, before_send, final):
-            before_send(0)
+            before_send(0, "a" * 64)
             last = messages[-1]
             scripts = []
             if last["role"] == "user":
@@ -263,6 +264,28 @@ console.log(argv[0] === 'second' ? 'next page' : 'ok');""")
         valid = report([attempt], [usage])
         self.assertAlmostEqual(valid["cost"]["estimated_cost"], 108 / 1e6)
         self.assertEqual(valid["cost"]["journal_mismatches"], 0)
+        self.assertEqual(valid["cost"]["rows_without_request_trace"], 2 * len(self.entries))
+        digest = "b" * 64
+        traced = dict(row, request_trace_sha256=hashlib.sha256(digest.encode()).hexdigest())
+        issued = dict(attempt, request_sha256=digest)
+        answered = dict(usage, request_sha256=digest)
+        path.write_text(json.dumps(traced))
+        bound = report([issued], [answered])
+        self.assertEqual(bound["cost"]["rows_without_request_trace"], 2 * len(self.entries) - 1)
+        self.assertEqual(bound["cost"]["estimated_cost"], valid["cost"]["estimated_cost"])
+        for sent, received in (
+            (issued, usage),
+            (attempt, answered),
+            (attempt, usage),
+            (issued, dict(answered, request_sha256="a" * 64)),
+            (dict(issued, request_sha256=None), answered),
+        ):
+            bad = report([sent], [received])
+            self.assertEqual(bad["cost"]["journal_mismatches"], 1)
+            self.assertIsNone(bad["cost"]["estimated_cost"])
+            self.assertEqual(bad["paired_success"], valid["paired_success"])
+        path.write_text(json.dumps(row))
+        self.assertEqual(report([issued], [answered])["cost"]["journal_mismatches"], 1)
         swapped = dict(tokens, prompt_cache_hit_tokens=2, prompt_cache_miss_tokens=1)
         for attempts, responses in (
             ([], [usage]),

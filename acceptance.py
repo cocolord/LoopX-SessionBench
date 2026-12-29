@@ -184,7 +184,10 @@ def replay_key(row):
         {
             k: v
             for k, v in row.items()
-            if k not in ("verification", "grading_seconds", "recall_close_seconds", "round", "study")
+            if k not in (
+                "verification", "grading_seconds", "recall_close_seconds",
+                "round", "study", "request_trace_sha256",
+            )
         },
         sort_keys=True,
     )
@@ -418,7 +421,7 @@ def _journal_matches(path, row):
 
     if "request_attempts" not in row:
         # Older solvers wrote usage without a corresponding attempt journal.
-        return not path.with_name("attempt").exists()
+        return "request_trace_sha256" not in row and not path.with_name("attempt").exists()
     try:
         attempts = events("attempt")
         responses = events("usage")
@@ -427,9 +430,20 @@ def _journal_matches(path, row):
             or len(responses) != row["usage_responses"]
         ):
             return False
+        bound = "request_trace_sha256" in row
+        trace = hashlib.sha256()
         for number, event in enumerate(attempts, 1):
             if type(event["attempt"]) is not int or event["attempt"] != number:
                 return False
+            if ("request_sha256" in event) != bound:
+                return False
+            if bound:
+                digest = event["request_sha256"]
+                if not re.fullmatch("[0-9a-f]{64}", digest):
+                    return False
+                trace.update(digest.encode("ascii"))
+        if bound and trace.hexdigest() != row["request_trace_sha256"]:
+            return False
         previous = 0
         for event in responses:
             number = event["attempt"]
@@ -437,6 +451,8 @@ def _journal_matches(path, row):
                 type(number) is not int
                 or not previous < number <= len(attempts)
                 or event["model"] != row["model"]
+                or ("request_sha256" in event) != bound
+                or event.get("request_sha256") != attempts[number - 1].get("request_sha256")
             ):
                 return False
             previous = number
@@ -448,10 +464,14 @@ def _journal_matches(path, row):
 
 
 def checked_cost(cost, trials):
-    mismatches = sum(not _journal_matches(path, row) for path, row in trials)
+    mismatches = unbound = 0
+    for path, row in trials:
+        mismatches += not _journal_matches(path, row)
+        unbound += "request_trace_sha256" not in row
     return dict(
         cost,
         journal_mismatches=mismatches,
+        rows_without_request_trace=unbound,
         estimated_cost=None if mismatches else cost["estimated_cost"],
     )
 

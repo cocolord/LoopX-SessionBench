@@ -360,6 +360,22 @@ cannot certify the behavior of an operator or a remote model alias.
   estimate for that arm or layer only. A retry with no reply can reconcile
   with the logs and still leave an unresolved attempt. Matching logs alone
   cannot establish the amount billed.
+- For new Flash runs, reconcile the **ordered request bodies** before reusing
+  a result. The operator writes `request_sha256` to each attempt and its
+  corresponding usage record. Hash the exact UTF-8 HTTP request body before
+  transmission, excluding headers. The order of messages and shell outputs,
+  clipping, remaining time and tool definitions all matter. The result's
+  `request_trace_sha256` hashes the concatenated lowercase ASCII hex digests
+  in attempt order, including retries and attempts without a reply. Keep
+  these digests private. The journal stores neither bodies nor headers.
+- A missing or inconsistent digest within a traced trial counts as a journal
+  mismatch. `rows_without_request_trace` counts results lacking the trace
+  field, including older runs. Do not backfill them. These diagnostics leave
+  grades and replay identity unchanged. A matching local trace records what
+  the client prepared. It cannot prove transmission, comprehension or
+  independent provenance. Compare with authorized independent request logs
+  when available. If retrieval changes the supplied context, collect a new
+  submission even when both contexts contain the same five citations.
 - `candidate_minus_control` reports candidate pass rate minus each control
   rate. A negative oracle contrast means supplying evidence helped. Oracle
   is a diagnostic intervention. It offers no guarantee of success.
