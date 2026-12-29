@@ -40,6 +40,15 @@ Each module receives a single unlabeled history per fresh container. Only the op
 
 Within that diagnostic compare complete families first, then the mean of per-family evidence recall. Within a family average the individual case recalls. A family needs every variant complete. Empty, invalid, timed out or crashing outputs cannot earn credit. Recent, literal and BM25 (query plus handoff) run on the same cases. The operator retains per-case diagnostics under each stage, including source family, panel and dimensions. A checkpoint score and a final score use different panels. Use the final replay of both builds for longitudinal change.
 
+For autonomous runs, including fixed windows, `first_build` replays the
+checkpoint module on the final panel. The first save can be different.
+Final grading checks the module and its receipt against the operator's
+checkpoint event, even when no feedback reached the builder. A deliberate
+skip leaves no checkpoint event or grade. If the records disagree, restore
+the original trial files before retrying with the same final module. Keep
+the operator journal private and intact. Manual two-stage runs rely on the
+operator's custody of both files and have no capture journal.
+
 Each operator detail row includes the [report group](PANELS.md#reporting-short-native-histories). Keep short Native replays visible when inspecting failures. They still count toward complete-family coverage. That aggregate measures the entire assigned roster and cannot stand in for long-history retrieval. Neither the module input nor the aggregate checkpoint feedback receives these labels.
 
 Freeze each final artifact before looking at any final diagnostic. Evaluate **every** delivered product on the [same executable pairs](AGENTIC_RETRIEVAL_RFC.md#run-the-public-pilot). Never select a winner from the fixed-query panel.

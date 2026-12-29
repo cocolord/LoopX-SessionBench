@@ -12,6 +12,7 @@ import subprocess
 
 import autonomous
 import bench
+import build_retriever
 import executable
 import native
 
@@ -58,13 +59,8 @@ def frozen(run):
         raise ValueError("changed final")
     if (run / "started.json").exists():
         meta = load(run / "started.json")
-        events = [
-            json.loads(line, object_pairs_hook=bench.unique)
-            for line in (run / "events.jsonl").read_text().splitlines()
-        ]
-        if [e["sha256"] for e in events if e["event"] == "final"] != [
-            digest
-        ] or hashlib.sha256(
+        events = build_retriever.final_events(run, digest)
+        if hashlib.sha256(
             autonomous.snapshot(run / "final.mjs")
         ).hexdigest() != digest:
             raise ValueError("unbound final")

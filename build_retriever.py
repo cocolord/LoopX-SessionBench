@@ -196,6 +196,42 @@ def init(run, pack=None, *, pack_sha256=None):
     (run / "version").write_text(version)
 
 
+def final_events(run, digest):
+    """Read the operator journal and require one matching final capture."""
+    events = [
+        json.loads(line, object_pairs_hook=bench.unique)
+        for line in (run / "events.jsonl").read_text().splitlines()
+    ]
+    if [e["sha256"] for e in events if e["event"] == "final"] != [digest]:
+        raise ValueError("unbound final")
+    return events
+
+
+def _checkpoint_source(run, has_checkpoint, autonomous, digest):
+    previous = run / "checkpoint"
+    expected = []
+    first = None
+    if has_checkpoint:
+        receipt = json.loads(
+            (previous / "results.json").read_bytes(), object_pairs_hook=bench.unique
+        )
+        raw = (previous / "submission.mjs").read_bytes()
+        if (
+            receipt.get("stage") != "checkpoint"
+            or hashlib.sha256(raw).hexdigest() != receipt.get("sha256")
+        ):
+            raise ValueError("checkpoint artifact changed")
+        expected.append(receipt["sha256"])
+        first = raw.decode(errors="replace")
+
+    if autonomous or (run / "started.json").exists():
+        events = final_events(run, digest)
+        captured = [e["sha256"] for e in events if e["event"] == "checkpoint"]
+        if captured != expected:
+            raise ValueError("unbound checkpoint")
+    return first
+
+
 def submit(run, stage, module, pack=None, *, autonomous=False):
     if (run / "version").read_text() != fingerprint(pack):
         raise ValueError("changed benchmark, use a new run")
@@ -210,6 +246,11 @@ def submit(run, stage, module, pack=None, *, autonomous=False):
         raise ValueError("expected one regular module for this stage")
     data = module.read_bytes()
     digest = hashlib.sha256(data).hexdigest()
+    first = (
+        _checkpoint_source(run, has_checkpoint, autonomous, digest)
+        if stage == "final"
+        else None
+    )
     folder = run / stage
     folder.mkdir(exist_ok=True)
     frozen = folder / "submission.mjs"
@@ -219,16 +260,6 @@ def submit(run, stage, module, pack=None, *, autonomous=False):
     else:
         with frozen.open("xb") as f:
             f.write(data)
-    first = None
-    if stage == "final" and has_checkpoint:
-        previous = run / "checkpoint"
-        raw = (previous / "submission.mjs").read_bytes()
-        if (
-            hashlib.sha256(raw).hexdigest()
-            != json.loads((previous / "results.json").read_text())["sha256"]
-        ):
-            raise ValueError("checkpoint artifact changed")
-        first = raw.decode(errors="replace")
     totals, details = evaluate(stage, data.decode(errors="replace"), first, pack)
     packet = dict(stage=stage, sha256=digest, scores=totals)
     with (folder / "results.json").open("x") as f:

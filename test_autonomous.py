@@ -1,3 +1,4 @@
+import hashlib
 import json
 from pathlib import Path
 import shutil
@@ -35,6 +36,72 @@ class Autonomous(unittest.TestCase):
                 build.submit(self.run_dir, "final", final, autonomous=True)
         with self.assertRaises(FileExistsError):
             autonomous.Trial(self.run_dir, self.work, 30, {})
+
+    @patch.object(build, "evaluate", return_value=({}, {}))
+    def test_replay_requires_the_captured_checkpoint(self, grade):
+        # Same aggregate, different module. The exchanged pair is internally
+        # consistent, but only the original module belongs to this trial.
+        for fixed in (False, True):
+            with self.subTest(fixed=fixed), TemporaryDirectory() as tmp:
+                run, work = Path(tmp) / "run", Path(tmp) / "work"
+                with patch.object(build, "cases", return_value=[]):
+                    autonomous.prepare(run, work, 30, fixed_window=fixed)
+                trial = autonomous.Trial(run, work, 30, dict(fixed_window=fixed))
+                (work / "checkpoint.mjs").write_bytes(self.first)
+                (work / ("candidate.mjs" if fixed else "final.mjs")).write_text("last")
+                final = trial.collect(lambda: False)
+                folder = run / "checkpoint"
+                receipt = folder / "results.json"
+                artifact = folder / "submission.mjs"
+                original = receipt.read_bytes()
+                swapped = json.loads(original)
+                swapped["sha256"] = hashlib.sha256(b"other").hexdigest()
+                grade.reset_mock()
+
+                def reject():
+                    with self.assertRaises(ValueError):
+                        build.submit(run, "final", final, autonomous=True)
+                    grade.assert_not_called()
+                    self.assertFalse((run / "final/results.json").exists())
+
+                final.write_text("not the captured final")
+                reject()
+                final.write_text("last")
+                receipt.unlink()
+                reject()
+                receipt.write_text(json.dumps(swapped))
+                artifact.write_bytes(b"other")
+                reject()
+                artifact.write_bytes(self.first)
+                receipt.write_bytes(original)
+                events = run / "events.jsonl"
+                journal = events.read_bytes()
+                line = journal.splitlines(keepends=True)[0]
+                events.write_bytes(journal[len(line) :])
+                reject()
+                events.write_bytes(line + journal)
+                reject()
+                events.write_bytes(journal)
+                build.submit(run, "final", final, autonomous=True)
+                self.assertEqual(
+                    grade.call_args.args[1:3], ("last", self.first.decode())
+                )
+
+    @patch.object(build, "evaluate", return_value=({}, {}))
+    def test_omitted_checkpoint_cannot_be_supplied_after_collection(self, grade):
+        (self.work / "final.mjs").write_bytes(self.first)
+        final = self.trial.collect(lambda: False)
+        folder = self.run_dir / "checkpoint"
+        folder.mkdir()
+        (folder / "submission.mjs").write_bytes(self.first)
+        (folder / "results.json").write_text(
+            json.dumps(
+                dict(stage="checkpoint", sha256=hashlib.sha256(self.first).hexdigest())
+            )
+        )
+        with self.assertRaises(ValueError):
+            build.submit(self.run_dir, "final", final, autonomous=True)
+        grade.assert_not_called()
 
     def test_no_late_final_or_fallback(self):
         (self.work / "final.mjs").write_bytes(self.first)
