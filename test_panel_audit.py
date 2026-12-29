@@ -66,6 +66,41 @@ class PanelAudit(unittest.TestCase):
         self.assertEqual(result["full_history"], 17)
         self.assertEqual(result["controls"]["conflicting"], 2)
 
+    def test_stale_reports_can_reveal_every_action_after_withdrawal(self):
+        # Always switching the active build lets a reader invert the old build.
+        rows = [view(a, [a, b]) for a, b in (("east", "west"), ("west", "east"))]
+        result = audit_panel(dict(views=rows, withdraw=[]))
+        self.assertEqual(result["citation_support"]["minimal_views"], 2)
+        self.assertEqual(
+            result["uncited"], dict(hidden=1, no_history=1, text=2, exported=2)
+        )
+        rows.extend(view(a, [a, a]) for a in ("east", "west"))
+        result = audit_panel(dict(views=rows, withdraw=[[11]]))
+        self.assertEqual(result["citation_support"]["minimal_views"], 4)
+        self.assertEqual(
+            result["uncited"], dict(hidden=1, no_history=2, text=2, exported=2)
+        )
+        self.assertEqual(result["withdrawals"][0]["together"], 2)
+
+    def test_common_mask_separates_incidental_metadata_from_text(self):
+        rows = [
+            view("hold", ["failed", "ok", "ready"], (11,)),
+            view("hold", ["ok", "failed", "ready"], (13,)),
+            view("send", ["ok", "ok", "ready"], (11, 13)),
+        ]
+        rows[-1]["history"][-1]["session"] = "production"
+        for order in (rows, rows[::-1]):
+            result = audit_panel(dict(views=order, withdraw=[]))
+            self.assertEqual(
+                result["uncited"], dict(hidden=2, no_history=2, text=2, exported=3)
+            )
+        for row in rows:
+            row["history"].pop()
+        self.assertEqual(
+            audit_panel(dict(views=rows, withdraw=[]))["uncited"],
+            dict(hidden=2, no_history=2, text=2, exported=2),
+        )
+
     def test_redundant_reports_and_counterfactuals(self):
         rows = [
             view("hold", ["red", "red", "same"], (11, 13)),

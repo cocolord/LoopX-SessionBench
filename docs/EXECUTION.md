@@ -262,6 +262,21 @@ text at those positions, ignoring other views' citation choices.
 * `uncontrasted_views` counts views with no other target in the panel.
   They contribute to none of the other counts.
 
+Can a reader still guess the action with **all citations hidden**?
+`uncited.hidden` counts distinct addresses cited anywhere in the panel.
+The audit hides that same union in every view, even with `withdraw=[]`.
+Compare the majority count `uncited.no_history` with the best lookup from
+the remaining ordered texts (`text`) and from their full JSONL records
+(`exported`). A gain only in the latter points to clues such as session
+names. The common mask can also hide useful records in other views.
+Use targeted withdrawals to investigate a particular case.
+
+Suppose a deployment always switches between east and west. The current
+report alone settles the decision, yet the old report also reveals it by
+inversion. Allow renewals in place and cross each old deployment with
+both outcomes. These counts measure predictability inside the supplied
+panel. They cannot establish that a solver used a shortcut.
+
 Minimal sets need not be unique or shortest. For example, if a release
 requires both a successful build and signed approval, either a failed
 build or a missing signature can justify a hold. When both fail, check
@@ -273,6 +288,10 @@ before revising the labels. The exact-ID scorer stays unchanged.
 上例八份历史的引用都足以区分行动，其中四份可以省去一条。最小充分集合也可能
 有多种。例如构建失败和缺少签字都能单独解释暂停。这些计数只对给出的对照成立，
 不能据此直接修改原题判分。
+
+`uncited` 在所有视图中统一遮住曾被引用的位置。对比只猜多数行动、读取剩余正文、
+读取剩余完整记录三种上限。若每次部署必定切换机房，只看旧记录也能反推出当前机房。
+加入原地续期的对照再测。即使引用已经最小充分，其他位置仍可能泄露答案。
 
 ### Could one reader predict both the action and the citations?
 

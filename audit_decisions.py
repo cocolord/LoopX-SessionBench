@@ -441,7 +441,7 @@ def audit_panel(data):
     for column in zip(*(history for _, history in panel), strict=True):
         encoded = tuple(history_bytes([row]) for row in column)
         if len(set(encoded)) > 1:
-            varying.append((column[0]["seq"], encoded))
+            varying.append((column[0]["seq"], encoded, column))
 
     def lookup_hits(observations, answers):
         # A reader familiar with the panel can guess once per observable group.
@@ -450,11 +450,14 @@ def audit_panel(data):
             buckets[observation][answer] += 1
         return sum(max(counts.values()) for counts in buckets.values())
 
-    def ceiling(hidden):
+    def ceiling(hidden, *, text_only=False):
         # Use the same mask in every view. Removing just the gold events
         # from each one can reveal the answer through the resulting holes.
         remaining = (
-            tuple(values[i] for seq, values in varying if seq not in hidden)
+            tuple(
+                rows[i]["text"] if text_only else values[i]
+                for seq, values, rows in varying if seq not in hidden
+            )
             for i in range(len(panel))
         )
         return lookup_hits(remaining, (label for label, _ in panel))
@@ -474,6 +477,15 @@ def audit_panel(data):
     )
     result["citation_support"] = _citation_support(panel, keys)
     result["full_history"] = ceiling(set())
+    # Keep a common mask even when a view needs fewer citations. Otherwise
+    # the missing addresses themselves can disclose which action to take.
+    cited = frozenset().union(*keys)
+    result["uncited"] = dict(
+        hidden=len(cited),
+        no_history=result["adaptive"][0],
+        text=ceiling(cited, text_only=True),
+        exported=ceiling(cited),
+    )
     result["withdrawals"] = [
         dict(
             events=len(group),
