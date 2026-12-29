@@ -203,6 +203,38 @@ def _aligned_panel(examples):
     return panel
 
 
+def _citation_support(panel, keys):
+    """Compare the same cited texts across views, ignoring the other view's IDs."""
+    counts = dict(
+        sufficient_views=0, minimal_views=0, ambiguous_views=0, uncontrasted_views=0
+    )
+    if len({label for label, _ in panel}) == 1:
+        counts["uncontrasted_views"] = len(panel)
+        return counts
+
+    positions = {row["seq"]: i for i, row in enumerate(panel[0][1])}
+    for (target, history), ids in zip(panel, keys, strict=True):
+        indices = [positions[address] for address in ids]
+        necessary = set()
+        for other, alternative in panel:
+            if other == target:
+                continue
+            differences = [
+                i for i in indices if history[i]["text"] != alternative[i]["text"]
+            ]
+            if not differences:
+                counts["ambiguous_views"] += 1
+                break
+            # Dropping this one citation would make the two projections identical.
+            if len(differences) == 1:
+                necessary.add(differences[0])
+        else:
+            counts["sufficient_views"] += 1
+            if len(necessary) == len(ids):
+                counts["minimal_views"] += 1
+    return counts
+
+
 def _metadata(history):
     return tuple(
         (
@@ -440,6 +472,7 @@ def audit_panel(data):
         opposite_pairs=len(opposite),
         reusable_pairs=sum(opposite),
     )
+    result["citation_support"] = _citation_support(panel, keys)
     result["full_history"] = ceiling(set())
     result["withdrawals"] = [
         dict(

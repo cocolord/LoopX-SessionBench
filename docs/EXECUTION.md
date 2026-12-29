@@ -243,6 +243,37 @@ These author diagnostics leave solver access and grading unchanged.
 无论撤回哪个功能都应暂停。八份历史只有四份的全部引用都各有反例。
 缺少反例时，先区分对照不足、仅供复核和确实多余的引用，再用交换补丁检验工程行为。
 
+### Do the cited texts settle the decision?
+
+Read `citation_support` alongside `citation_reversals`. For each view,
+hold its cited positions fixed across all other views. Compare only the
+text at those positions, ignoring other views' citation choices.
+
+* `sufficient_views` counts views whose cited texts distinguish them from
+  every different target. All eight rollback views above qualify.
+* `minimal_views` counts the subset where dropping any one citation
+  breaks that distinction. Four qualify. When the builds differ, the
+  two build reports alone justify a hold.
+* `ambiguous_views` counts views where a different target has the same
+  cited texts. Try citing only the disabled feature when the builds
+  match. A mismatched build can have the same feature disabled but
+  requires a hold, even though changing the feature alone can reverse
+  the original decision.
+* `uncontrasted_views` counts views with no other target in the panel.
+  They contribute to none of the other counts.
+
+Minimal sets need not be unique or shortest. For example, if a release
+requires both a successful build and signed approval, either a failed
+build or a missing signature can justify a hold. When both fail, check
+both explanations separately. A missing alternative can make weak
+citations look sufficient. Check plausible omissions and spurious cues
+before revising the labels. The exact-ID scorer stays unchanged.
+
+中文说明　逐份固定本侧的引用位置，检查其他行动是否可能对应完全相同的引用正文。
+上例八份历史的引用都足以区分行动，其中四份可以省去一条。最小充分集合也可能
+有多种。例如构建失败和缺少签字都能单独解释暂停。这些计数只对给出的对照成立，
+不能据此直接修改原题判分。
+
 ### Could one reader predict both the action and the citations?
 
 In the local panel report, compare `adaptive[k]` with
