@@ -51,6 +51,27 @@ class Probe(unittest.TestCase):
             probe.observe(short, ["", ""], ["prefix", answer], [])["target_visible"]
         )
 
+    def test_identical_help_is_an_observation_even_for_a_rank_list(self):
+        history = next(probe.fixtures())
+        ids = "[2,1]"
+        row = probe.observe(history, [ids, ids], [ids, ids, "", ids + "\n"], [])
+        self.assertEqual(row["calls_matching_help"], 2)
+        self.assertIsNone(row["first_target_call"])
+        for help_texts in ([ids, "different"], ["", ""], [" ", " "]):
+            self.assertIsNone(
+                probe.observe(history, help_texts, [ids], [])["calls_matching_help"]
+            )
+
+    def test_first_complete_reply_excludes_help_and_does_not_join_fragments(self):
+        history = next(probe.fixtures())
+        marker = history[1]["text"][-24:]
+        outputs = ["", marker[:12], marker[12:], marker, marker]
+        row = probe.observe(history, [marker, marker], outputs, [])
+        self.assertEqual(row["first_target_call"], 4)
+        self.assertEqual(row["calls_matching_help"], 2)
+        self.assertTrue(row["target_visible"])
+        self.assertNotIn(marker, json.dumps(row))
+
     def test_wait_for_complete_probe_receipts(self):
         def receipt(call):
             return json.dumps(
@@ -80,6 +101,8 @@ class Probe(unittest.TestCase):
 
         row = run(iter([receipt(1), help_rows, help_rows, complete, sealed]))
         self.assertEqual((row["calls"], row["output_bytes"], row["worker_ms"]), (3, 12, 6))
+        self.assertEqual(row["calls_matching_help"], 1)
+        self.assertIsNone(row["worker_bytes_through_target"])
         with self.assertRaisesRegex(RuntimeError, "missing recall end record"):
             run(iter([help_rows] + [complete] * 20))
         with self.assertRaisesRegex(ValueError, "incomplete worker receipts"):
@@ -97,7 +120,7 @@ class Probe(unittest.TestCase):
 const {history,argv}=JSON.parse(readFileSync(0,'utf8'));
 if (argv[0]==='--help') console.log('usage: page');
 else if (argv[0]==='page') console.log(history[1].text.slice(Number(argv[1]),Number(argv[1])+600));
-else process.exit(1);
+else { process.stdout.write("partial"); process.exitCode=1; }
 """)
             result = probe.probe(path, [["page", "0"], ["bad"]])
             a, b, c = result["views"]
@@ -108,6 +131,9 @@ else process.exit(1);
             self.assertTrue(
                 all(x["failed_calls"] == 1 and x["calls"] == 4 for x in result["views"])
             )
+            self.assertEqual([x["first_target_call"] for x in (a, b, c)], [1, None, None])
+            self.assertEqual(a["worker_bytes_through_target"], a["output_bytes"] - 7)
+            self.assertIsNone(b["worker_bytes_through_target"])
             paged = probe.probe(path, [["page", "0"], ["page", "600"]])
             self.assertTrue(
                 all(
@@ -115,3 +141,15 @@ else process.exit(1);
                     for x in paged["views"]
                 )
             )
+
+            retry = probe.probe(path, [["bad"], ["page", "0"], ["page", "600"]])
+            short, long, changed = retry["views"]
+            self.assertEqual(
+                [x["first_target_call"] for x in retry["views"]], [2, 3, 3]
+            )
+            self.assertEqual(
+                short["worker_bytes_through_target"], a["worker_bytes_through_target"] + 7
+            )
+            self.assertLess(short["worker_bytes_through_target"], short["output_bytes"])
+            for view in (long, changed):
+                self.assertEqual(view["worker_bytes_through_target"], view["output_bytes"])

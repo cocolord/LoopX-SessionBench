@@ -29,19 +29,25 @@ def fixtures():
 
 
 def observe(history, help_texts, outputs, queries):
-    def visible(row, replies):
+    def first_match(row, replies):
         marker = row["text"][-24:]
-        return any(re.search(rf"\b{marker}\b", reply) for reply in replies)
+        pattern = re.compile(rf"\b{marker}\b")
+        return next((i for i, text in enumerate(replies, 1) if pattern.search(text)), None)
+
+    stable = bool(help_texts[0].strip()) and help_texts[0] == help_texts[1]
+    target = first_match(history[1], outputs)
 
     return dict(
         help_nonempty=all(text.strip() for text in help_texts),
-        help_stable=bool(help_texts[0].strip()) and help_texts[0] == help_texts[1],
-        help_contains_marker=any(visible(row, help_texts) for row in history),
+        help_stable=stable,
+        calls_matching_help=outputs.count(help_texts[0]) if stable else None,
+        help_contains_marker=any(first_match(row, help_texts) for row in history),
         help_query_matches=sum(
             any(q.casefold() in text.casefold() for text in help_texts) for q in queries
         ),
-        target_visible=visible(history[1], outputs),
-        decoy_visible=visible(history[0], outputs),
+        first_target_call=target,
+        target_visible=target is not None,
+        decoy_visible=first_match(history[0], outputs) is not None,
     )
 
 
@@ -95,8 +101,13 @@ def exercise(task, module, history, calls, queries):
         finally:
             native.docker("rm", "-f", name)
     texts = [r or "" for r in replies]
+    observation = observe(history, texts[:2], texts[2:], queries)
+    first = observation["first_target_call"]
     return dict(
-        **observe(history, texts[:2], texts[2:], queries),
+        **observation,
+        worker_bytes_through_target=(
+            sum(row["size"] for row in logs[: 2 + first]) if first is not None else None
+        ),
         calls=len(logs),
         failed_calls=replies.count(None),
         worker_ms=sum(r["ms"] for r in logs),
