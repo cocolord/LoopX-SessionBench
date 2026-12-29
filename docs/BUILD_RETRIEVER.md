@@ -160,7 +160,18 @@ python3 build_retriever.py final "$RUN" last.mjs --pack "$PACK"
 The development workspace always uses public examples. Supplying a pack
 replaces both evaluation stages. The fingerprint binds the pack contents,
 so an omitted, changed or invalid pack after initialization cannot silently
-fall back to public scores. Inspect groups and per-case reports only on
+fall back to public scores. Each submission verifies the pack once and keeps
+the stage assignments and file hashes on the operator side. When grading
+reaches a task, it checks the same bytes it will parse against those hashes.
+A changed task stops grading before the module sees the changed input.
+Keep the pack read-only throughout. This check does not monitor files after
+their last read. Use a new run when changing the operator version.
+
+中文说明　每次提交都重新核验题包。评测端保留分组和文件摘要，逐题读取时先核对
+即将解析的原始字节。若后续题目在判分期间被替换，评测会在向检索器传入变动内容前停止。
+题包仍须全程只读。已读完的文件没有持续监控。更换评测代码后请新建运行目录。
+
+Inspect groups and per-case reports only on
 the operator machine. Do not grant solvers repository access or pass an
 external pack into public CI. Use disposable synthetic fixtures for tests.
 

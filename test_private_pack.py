@@ -78,6 +78,48 @@ class External(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "changed benchmark"):
                 builder.submit(run, "checkpoint", run / "workspace/retriever.mjs", pack)
 
+    def test_grading_cannot_mix_two_pack_versions(self):
+        # A refresh between executions must not change the second answer key.
+        other = self.pack / "tasks/second"
+        shutil.copytree(self.pack / "tasks/east", other)
+        write_history(other, ["bridge inspected span second", "bridge painted"])
+        run = self.pack.parent / "run"
+        builder.init(run, self.pack)
+        module = run / "workspace/retriever.mjs"
+        calls = []
+
+        def refresh(source, data):
+            calls.append(data["history"][0]["text"])
+            write_history(other, ["bridge paint", "bridge inspected span second"])
+            key = other / "judgment.json"
+            bench.write(key, dict(json.loads(key.read_text()), seq=2))
+            return [1]
+
+        with patch.object(builder, "run_module", side_effect=refresh):
+            with self.assertRaisesRegex(ValueError, "changed"):
+                builder.submit(run, "checkpoint", module, self.pack)
+        self.assertEqual(calls, ["bridge inspected span east"])
+        self.assertFalse((run / "checkpoint/results.json").exists())
+        with self.assertRaisesRegex(ValueError, "changed benchmark"):
+            builder.submit(run, "checkpoint", module, self.pack)
+
+    def test_release_checks_raw_bytes_of_each_file_before_decoding(self):
+        folder = self.pack / "tasks/west"
+        brief = folder / "instruction.md"
+        brief.write_bytes(b"Which bridge inspection applies?\r\nPlease check.")
+        release = private_pack.inspect_pack(self.pack)
+        expected = bench.load("west", root=folder.parent)
+        self.assertEqual(release.load("west"), expected)
+        for name in sorted(bench.FILES):
+            with self.subTest(file=name):
+                path = folder / name
+                original = path.read_bytes()
+                path.write_bytes(original + b"\n")
+                with self.assertRaisesRegex(ValueError, "changed"):
+                    release.load("west")
+                path.write_bytes(original)
+        self.assertEqual(release.load("west"), expected)
+
     def test_overlap(self):
         for family in ("f03", "east"):
             bench.write(
