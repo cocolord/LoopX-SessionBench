@@ -32,6 +32,16 @@ The capture probe now binds two synthetic items with the pinned page provider. B
 
 中文说明　捕获检查现在用固定版本的页面函数为两条模拟消息生成页面标识，两份回执都属于该页。旧检查缺少页面标识和消息列表，会误判主动核对页面的实现。请成对重新导出，按题包摘要分开统计。
 
+Suppose a receipt read stalls on a two-message page. The caller retries
+with just the first message, then restores the second before returning.
+The final page looks right even though the retry skipped a message.
+The probe keeps its own copies of the expected page and receipts. It
+checks the arguments at each read and at final verification. Equivalent
+copies still pass. Re-export both views and group results by fixture
+digest. The histories, CI choices and citation checks are unchanged.
+
+中文说明　两条消息的回执读取受阻后，如果只重试第一条，返回前再把第二条放回，末态看起来仍然正确。核验器单独保存原页和回执，每次调用都核对实际参数。内容相同的副本仍可通过。请重新导出两侧并按题包摘要区分结果。历史、CI 选择和引用检查不变。
+
 ### Final review in new exports
 
 Suppose an operator captures two messages. The provider reports a successful review for one message, or for another page. A correct capture retry alone cannot establish that both original messages were reviewed. Both views now require the final report to identify the captured page and confirm its full size with matching integer counts and a boolean success flag. The probes include successful reviews of one and two messages, an unfinished review and synthetic provider faults such as missing fields, a wrong total with the correct settled count, and non-integer counts. The faults test the consumer's behavior and do not imply an observed provider incident.
