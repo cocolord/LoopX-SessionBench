@@ -16,6 +16,131 @@ import native_acceptance as na
 
 
 class NativeAcceptanceTests(unittest.TestCase):
+    def test_classify_cli_rejects_ambiguous_input_before_scoring(self):
+        from contextlib import redirect_stderr, redirect_stdout
+        from io import StringIO
+        from test_acceptance import trial
+
+        with TemporaryDirectory() as tmp:
+            path = Path(tmp) / "run.json"
+            valid = json.dumps(trial("a", calls=40))
+            for raw in ['{"calls":41,' + valid[1:], '{"nested":{"code":1,"code":0},' + valid[1:], '[]']:
+                with self.subTest(raw=raw):
+                    path.write_text(raw, encoding="utf-8")
+                    out, err = StringIO(), StringIO()
+                    with redirect_stdout(out), redirect_stderr(err), self.assertRaises(SystemExit) as exc:
+                        na.main(["classify", str(path)])
+                    self.assertEqual(exc.exception.code, 2)
+                    self.assertEqual(out.getvalue(), "")
+                    self.assertIn("invalid classification record", err.getvalue())
+
+    def test_strict_receipts_precede_next_turn(self):
+        calls = [dict(id=k, function=dict(name="shell", arguments={"script": k})) for k in "ab"]
+        events = [dict(call_id=k, exit_code=0, output="ok",
+                       script_sha256=na.sha256_bytes(k.encode())) for k in "ab"]
+        a, b = [dict(role="tool", tool_call_id=k,
+                     content=dict(exit_code=0, output="ok", truncated=False)) for k in "ab"]
+        batch = dict(role="assistant", tool_calls=calls)
+        next_turn = dict(role="assistant", content="Both passed.")
+        def audit(*messages):
+            return na.audit_execution_binding(list(messages), events, require_shell_digest=True)
+        self.assertTrue(audit(batch, a, b, next_turn)["ok"])
+        self.assertIn("receipt_order_mismatch@1", audit(batch, b, a)["errors"])
+        for role in ("assistant", "user", "system"):
+            with self.subTest(role=role):
+                interrupted = audit(batch, a, dict(next_turn, role=role), b)
+                self.assertIn("turn_before_receipts@2", interrupted["errors"])
+
+    def test_binding_rejects_ambiguous_tool_receipts(self):
+        event = dict(call_id="c", exit_code=0, output="ok")
+        for fields, expected in [
+            ('"code":0', True),
+            ('"exit_code":0,"code":0', True),
+            ('"exit_code":1,"exit_code":0', False),
+            ('"code":1,"exit_code":0', False),
+            ('"code":false,"exit_code":0', False),
+            ('"output":"failed","exit_code":0', False),
+        ]:
+            with self.subTest(fields=fields):
+                messages = [
+                    dict(role="assistant", tool_calls=[dict(id="c")]),
+                    dict(role="tool", tool_call_id="c", content='{' + fields + ',"output":"ok"}'),
+                ]
+                self.assertEqual(na.audit_execution_binding(messages, [event])["ok"], expected)
+
+    def test_exact_shell_binding(self):
+        def pair(cid):
+            fn = dict(name="shell", arguments=json.dumps({"script": "printf ok"}))
+            return [dict(role="assistant", tool_calls=[dict(id=cid, function=fn)]),
+                    dict(role="tool", tool_call_id=cid, content=dict(exit_code=0, output="ok", truncated=False))]
+        events = [dict(call_id=cid, exit_code=0, output="ok",
+                       script_sha256=na.sha256_bytes(b"printf ok")) for cid in ("a", "b")]
+        messages = pair("a") + pair("b")
+        def strict(rows):
+            return na.audit_execution_binding(messages, rows, require_shell_digest=True)
+        self.assertTrue(strict(events)["ok"])
+        for flag in [True, None, 0, "false"]:
+            messages[1]["content"]["truncated"] = flag
+            self.assertFalse(strict(events)["ok"])
+        del messages[1]["content"]["truncated"]
+        self.assertFalse(strict(events)["ok"])
+        messages[1]["content"]["truncated"] = False
+        self.assertFalse(strict([dict(events[0], output_sha256=None), events[1]])["ok"])
+        self.assertFalse(strict(events[::-1])["ok"])
+        self.assertFalse(na.audit_execution_binding([], [], require_shell_digest=True)["ok"])
+        self.assertFalse(strict([dict(events[0], script_sha256=None), events[1]])["ok"])
+        fn = messages[0]["tool_calls"][0]["function"]
+        for raw in ['{"script":"echo ok"}', '{"script":"foo","script":"printf ok"}',
+                    '{"script":"printf ok","extra":true}', '{"script":"printf ok "}', "null"]:
+            fn["arguments"] = raw
+            result = strict(events)
+            self.assertIn("execution_script_mismatch:a", result["errors"])
+            self.assertNotIn("a", result["bound_call_ids"])
+
+    def test_partial_native_budget_without_full(self):
+        from test_acceptance import trial
+
+        for changes in ({}, {"calls": 41}, {"seconds": -1}, {"timed_out": True}):
+            row = dict(arm="obelisk", calls=40, seconds=1, invalid=True, sealed_at=None)
+            row.update(changes)
+            for record in (row, trial("a", **changes)):
+                record.pop("full", None)
+                result = na.classify_outcome(record)
+                self.assertEqual(result["category"], "contradictory_receipt")
+                self.assertNotIn("native_outcome", result)
+
+    def test_budget_before_missing_submission_diagnosis(self):
+        base = dict(arm="obelisk", calls=40, seconds=12, timed_out=False,
+                    sealed_at=None, invalid=True, full=False)
+        for changes, expected in [
+            ({}, "no_submission"),
+            (dict(calls=41), "contradictory_receipt"),
+            (dict(seconds=-1), "contradictory_receipt"),
+            (dict(timed_out=True), "contradictory_receipt"),
+            (dict(seconds=601, timed_out=True), "solver_timeout"),
+            (dict(arm="evidence", calls=20, seconds=300, timed_out=True), "solver_timeout"),
+            (dict(arm="evidence", calls=21), "contradictory_receipt"),
+            (dict(calls=41, oom_killed=True), "infrastructure_failure"),
+        ]:
+            with self.subTest(changes=changes):
+                outcome = na.classify_outcome(dict(base, **changes))
+                category = outcome["category"]
+                self.assertEqual(outcome["detail"] if category == "model_failure" else category, expected)
+
+    def test_stripped_trial_is_not_a_solver_failure(self):
+        for seal in (None, 1.0):
+            row = dict(arm="sess", view="a", sealed_at=seal, invalid=seal is None)
+            self.assertEqual(na.classify_outcome(row)["category"], "contradictory_receipt")
+
+    def test_malformed_native_fields_cannot_bypass_classification(self):
+        from test_acceptance import trial
+
+        missing = trial("a", calls=41)
+        del missing["arm"]
+        for row in (missing, trial("a", arm=None, calls=21), trial("a", arm="evidnce", calls=21)):
+            self.assertEqual(na.classify_outcome(row)["category"], "contradictory_receipt")
+        self.assertEqual(na.classify_outcome(trial("a", behavior=None))["category"], "missing_verifier_receipt")
+
     def test_native_budget(self):
         from test_acceptance import trial
 

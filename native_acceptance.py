@@ -8,6 +8,7 @@ Does not relax solver isolation or modify existing LoopX-SessionBench scoring en
 from __future__ import annotations
 
 import argparse
+from collections import deque
 import hashlib
 import json
 import os
@@ -21,6 +22,7 @@ from tempfile import TemporaryDirectory
 from typing import Any, Callable
 
 import native
+from bench import unique
 from execution.verify import check_gate, read_submission
 
 VERIFIER_MIN_TMPFS_MIB = 2048
@@ -1125,11 +1127,11 @@ def replay_original_actions(
     }
 
 
-def _parse_tool_receipt_json(content: Any) -> tuple[int, str] | None:
+def _parse_tool_receipt_json(content: Any, *, require_complete: bool = False) -> tuple[int, str] | None:
     if isinstance(content, str):
         try:
-            obj = json.loads(content)
-        except json.JSONDecodeError:
+            obj = json.loads(content, object_pairs_hook=unique)
+        except ValueError:
             return None
     elif isinstance(content, dict):
         obj = content
@@ -1137,19 +1139,43 @@ def _parse_tool_receipt_json(content: Any) -> tuple[int, str] | None:
         return None
     if not isinstance(obj, dict):
         return None
-    if "exit_code" in obj and type(obj["exit_code"]) is int:
-        rc = obj["exit_code"]
-    elif "code" in obj and type(obj["code"]) is int:
-        rc = obj["code"]
-    else:
+    if require_complete and obj.get("truncated") is not False:
         return None
+    codes = [obj[k] for k in ("exit_code", "code") if k in obj]
+    if not codes or any(type(code) is not int or code != codes[0] for code in codes):
+        return None
+    rc = codes[0]
     out = obj.get("output")
     if not isinstance(out, str):
+        return None
+    try:
+        out.encode("utf-8")
+    except UnicodeEncodeError:
         return None
     return rc, out
 
 
-def audit_execution_binding(messages: list[Any], execution_events: list[Any]) -> dict[str, Any]:
+def _shell_digest(call: dict[str, Any]) -> str | None:
+    fn = call.get("function")
+    if not isinstance(fn, dict) or fn.get("name") != "shell":
+        return None
+    args = fn.get("arguments")
+    try:
+        if isinstance(args, str):
+            args = json.loads(args, object_pairs_hook=unique)
+        if not isinstance(args, dict) or set(args) != {"script"}:
+            return None
+        script = args["script"]
+        if not isinstance(script, str) or not script.strip():
+            return None
+        return sha256_bytes(script.encode())
+    except ValueError:
+        return None
+
+
+def audit_execution_binding(
+    messages: list[Any], execution_events: list[Any], *, require_shell_digest: bool = False
+) -> dict[str, Any]:
     """Detect assistant-fabricated tool receipts and enforce 1-to-1 binding to independent execution events."""
     errors: list[str] = []
     fabricated_receipts: list[dict[str, Any]] = []
@@ -1175,6 +1201,9 @@ def audit_execution_binding(messages: list[Any], execution_events: list[Any]) ->
         has_output = isinstance(ev.get("output"), str)
         out_sha = ev.get("output_sha256")
         has_sha = isinstance(out_sha, str) and bool(SHA256_HEX_RE.match(out_sha))
+        if require_shell_digest and (("output" in ev and not has_output) or ("output_sha256" in ev and not has_sha)):
+            errors.append(f"bad_execution_output:{cid}")
+            continue
         if not has_output and not has_sha:
             errors.append(f"missing_execution_event_output:{cid}")
             continue
@@ -1185,9 +1214,11 @@ def audit_execution_binding(messages: list[Any], execution_events: list[Any]) ->
             continue
         events_by_id[cid] = ev
 
+    unbound_scripts: set[str] = set()
     declared_calls: dict[str, int] = {}
     dup_call_ids: set[str] = set()
     answered_ids: set[str] = set()
+    pending: deque[str] = deque()
     bound_ids: set[str] = set()
 
     for idx, msg in enumerate(messages):
@@ -1195,6 +1226,8 @@ def audit_execution_binding(messages: list[Any], execution_events: list[Any]) ->
             errors.append(f"bad_message_type@{idx}")
             continue
         role = msg.get("role")
+        if pending and role != "tool":
+            errors.append(f"turn_before_receipts@{idx}")
         content = msg.get("content")
         if role == "assistant":
             if isinstance(content, str):
@@ -1227,6 +1260,14 @@ def audit_execution_binding(messages: list[Any], execution_events: list[Any]) ->
                             dup_call_ids.add(cid)
                             continue
                         declared_calls[cid] = idx
+                        if require_shell_digest:
+                            pending.append(cid)
+                        event = events_by_id.get(cid)
+                        if event is not None and (require_shell_digest or "script_sha256" in event):
+                            digest = _shell_digest(call)
+                            if digest is None or digest != event.get("script_sha256"):
+                                errors.append(f"execution_script_mismatch:{cid}")
+                                unbound_scripts.add(cid)
         elif role == "tool":
             cid = msg.get("tool_call_id")
             if not isinstance(cid, str) or not cid.strip():
@@ -1239,9 +1280,11 @@ def audit_execution_binding(messages: list[Any], execution_events: list[Any]) ->
                 errors.append(f"duplicate_tool_message@{idx}:{cid}")
                 continue
             answered_ids.add(cid)
-            if cid in dup_call_ids:
+            if require_shell_digest and (not pending or pending.popleft() != cid):
+                errors.append(f"receipt_order_mismatch@{idx}")
+            if cid in dup_call_ids or cid in unbound_scripts:
                 continue
-            parsed = _parse_tool_receipt_json(content)
+            parsed = _parse_tool_receipt_json(content, require_complete=require_shell_digest)
             if parsed is None:
                 errors.append(f"malformed_tool_message_json@{idx}")
                 continue
@@ -1263,6 +1306,12 @@ def audit_execution_binding(messages: list[Any], execution_events: list[Any]) ->
                     errors.append(f"execution_output_mismatch:{cid}")
                     continue
             bound_ids.add(cid)
+
+    if require_shell_digest:
+        if not declared_calls:
+            errors.append("missing_shell_execution")
+        elif list(declared_calls) != list(events_by_id):
+            errors.append("execution_order_mismatch")
 
     for cid in declared_calls:
         if cid in dup_call_ids:
@@ -1399,10 +1448,15 @@ def classify_outcome(record: dict[str, Any]) -> dict[str, Any]:
     invalid = record.get("invalid") is True
 
     contradictions = _find_receipt_contradictions(record, submitted, has_seal, invalid)
-    if submitted and "arm" in record and "full" in record:
+    trial_fields = ("arm", "view", "protocol", "interface_ok")
+    if ("arm" in record and "view" in record) or "calls" in record or "seconds" in record or (
+        "full" in record and any(field in record for field in trial_fields)
+    ):
         import acceptance
 
         try:
+            if record["arm"] not in native.ARMS:
+                raise ValueError("unknown Native arm")
             acceptance.outcome(record)
         except (KeyError, TypeError, ValueError, OverflowError):
             contradictions.append("invalid_native_outcome")
@@ -1419,6 +1473,7 @@ def classify_outcome(record: dict[str, Any]) -> dict[str, Any]:
         record.get("verifier_receipt_missing") is True
         or record.get("verifier_receipt_ok") is False
         or (submitted and not invalid and missing_bool_checks)
+        or (submitted and not invalid and "behavior" in record and record["behavior"] is None)
     ):
         return _result("missing_verifier_receipt", "missing_or_incomplete_verifier_checks")
 
@@ -1524,7 +1579,12 @@ def main(argv: list[str] | None = None) -> int:
         return 0 if res["passed"] else 1
 
     if args.cmd == "classify":
-        obj = json.loads(args.path.read_text(encoding="utf-8"))
+        try:
+            obj = json.loads(args.path.read_text(encoding="utf-8"), object_pairs_hook=unique)
+        except (ValueError, RecursionError):
+            ap.error("invalid classification record: expected JSON with unique fields")
+        if not isinstance(obj, dict):
+            ap.error("invalid classification record: expected an object")
         print(json.dumps(classify_outcome(obj), indent=2))
         return 0
 
