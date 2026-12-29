@@ -334,6 +334,13 @@ image IDs, providers, lineages and rates to the trial. Independently check build
 access isolation, provenance, ordering and provider identity. A digest
 cannot certify the behavior of an operator or a remote model alias.
 
+The paired runtime includes the objective, gates and metric definitions in
+`acceptance.json`, the submission reader in `autonomous.py` and the host's
+timeout mapping in `execution/verify.py`. Keep the checkout read-only for
+the entire study. A change to any of these files requires a new freeze,
+even if both configurations produce identical raw measurements. Use the
+original checkout to reproduce older studies. Keep their receipts unchanged.
+
 - Each family and round counts once. Both views must pass regression and
   choose the right CI action. A completed failed attempt counts against
   the arm. Missing receipts make that arm's score and contrasts unavailable.

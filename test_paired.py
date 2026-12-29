@@ -608,18 +608,41 @@ console.log(argv[0] === 'second' ? 'next page' : 'ok');""")
             self.assertEqual(partial["arms"]["candidate"], result["arms"]["candidate"])
             self.assertFalse(partial["arms"]["evidence"]["available"])
 
-    def test_runtime_binds_handoff_format(self):
-        # Keep the fixture unchanged and vary only the export reader.
+    def test_runtime_binds_handoff_submission_and_scoring_inputs(self):
         with TemporaryDirectory() as tmp:
             root = Path(tmp)
             shutil.copytree(native.ROOT / "execution", root / "execution")
             for path in native.ROOT.glob("*.py"):
                 shutil.copy2(path, root)
-            shutil.copy2(native.ROOT / "loopx_session.mjs", root)
+            for name in ("loopx_session.mjs", "acceptance.json"):
+                shutil.copy2(native.ROOT / name, root)
             with patch.object(native, "ROOT", root):
                 before = paired.runtime()
-                (root / "executable.py").write_text("# revised framing")
-                self.assertNotEqual(before, paired.runtime())
+                self.assertEqual(before, self.plan["runtime"])
+                for name in (
+                    "executable.py",
+                    "autonomous.py",
+                    "execution/verify.py",
+                    "acceptance.json",
+                ):
+                    with self.subTest(name=name):
+                        path = root / name
+                        original = path.read_bytes()
+                        try:
+                            if name == "acceptance.json":
+                                spec = json.loads(original)
+                                for metric in spec["metrics"]:
+                                    metric["primary"] = (
+                                        metric["metric"] == "paired_strict"
+                                    )
+                                path.write_text(json.dumps(spec))
+                            else:
+                                path.write_bytes(original + b"\n# revised policy\n")
+                            with self.assertRaisesRegex(ValueError, "frozen protocol"):
+                                paired.report(self.root, self.plan)
+                        finally:
+                            path.write_bytes(original)
+                        self.assertEqual(before, paired.runtime())
 
     def test_admission_binds_checkout(self):
         args = (
