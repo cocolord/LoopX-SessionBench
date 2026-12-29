@@ -165,6 +165,37 @@ scores or test whether the agent understood the evidence.
 后者允许额外的有效位置，同族多题通过只计一族。
 命中时排查模板复用或巧合，未命中仍需独立核实来源。结果仅留评测方，不参与判分。
 
+### Could an older public release reveal the evidence after renumbering?
+
+Adding two setup events changes every citation number. Someone with a
+published answer key can still look for the marked texts in the new history.
+To test this separately, choose the public references before opening the
+evaluation pack. Use a complete local checkout and the full 40-character
+commit ID for each previously published case. Repeat the option as needed.
+
+```bash
+GIT_NO_LAZY_FETCH=1 python3 audit_decisions.py --pack "$PACK" \
+  --published-case "$OLD_COMMIT:$OLD_SLUG"
+```
+
+The operator reads only the four committed data files per reference using
+the current case reader. Missing or incompatible references stop this check.
+Keep the list with the review. `published_cases.refs_sha256` covers the sorted
+unique arguments joined with a newline and no trailing newline.
+
+For each stage, `published_text` looks for every occurrence of a previously
+marked event, matching the entire text after collapsing whitespace. It ignores
+session names and event numbers. Any match counts as an attempt. More than
+five positions count as `overflow` and receive no credit. The operator never
+uses the new key to narrow the guesses. Report these counts separately from
+handoff predictions. A match can reflect boilerplate. Check translations,
+rewrites and releases outside the reference list independently.
+
+中文说明　重排编号后，仍可能用旧版公开标注找齐证据。看新题前先固定公开提交和题名，
+逐项传入 `--published-case`。只读数据，不运行旧代码。缺失或不兼容的旧题会报错。
+按完整事件正文合并空白后比较，命中超过五处单列且不得分。与题面猜号的结果分开报告。
+模板重合需要排查，改写、翻译和清单外的版本仍需核实来源。
+
 After review, set `APPROVED_SHA` to the saved `pack_sha256`. Keep the pack
 read-only. A changed stage assignment, task file or lineage declaration
 will fail the digest check before the run directory is created. Recomputing

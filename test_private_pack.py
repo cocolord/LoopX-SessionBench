@@ -64,6 +64,84 @@ class External(unittest.TestCase):
         self.pack = Path(tmp.name) / "pack"
         example(self.pack)
 
+    def test_old_public_text_follows_an_event_across_renumbering(self):
+        west = self.pack / "tasks/west"
+        write_history(west, ["intake", "bridge paint", "bridge inspected span west"])
+        key = west / "judgment.json"
+        bench.write(key, dict(json.loads(key.read_text()), seq=3))
+        ref = "a" * 40 + ":prior"
+        archived = (
+            "unrelated",
+            {},
+            [{"text": "bridge  inspected span west"}, {"text": "bridge paint"}],
+            {"seq": 1},
+        )
+        baseline = audit_decisions.audit_pack(self.pack)
+        with patch("case_review.read_case", return_value=archived) as load:
+            report = audit_decisions.audit_pack(self.pack, published=[ref, ref])
+            load.assert_called_once_with("a" * 40, "prior")
+        self.assertEqual(report.pop("published_cases")["count"], 1)
+        for stage, n in [("checkpoint", 0), ("final", 1)]:
+            self.assertEqual(
+                report["stages"][stage].pop("published_text"),
+                dict(
+                    attempted=n,
+                    exact=n,
+                    complete=n,
+                    families_with_complete=n,
+                    overflow=0,
+                ),
+            )
+        self.assertEqual(report, baseline)
+        self.assertNotIn("inspected span", json.dumps(report))
+
+    def test_old_public_text_does_not_use_gold_to_break_ties(self):
+        # The last match is required. The other five only appeared in prior labels.
+        lines = [f"bridge batch {i}" for i in range(5)] + ["bridge inspected span west"]
+        write_history(
+            self.pack / "tasks/east", ["bridge inspected span east"] + lines[:4]
+        )
+        west = self.pack / "tasks/west"
+        write_history(west, lines)
+        key = west / "judgment.json"
+        bench.write(key, dict(json.loads(key.read_text()), seq=6))
+        refs = ["a" * 40 + ":first", "b" * 40 + ":second"]
+        prior = [
+            (
+                "",
+                {},
+                [{"text": s} for s in group],
+                {"seq": 1, "links": [{"seq": 2}, {"seq": 3}]},
+            )
+            for group in (lines[:3], lines[3:])
+        ]
+        with patch("case_review.read_case", side_effect=prior):
+            report = audit_decisions.audit_pack(self.pack, published=refs)
+        final = report["stages"]["final"]["published_text"]
+        self.assertEqual(final["overflow"], 1)
+        self.assertEqual(final["complete"], 0)
+        self.assertEqual(
+            report["stages"]["checkpoint"]["published_text"]["complete"], 0
+        )
+
+    def test_missing_published_case_does_not_disclose_inputs(self):
+        for args in ([], ["--pack", str(self.pack)]):
+            proc = subprocess.run(
+                [
+                    sys.executable,
+                    audit_decisions.__file__,
+                    *args,
+                    "--published-case",
+                    "bad:unreleased-name",
+                ],
+                capture_output=True,
+                text=True,
+            )
+            self.assertEqual(proc.returncode, 2)
+            self.assertEqual(proc.stdout, "")
+            self.assertNotIn("unreleased-name", proc.stderr)
+            self.assertNotIn(str(self.pack), proc.stderr)
+
     def test_handoff_audit_keeps_pools_and_stages_separate(self):
         # Identical handoffs, different required positions.
         west = self.pack / "tasks/west"

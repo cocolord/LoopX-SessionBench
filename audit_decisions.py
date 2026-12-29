@@ -4,6 +4,7 @@ import argparse
 from collections import Counter, defaultdict
 from fractions import Fraction
 from functools import cache
+import hashlib
 from itertools import combinations
 import json
 from pathlib import Path
@@ -64,8 +65,21 @@ def handoff_lookup(brief, family, ids, labels):
     )
 
 
-def audit_pack(pack):
-    """Can a handoff alone recover the required positions in a verified pack?"""
+def published_events(refs):
+    """Read marked texts from operator-selected public cases, never from the pack."""
+    import case_review
+
+    events = set()
+    for ref in refs:
+        revision, slug = ref.split(":", 1)
+        _, _, history, gold = case_review.read_case(revision, slug)
+        keys = private_pack.event_keys(history)
+        events.update(keys[mark["seq"] - 1] for mark in bench.evidence(gold))
+    return events
+
+
+def audit_pack(pack, *, published=()):
+    """Test public handoffs and, optionally, text lookup across published cases."""
     rows, digest = private_pack.verify(pack)
     develop = {r["family"] for r in build_retriever.groups() if r["stage"] == "develop"}
     labels = list(public_labels())
@@ -73,18 +87,31 @@ def audit_pack(pack):
         "develop": [(text, ids) for f, text, ids in labels if f in develop],
         "public": [(text, ids) for _, text, ids in labels],
     }
+    refs = sorted(set(published))
+    events = published_events(refs) if refs else set()
     stages = {}
     for stage in ("checkpoint", "final"):
         targets = [r for r in rows if r["stage"] == stage]
         counts = dict(tasks=len(targets), families=len({r["family"] for r in targets}))
-        hits = defaultdict(set)
+        hits = {name: set() for name in pools}
         for name, pool in pools.items():
             counts[name] = dict(candidates=len(pool), attempted=0, exact=0, complete=0)
+        if refs:
+            hits["published_text"] = set()
+            counts["published_text"] = dict(
+                attempted=0, exact=0, complete=0, overflow=0
+            )
         for row in targets:
             brief, _, history, gold = bench.load(row["task"], root=pack / "tasks")
             ids = {m["seq"] for m in bench.evidence(gold)}
-            for name, pool in pools.items():
-                prediction = predict_ids(brief, pool)
+            predictions = {
+                name: predict_ids(brief, pool) for name, pool in pools.items()
+            }
+            if refs:
+                keys = private_pack.event_keys(history)
+                matches = {i for i, key in enumerate(keys, 1) if key in events}
+                predictions["published_text"] = matches or None
+            for name, prediction in predictions.items():
                 if prediction is None:
                     continue
                 counts[name]["attempted"] += 1
@@ -94,15 +121,24 @@ def audit_pack(pack):
                 score = build_retriever.score(
                     row, {"history": history}, gold, sorted(prediction)
                 )
+                if name == "published_text" and not score["valid"]:
+                    # Matches are unique, in range and never trimmed using the key.
+                    counts[name]["overflow"] += 1
                 if score["complete"]:
                     counts[name]["complete"] += 1
                     hits[name].add(row["family"])
-        for name in pools:
-            counts[name]["families_with_complete"] = len(hits[name])
+        for name, families in hits.items():
+            counts[name]["families_with_complete"] = len(families)
         stages[stage] = counts
     if private_pack.verify(pack)[1] != digest:
         raise ValueError("pack changed during audit")
-    return dict(pack_sha256=digest, stages=stages)
+    report = dict(pack_sha256=digest, stages=stages)
+    if refs:
+        report["published_cases"] = dict(
+            count=len(refs),
+            refs_sha256=hashlib.sha256("\n".join(refs).encode()).hexdigest(),
+        )
+    return report
 
 
 def select(history, limit):
@@ -559,7 +595,16 @@ if __name__ == "__main__":
         action="store_true",
         help="audit one local JSON panel instead of the public execution pairs",
     )
+    parser.add_argument(
+        "--published-case",
+        action="append",
+        default=[],
+        metavar="COMMIT:SLUG",
+        help="with --pack, look up labeled event texts from a public revision (repeatable)",
+    )
     args = parser.parse_args()
+    if args.published_case and args.pack is None:
+        parser.error("--published-case requires --pack")
     if args.panel_stdin:
         if (
             args.limit is not None
@@ -577,9 +622,9 @@ if __name__ == "__main__":
         args.limit = 5
     if args.pack is not None:
         if args.public_handoffs or args.tail_tokens is not None:
-            parser.error("run --pack alone")
+            parser.error("--pack only accepts --published-case")
         try:
-            report = audit_pack(args.pack)
+            report = audit_pack(args.pack, published=args.published_case)
         except Exception:
             # Validation errors may include private paths, labels or task text.
             parser.error("invalid or changed evaluation pack or public references")
