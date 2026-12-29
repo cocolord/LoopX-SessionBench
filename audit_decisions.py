@@ -65,17 +65,19 @@ def handoff_lookup(brief, family, ids, labels):
     )
 
 
-def published_events(refs):
+def published_evidence(refs):
     """Read marked texts from operator-selected public cases, never from the pack."""
     import case_review
 
-    events = set()
+    events, spans = set(), set()
     for ref in refs:
         revision, slug = ref.split(":", 1)
         _, _, history, gold = case_review.read_case(revision, slug)
         keys = private_pack.event_keys(history)
-        events.update(keys[mark["seq"] - 1] for mark in bench.evidence(gold))
-    return events
+        for mark in bench.evidence(gold):
+            events.add(keys[mark["seq"] - 1])
+            spans.add(mark["span"])
+    return events, spans
 
 
 def audit_pack(pack, *, published=()):
@@ -88,7 +90,8 @@ def audit_pack(pack, *, published=()):
         "public": [(text, ids) for _, text, ids in labels],
     }
     refs = sorted(set(published))
-    events = published_events(refs) if refs else set()
+    if refs:
+        events, spans = published_evidence(refs)
     stages = {}
     for stage in ("checkpoint", "final"):
         targets = [r for r in rows if r["stage"] == stage]
@@ -97,10 +100,9 @@ def audit_pack(pack, *, published=()):
         for name, pool in pools.items():
             counts[name] = dict(candidates=len(pool), attempted=0, exact=0, complete=0)
         if refs:
-            hits["published_text"] = set()
-            counts["published_text"] = dict(
-                attempted=0, exact=0, complete=0, overflow=0
-            )
+            for name in ("published_text", "published_span"):
+                hits[name] = set()
+                counts[name] = dict(attempted=0, exact=0, complete=0, overflow=0)
         for row in targets:
             brief, _, history, gold = bench.load(row["task"], root=pack / "tasks")
             ids = {m["seq"] for m in bench.evidence(gold)}
@@ -111,6 +113,12 @@ def audit_pack(pack, *, published=()):
                 keys = private_pack.event_keys(history)
                 matches = {i for i, key in enumerate(keys, 1) if key in events}
                 predictions["published_text"] = matches or None
+                # A timestamp or log wrapper changes the event key while leaving
+                # the published quote searchable. Count each address only once.
+                predictions["published_span"] = {
+                    i for i, event in enumerate(history, 1)
+                    if any(span in event["text"] for span in spans)
+                } or None
             for name, prediction in predictions.items():
                 if prediction is None:
                     continue
@@ -121,7 +129,7 @@ def audit_pack(pack, *, published=()):
                 score = build_retriever.score(
                     row, {"history": history}, gold, sorted(prediction)
                 )
-                if name == "published_text" and not score["valid"]:
+                if "overflow" in counts[name] and not score["valid"]:
                     # Matches are unique, in range and never trimmed using the key.
                     counts[name]["overflow"] += 1
                 if score["complete"]:

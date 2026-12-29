@@ -74,7 +74,7 @@ class External(unittest.TestCase):
             "unrelated",
             {},
             [{"text": "bridge  inspected span west"}, {"text": "bridge paint"}],
-            {"seq": 1},
+            {"seq": 1, "span": "inspected span west"},
         )
         baseline = audit_decisions.audit_pack(self.pack)
         with patch("case_review.read_case", return_value=archived) as load:
@@ -82,16 +82,17 @@ class External(unittest.TestCase):
             load.assert_called_once_with("a" * 40, "prior")
         self.assertEqual(report.pop("published_cases")["count"], 1)
         for stage, n in [("checkpoint", 0), ("final", 1)]:
-            self.assertEqual(
-                report["stages"][stage].pop("published_text"),
-                dict(
-                    attempted=n,
-                    exact=n,
-                    complete=n,
-                    families_with_complete=n,
-                    overflow=0,
-                ),
-            )
+            for probe in ("published_text", "published_span"):
+                self.assertEqual(
+                    report["stages"][stage].pop(probe),
+                    dict(
+                        attempted=n,
+                        exact=n,
+                        complete=n,
+                        families_with_complete=n,
+                        overflow=0,
+                    ),
+                )
         self.assertEqual(report, baseline)
         self.assertNotIn("inspected span", json.dumps(report))
 
@@ -111,7 +112,11 @@ class External(unittest.TestCase):
                 "",
                 {},
                 [{"text": s} for s in group],
-                {"seq": 1, "links": [{"seq": 2}, {"seq": 3}]},
+                {
+                    "seq": 1,
+                    "span": group[0],
+                    "links": [{"seq": i, "span": group[i - 1]} for i in (2, 3)],
+                },
             )
             for group in (lines[:3], lines[3:])
         ]
@@ -123,6 +128,40 @@ class External(unittest.TestCase):
         self.assertEqual(
             report["stages"]["checkpoint"]["published_text"]["complete"], 0
         )
+        self.assertEqual(report["stages"]["final"]["published_span"], final)
+
+    def test_published_span_survives_wrapping_and_counts_event_positions(self):
+        west = self.pack / "tasks/west"
+        write_history(west, [
+            "archived bridge record and more text",
+            "[archive] bridge inspected span west",
+            "bridge batch queued",
+        ])
+        key = west / "judgment.json"
+        bench.write(key, dict(json.loads(key.read_text()), seq=2))
+        prior = (
+            "prior handoff",
+            {},
+            [{"text": "bridge inspected span west"}, {"text": "bridge record"}],
+            {
+                "seq": 1, "span": "inspected span west",
+                "links": [{"seq": 2, "span": "bridge record"}],
+            },
+        )
+        # A second public key overlaps the first one in a single event.
+        other = ("other", {}, [{"text": "bridge inspected span west"}],
+                 {"seq": 1, "span": "bridge inspected span"})
+        with patch("case_review.read_case", side_effect=[prior, other]):
+            report = audit_decisions.audit_pack(
+                self.pack, published=["a" * 40 + ":prior", "b" * 40 + ":other"]
+            )
+        final = report["stages"]["final"]
+        self.assertEqual(final["published_text"]["attempted"], 0)
+        self.assertEqual(
+            final["published_span"],
+            dict(attempted=1, exact=0, complete=1, families_with_complete=1, overflow=0),
+        )
+        self.assertNotIn("inspected span", json.dumps(report))
 
     def test_missing_published_case_does_not_disclose_inputs(self):
         for args in ([], ["--pack", str(self.pack)]):

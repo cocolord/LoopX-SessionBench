@@ -185,15 +185,23 @@ unique arguments joined with a newline and no trailing newline.
 
 For each stage, `published_text` looks for every occurrence of a previously
 marked event, matching the entire text after collapsing whitespace. It ignores
-session names and event numbers. Any match counts as an attempt. More than
-five positions count as `overflow` and receive no credit. The operator never
+session names and event numbers. A second probe, `published_span`, searches
+for the exact, case-sensitive quoted spans anywhere inside each event.
+It preserves whitespace. A new log prefix can hide the full event while
+leaving the quote intact.
+
+Each probe counts a matching position once, even if several public quotes
+match there. Any match counts as an attempt. More than five positions in
+one probe count as `overflow` and receive no credit. The operator never
 uses the new key to narrow the guesses. Report these counts separately from
-handoff predictions. A match can reflect boilerplate. Check translations,
+handoff predictions and from each other. A match can reflect boilerplate. Check translations,
 rewrites and releases outside the reference list independently.
 
 中文说明　重排编号后，仍可能用旧版公开标注找齐证据。看新题前先固定公开提交和题名，
 逐项传入 `--published-case`。只读数据，不运行旧代码。缺失或不兼容的旧题会报错。
-按完整事件正文合并空白后比较，命中超过五处单列且不得分。与题面猜号的结果分开报告。
+`published_text` 合并空白后比较整条正文。`published_span` 在记录中逐字查找公开引文，
+区分大小写，保留空白。日志前缀可能改变整条匹配而保留引文。每项检查按位置去重，
+超过五处单列且不得分。两项检查与题面猜号分别报告，不能相加。
 模板重合需要排查，改写、翻译和清单外的版本仍需核实来源。
 
 After review, set `APPROVED_SHA` to the saved `pack_sha256`. Keep the pack
