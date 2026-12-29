@@ -195,6 +195,24 @@ grading is in progress. No feedback follows a final. Final scoring is offline.
 If both builds exist, compare them on final families. Without a checkpoint,
 report only final performance and baselines. Never impute a gain of zero.
 
+For autonomous and fixed-window builds the operator checks the clock again
+after staging feedback, immediately before renaming it to `feedback.json`.
+If the window has closed, discard that staging file. A timely candidate
+remains eligible. The rename itself can finish after the check.
+
+A `feedback` event records publication after the rename. Compare
+`checkpoint_sha256` with the graded checkpoint module and `feedback_sha256`
+with the exact UTF-8 bytes of the aggregate, including JSON spacing and key
+order. Use the run's original benchmark version. Earlier events lack these
+digests. Leave them unknown. A builder may receive the same aggregate on
+stdout and read it again from the file. Count one checkpoint. To claim the
+builder saw the result, verify the matching tool return in that trial.
+
+`family_recall` averages case recall within each family and then weights
+families equally. For example, finding 1 of 1 and 1 of 3 required records
+in two single-case families gives a mean of 2/3 and a pooled recall of 1/2.
+The aggregate alone cannot recover the number of records found.
+
 Keep `started.json`, `events.jsonl` and stage reports private. Preserve failed
 attempts. Record delivery rate as well as scores, time to first feedback,
 remaining time at submission, tool and token usage. Report a timeout as a

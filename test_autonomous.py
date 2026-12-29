@@ -1,3 +1,4 @@
+import hashlib
 import json
 from pathlib import Path
 import shutil
@@ -116,6 +117,19 @@ class Autonomous(unittest.TestCase):
                 [r["event"] for r in self.trial.events],
                 ["checkpoint", "feedback", "final"],
             )
+            feedback = self.trial.events[1]
+            body = (self.work / "feedback.json").read_bytes()
+            self.assertEqual(body, b'{"valid": 2}')
+            self.assertEqual(
+                feedback["feedback_sha256"], hashlib.sha256(body).hexdigest()
+            )
+            self.assertEqual(
+                feedback["checkpoint_sha256"], hashlib.sha256(self.first).hexdigest()
+            )
+            self.assertEqual(
+                json.loads((self.run_dir / "events.jsonl").read_text().splitlines()[1]),
+                feedback,
+            )
             for stage in ("checkpoint", "final"):
                 self.assertNotEqual(
                     subprocess.run(
@@ -138,6 +152,38 @@ class Autonomous(unittest.TestCase):
             self.assertIsNone(self.trial.collect(lambda: True))
         self.assertFalse((self.work / "feedback.json").exists())
         self.assertFalse((self.run_dir / "final.mjs").exists())
+
+    def test_feedback_write_crossing_cutoff_preserves_last_save(self):
+        run, work = self.run_dir.parent / "operator2", self.work.parent / "writer"
+        with patch.object(build, "cases", return_value=[]):
+            autonomous.prepare(run, work, 30, fixed_window=True)
+        trial = autonomous.Trial(run, work, 30, dict(fixed_window=True))
+        (work / "checkpoint.mjs").write_bytes(self.first)
+        (work / "candidate.mjs").write_bytes(b"newer")
+        original = Path.open
+        clock = [trial.end - 0.25]
+
+        def slow_open(path, *args, **kwargs):
+            if path == work / ".feedback":
+                clock[0] = trial.end
+            return original(path, *args, **kwargs)
+
+        # The grade is ready in time. Staging its bytes uses the remaining time.
+        with (
+            patch.object(build, "evaluate", return_value=({"candidate": {}}, {})),
+            patch("autonomous.time.monotonic", side_effect=lambda: clock[0]),
+            patch.object(Path, "open", slow_open),
+        ):
+            polls = iter(range(50))
+            final = trial.collect(lambda: next(polls, None) is not None)
+
+        self.assertEqual(final.read_bytes(), b"newer")
+        self.assertFalse((work / "feedback.json").exists())
+        self.assertFalse((work / ".feedback").exists())
+        self.assertEqual(
+            [r["event"] for r in trial.events],
+            ["checkpoint", "candidate", "final"],
+        )
 
     def test_final_during_grading(self):
         (self.work / "checkpoint.mjs").write_bytes(self.first)
