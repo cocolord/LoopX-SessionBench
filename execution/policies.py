@@ -98,7 +98,7 @@ def observe(source, name, family):
     source = replace_once(
         source,
         "    preview = acknowledge_routed_lark_event_inbox(**scope, message_ids=ids)",
-        "    preview = read_only_preview(ids)",
+        "    preview = check_no_writes(ids)",
     )
     replay = "    assert len(reads) == 3  # Fresh for each operation, shared only within one batch."
     source = replace_once(
@@ -106,7 +106,7 @@ def observe(source, name, family):
         replay,
         replay
         + """
-    settled = read_only_preview(ids, execute=False)
+    settled = check_no_writes(ids, execute=False)
     assert settled["already_acknowledged_count"] == 2 and settled["write_performed"] is False
 """,
     )
@@ -122,7 +122,7 @@ def observe(source, name, family):
     def snapshot():
         return [p.read_bytes() if p.exists() else None for p in (first, second)]
 
-    def read_only_preview(batch, **options):
+    def check_no_writes(batch, **options):
         expected = snapshot()
         with patch.object(event_inbox, "write_private_json_atomic",
                           wraps=event_inbox.write_private_json_atomic) as writer:
@@ -142,7 +142,7 @@ def observe(source, name, family):
         if index == 2 and damage == "malformed":
             second.write_text(json.dumps({"schema_version": "unknown", "message_ids": []}))
         try:
-            preview = read_only_preview(batch, execute=False)
+            preview = check_no_writes(batch, execute=False)
         except ValueError:
             result = "raised"
         else:
@@ -151,11 +151,13 @@ def observe(source, name, family):
             assert set(preview) == {"ok", "write_performed", "recovery"}
             assert preview["ok"] is False and preview["write_performed"] is False
         record_property("release", result)
+        # Even a successful rollback can expose a premature ACK to a reader.
+        with pytest.raises(ValueError):
+            check_no_writes(batch, execute=True)
     if before[1] is not None:
         second.write_bytes(before[1])
     with pytest.raises(ValueError):
-        read_only_preview(["?", "?"], execute=False)
+        check_no_writes(["?", "?"], execute=False)
     assert snapshot() == before
-"""
-        + anchor,
+""",
     )

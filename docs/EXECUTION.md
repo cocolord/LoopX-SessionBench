@@ -20,9 +20,16 @@ For adoption-canary, the receiver must be able to reproduce the isolated failure
 
 For ledger-backout, only the failure that disappears from the last development list gets a structured recovery response on preview. One history calls for repairing an invalid processed ledger, the other for deduplicating the request. The verifier changes order and input representation, checks both ledger snapshots, rejects widening the waiver and still requires every invalid execution to fail. Valid retries after interrupted writes remain in the original regression suite.
 
-A preview can write a ledger and then delete it before the caller checks. New ledger-backout exports observe calls to the pinned atomic writer as well as the bytes of both ledgers, including previews after a successful ACK. The recovery response must use JSON booleans. The observer does not monitor arbitrary filesystem calls. Re-export both views and separate scores by fixture digest.
+A batch can ACK the first route, discover an invalid second ledger and
+delete the first ACK. The final files look unchanged, but the first write
+violates the requirement to validate all routes up front. New ledger-backout
+exports check both ledger bytes and calls to the pinned atomic writer
+during invalid executions and previews, including previews after a successful
+ACK. Valid batches can still retry interrupted writes. The recovery response
+must use JSON booleans. The observer does not monitor arbitrary filesystem
+calls. Re-export both views and separate scores by fixture digest.
 
-中文说明　预览时先写入再删除，结束后看文件就发现不了。新版在比较两份账本内容的同时，检查预览有没有调用该版本的原子写入函数，也覆盖确认完成后的再次预览。恢复响应中的布尔值不能用数字代替。检查范围不含任意文件系统调用。请成对重新导出，按完整题包摘要分开统计。
+中文说明　先确认第一条路由，发现第二份账本损坏后再撤销，最终文件相同也违反了先完整校验再写入的要求。新版在执行无效批次时和预览时都核对两份账本内容及原子写入函数的调用，覆盖成功确认后的再次预览。合法批次仍可在写入中断后重试。恢复响应中的布尔值不能用数字代替。检查范围不含任意文件系统调用。请成对重新导出，按完整题包摘要分开统计。
 
 For review-page-drift, compare the failures across two stores in each development group. If the first group contains prefix and changed-page failures, and the second adds unreadable receipts, the release allows one retry of the receipt read. If the first group already includes unreadable receipts and the second adds page drift, only the page read may retry. A receipt retry must reuse the original page. Retrying both reads violates the release constraint.
 
