@@ -356,17 +356,22 @@ Compare `tail_bounds` with these counts under `controls`.
 * `same_tail` counts how many of those pairs export byte-identical suffixes.
 * `same_tail_and_layout` counts the subset that also match in full file
   size and per-event metadata, including character and byte lengths.
+* `nonempty_same_tail_and_layout` counts the pairs in that subset with at
+  least one whole event in the window. A panel-wide range such as `[0, 1]`
+  cannot tell which pair had a visible event.
 
-Here all three counts are one. Change gold to amber and repeat. The last
-count drops to zero because the earlier record grew. Check `events` too.
-Two empty windows always match. Even a nonempty match only establishes
+Here all four counts are one. Change gold to amber and the last two drop
+to zero because the earlier record grew. Restore gold and replace green
+with `one two` in both histories. Only the last count drops to zero.
+The identical windows are now empty. Even a nonempty match only establishes
 that this observation cannot distinguish the pair. Swap implementations
 under the same tests to check that the two repairs really differ. Keep
 variants of the same incident together when splitting sources.
 
 中文说明　在同一工程起点上，先找只变一条正文就改变目标的配对，再检查最近的完整事件
 是否逐字节相同。例中把 gold 换成 amber，末段仍相同，但早期记录长度已经泄露区别。
-用实际预算复查窗口是否为空，再交换实现验证行为。配对数不代表独立题量。
+恢复 gold 并将两侧的 green 都改成 one two。此时窗口同为空，只有最后一项归零。
+应逐对确认窗口内有完整事件，再交换实现验证行为。配对数不代表独立题量。
 
 ## Reproduce locally
 

@@ -149,7 +149,9 @@ def _control_pairs(panel, keys, tails=None):
         unaligned_metadata=0,
     )
     if tails is not None:
-        counts.update(same_tail=0, same_tail_and_layout=0)
+        counts.update(
+            same_tail=0, same_tail_and_layout=0, nonempty_same_tail_and_layout=0
+        )
     positions = set()
     witnessed = [set() for _ in panel] if keys is not None else None
     for i, j in combinations(range(len(panel)), 2):
@@ -176,6 +178,9 @@ def _control_pairs(panel, keys, tails=None):
                     counts["same_tail"] += 1
                     if tails[i][1] == tails[j][1]:
                         counts["same_tail_and_layout"] += 1
+                        # Identical exported bytes imply the same window occupancy.
+                        if tails[i][2]:
+                            counts["nonempty_same_tail_and_layout"] += 1
                 if witnessed is not None:
                     for index in (i, j):
                         if changes[0] in keys[index]:
@@ -261,7 +266,7 @@ def _tail_report(panel, token_budget, encode):
         layout = (len(history_bytes(history)), _metadata(history))
         tail_group = record(groups, suffix, label)
         combined_group = record(combined, (suffix, layout), label)
-        memberships.append((tail_group, combined_group))
+        memberships.append((tail_group, combined_group, bool(suffix)))
         events.append(len(history) - start)
         tokens.append(used)
     return dict(
@@ -534,8 +539,9 @@ if __name__ == "__main__":
         help="audit one local JSON panel instead of the public execution pairs",
     )
     args = parser.parse_args()
-    if args.panel_stdin and (args.limit is not None or args.public_handoffs):
-        parser.error("run --panel-stdin without public audit options")
+    if args.panel_stdin:
+        if args.limit is not None or args.public_handoffs:
+            parser.error("run --panel-stdin without public audit options")
     if args.limit is None:
         args.limit = 5
     if args.limit < 1:

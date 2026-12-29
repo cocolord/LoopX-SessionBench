@@ -258,10 +258,31 @@ class PanelAudit(unittest.TestCase):
             # Same global ceiling, yet file shape distinguishes one more pair.
             self.assertEqual(pairs.pop("same_tail"), 2)
             self.assertEqual(pairs.pop("same_tail_and_layout"), 1)
+            self.assertEqual(pairs.pop("nonempty_same_tail_and_layout"), 1)
             self.assertEqual(report, original)
         both = audit_panel(data, tail_tokens=2, encode=str.split)
         self.assertEqual(both["tail_bounds"]["correct"], 4)
         self.assertEqual(both["controls"]["same_tail"], 0)
+
+    def test_only_the_reversing_pair_needs_a_visible_window(self):
+        def audit(first, second, expected):
+            rows = [
+                view("A", ["blue", first]),
+                view("B", ["gold", first]),
+                view("A", ["blue", second]),
+                view("A", ["gold", second]),
+            ]
+            result = audit_panel(
+                dict(views=rows, withdraw=[]), tail_tokens=1, encode=str.split
+            )
+            self.assertEqual(result["tail_bounds"]["events"], [0, 1])
+            counts = result["controls"]
+            self.assertEqual(counts["same_tail_and_layout"], 1)
+            self.assertEqual(counts.pop("nonempty_same_tail_and_layout"), expected)
+            return result
+
+        # Same lengths and aggregate bounds, different pair with a visible tail.
+        self.assertEqual(audit("one two", "testing", 0), audit("testing", "one two", 1))
 
     def test_hidden_text_does_not_make_every_pair_a_reversal(self):
         base = view("private-choice", ["red", "too long"])
