@@ -68,16 +68,21 @@ def exercise(task, module, history, calls, queries):
     )
     try:
         digest = native.attach_candidate(name, task, module)
-        replies = []
-        for args in [["--help"], ["--help"], *calls]:
+        worker = name + "-tool"
+
+        def invoke(args):
             try:
                 raw = native.docker("exec", "-u", "1000:1000", name, "recall", *args)
             except RuntimeError:
-                # A worker failure is still an attempt. Missing receipts invalidate the run.
-                replies.append(None)
-            else:
-                replies.append(raw.decode("utf-8"))
-        logs = list(map(json.loads, native.docker("logs", name + "-tool").splitlines()))
+                # A worker failure is still an attempt.
+                return None
+            return raw.decode("utf-8")
+
+        replies = [invoke(["--help"]) for _ in range(2)]
+        before = native.setup_records(worker, "candidate")
+        replies.extend(invoke(args) for args in calls)
+        logs = [json.loads(row) for row in before]
+        logs.extend(native.solver_records(worker, before))
         if len(logs) != len(replies) or any(
             row["ok"] != (reply is not None)
             or (reply is not None and len(reply.encode()) != row["size"])

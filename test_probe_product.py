@@ -3,6 +3,7 @@ import os
 from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
+from unittest.mock import patch
 
 import probe_product as probe
 
@@ -49,6 +50,42 @@ class Probe(unittest.TestCase):
         self.assertTrue(
             probe.observe(short, ["", ""], ["prefix", answer], [])["target_visible"]
         )
+
+    def test_wait_for_complete_probe_receipts(self):
+        def receipt(call):
+            return json.dumps(
+                dict(call=call, attempts=max(0, call - 2), ok=True, size=4, ms=call)
+            ).encode() + b"\n"
+
+        help_rows = receipt(1) + receipt(2)
+        complete = help_rows + receipt(3)
+        sealed = complete + b'{"sealed":3}\n'
+
+        def run(snapshots):
+            def docker(command, *args, **kwargs):
+                if command == "logs":
+                    return next(snapshots)
+                if command == "exec":
+                    return b"data"
+
+            with (
+                TemporaryDirectory() as tmp,
+                patch.object(probe.native, "attach_candidate", return_value="digest"),
+                patch.object(probe.native, "docker", side_effect=docker),
+                patch("time.sleep"),
+            ):
+                task = Path(tmp)
+                (task / "environment").mkdir()
+                return probe.exercise(task, None, next(probe.fixtures()), [["show"]], [])
+
+        row = run(iter([receipt(1), help_rows, help_rows, complete, sealed]))
+        self.assertEqual((row["calls"], row["output_bytes"], row["worker_ms"]), (3, 12, 6))
+        with self.assertRaisesRegex(RuntimeError, "missing recall end record"):
+            run(iter([help_rows] + [complete] * 20))
+        with self.assertRaisesRegex(ValueError, "incomplete worker receipts"):
+            run(iter([help_rows, help_rows + b'{"sealed":2}\n']))
+        with self.assertRaisesRegex(ValueError, "incomplete worker receipts"):
+            run(iter([help_rows, complete + receipt(4) + b'{"sealed":4}\n']))
 
     @unittest.skipUnless(
         os.getenv("SESSIONBENCH_PROBE_DOCKER"), "requires pinned local images"
