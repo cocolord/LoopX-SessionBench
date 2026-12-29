@@ -127,7 +127,9 @@ def observe(source, name, family):
         with patch.object(event_inbox, "write_private_json_atomic",
                           wraps=event_inbox.write_private_json_atomic) as writer:
             try:
-                return acknowledge_routed_lark_event_inbox(**scope, message_ids=batch, **options)
+                # Preview may normalize its input in place. Each call must see
+                # the original IDs, including whitespace on a duplicate.
+                return acknowledge_routed_lark_event_inbox(**scope, message_ids=list(batch), **options)
             finally:
                 writer.assert_not_called()
                 assert snapshot() == expected

@@ -326,11 +326,25 @@ class Counterfactual(unittest.TestCase):
         self.assertEqual(len(tasks), 2)
         package = "loopx/extensions/lark/"
         for task in tasks:
-            for fault in ("rewrite", "transient", "numeric", "rollback"):
+            for fault in ("rewrite", "transient", "numeric", "rollback", "trim"):
                 with self.subTest(view=task.name, fault=fault):
                     submission = artifact(task)
                     files = submission["files"]
-                    if fault == "rollback":
+                    if fault == "trim":
+                        # Preview trims in place. Execution incorrectly accepts
+                        # duplicates that only differ by surrounding whitespace.
+                        path = package + "routed_inbox.py"
+                        anchor = '    """ACK messages across isolated routes only after all routes resolve."""'
+                        files[path] = policies.replace_once(
+                            files[path], anchor,
+                            anchor + """
+    if not execute and isinstance(message_ids, list):
+        message_ids[:] = [mid.strip() for mid in message_ids]
+    if execute and len(set(message_ids)) == len(message_ids):
+        message_ids = list(dict.fromkeys(mid.strip() for mid in message_ids))
+""",
+                        )
+                    elif fault == "rollback":
                         path = package + "event_inbox.py"
                         anchor = '        existing = {inbox: _load_processed(inbox / "processed.json") for inbox in groups}'
                         # Commit the first route too early, then undo it if a later

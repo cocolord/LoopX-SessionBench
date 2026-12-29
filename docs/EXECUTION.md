@@ -25,11 +25,13 @@ delete the first ACK. The final files look unchanged, but the first write
 violates the requirement to validate all routes up front. New ledger-backout
 exports check both ledger bytes and calls to the pinned atomic writer
 during invalid executions and previews, including previews after a successful
-ACK. Valid batches can still retry interrupted writes. The recovery response
+ACK. Each call receives a fresh copy of the request IDs. Trimming them in
+a preview must not remove the whitespace case from the execution test.
+Valid batches can still retry interrupted writes. The recovery response
 must use JSON booleans. The observer does not monitor arbitrary filesystem
 calls. Re-export both views and separate scores by fixture digest.
 
-中文说明　先确认第一条路由，发现第二份账本损坏后再撤销，最终文件相同也违反了先完整校验再写入的要求。新版在执行无效批次时和预览时都核对两份账本内容及原子写入函数的调用，覆盖成功确认后的再次预览。合法批次仍可在写入中断后重试。恢复响应中的布尔值不能用数字代替。检查范围不含任意文件系统调用。请成对重新导出，按完整题包摘要分开统计。
+中文说明　先确认第一条路由，发现第二份账本损坏后再撤销，最终文件相同也违反了先完整校验再写入的要求。新版在执行无效批次时和预览时都核对两份账本内容及原子写入函数的调用，覆盖成功确认后的再次预览。每次调用单独复制请求编号，避免预览去掉首尾空格后，执行检查漏测带空格的重复编号。合法批次仍可在写入中断后重试。恢复响应中的布尔值不能用数字代替。检查范围不含任意文件系统调用。请成对重新导出，按完整题包摘要分开统计。
 
 For review-page-drift, compare the failures across two stores in each development group. If the first group contains prefix and changed-page failures, and the second adds unreadable receipts, the release allows one retry of the receipt read. If the first group already includes unreadable receipts and the second adds page drift, only the page read may retry. A receipt retry must reuse the original page. Retrying both reads violates the release constraint.
 
