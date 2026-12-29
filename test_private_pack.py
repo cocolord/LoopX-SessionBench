@@ -7,6 +7,7 @@ from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import patch
 
+import audit_decisions
 import autonomous
 import bench
 import build_retriever as builder
@@ -62,6 +63,86 @@ class External(unittest.TestCase):
         self.addCleanup(tmp.cleanup)
         self.pack = Path(tmp.name) / "pack"
         example(self.pack)
+
+    def test_handoff_audit_keeps_pools_and_stages_separate(self):
+        # Identical handoffs, different required positions.
+        west = self.pack / "tasks/west"
+        key = west / "judgment.json"
+        bench.write(key, dict(json.loads(key.read_text()), seq=2, span="bridge paint"))
+        # A second checkpoint task must not count as another family.
+        sibling = self.pack / "tasks/north"
+        shutil.copytree(self.pack / "tasks/east", sibling)
+        write_history(sibling, ["bridge inspected span north", "bridge column"])
+        refs = [
+            ("training", "bridge inspection", [1, 2]),
+            ("other", "Which bridge inspection applies?", [2]),
+        ]
+        plan = [dict(stage="develop", family="training")]
+        with (
+            patch.object(audit_decisions, "public_labels", return_value=refs),
+            patch.object(builder, "groups", return_value=plan),
+        ):
+            report = audit_decisions.audit_pack(self.pack)
+        self.assertEqual(report["pack_sha256"], private_pack.verify(self.pack)[1])
+        for stage, n, public in [("checkpoint", 2, 0), ("final", 1, 1)]:
+            self.assertEqual(
+                report["stages"][stage],
+                dict(
+                    tasks=n,
+                    families=1,
+                    develop=dict(
+                        candidates=1,
+                        attempted=n,
+                        exact=0,
+                        complete=n,
+                        families_with_complete=1,
+                    ),
+                    public=dict(
+                        candidates=2,
+                        attempted=n,
+                        exact=public,
+                        complete=public,
+                        families_with_complete=public,
+                    ),
+                ),
+            )
+
+    def test_handoff_audit_distinguishes_abstention_and_invalid_addresses(self):
+        refs = [("training", "bridge", [1, 3]), ("other", "bridge", [1])]
+        with (
+            patch.object(audit_decisions, "public_labels", return_value=refs),
+            patch.object(
+                builder,
+                "groups",
+                return_value=[dict(stage="develop", family="training")],
+            ),
+        ):
+            result = audit_decisions.audit_pack(self.pack)["stages"]["checkpoint"]
+        self.assertEqual(result["develop"]["attempted"], 1)
+        self.assertEqual(result["develop"]["complete"], 0)
+        self.assertEqual(result["public"]["attempted"], 0)
+        self.assertEqual(result["public"]["complete"], 0)
+
+    def test_handoff_audit_cli_does_not_disclose_bad_pack(self):
+        (self.pack / "unreleased-name").touch()
+        for flags in (
+            [],
+            ["--public-handoffs"],
+            ["--panel-stdin"],
+            ["--tail-tokens", "2"],
+            ["--limit", "5"],
+        ):
+            result = subprocess.run(
+                [sys.executable, audit_decisions.__file__, "--pack", self.pack, *flags],
+                capture_output=True,
+                text=True,
+            )
+            self.assertEqual(result.returncode, 2)
+            self.assertEqual(result.stdout, "")
+            self.assertNotIn("unreleased-name", result.stderr)
+            self.assertNotIn(str(self.pack), result.stderr)
+            if flags:
+                self.assertNotIn("invalid or changed evaluation pack", result.stderr)
 
     def test_stage_and_drift(self):
         run = self.pack.parent / "run"

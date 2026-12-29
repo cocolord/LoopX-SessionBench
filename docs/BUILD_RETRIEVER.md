@@ -139,6 +139,32 @@ the original list.
 (set -C && python3 build_retriever.py groups --pack "$PACK" --with-digest > "$REVIEW")
 ```
 
+Before freezing, an operator can also run this offline shortcut check on
+the same read-only pack. Keep the output local, compare its `pack_sha256`
+with the review and record the public checkout revision alongside it.
+
+```bash
+python3 audit_decisions.py --pack "$PACK"
+```
+
+For each stage, try predicting all required event positions from the
+instruction alone. The two reference pools are the workspace examples
+(`develop`) and all public tasks (`public`, including development). Neither
+learns from the pack. The closest word sets by Jaccard similarity must
+overlap and agree on one answer or the probe abstains. Use **all** tasks as the
+denominator. `attempted` counts predictions and `exact` requires set equality.
+`complete` uses the single-query scorer, which allows extra valid positions.
+`families_with_complete` counts each family with any complete task once.
+Inspect matches for repeated templates or coincidence before admission.
+A miss does not establish independence. This diagnostic does not change
+scores or test whether the agent understood the evidence.
+
+中文说明　冻结前可在只读题包上运行上述检查，核对评审摘要并记录公开仓库版本。
+仅凭交接指令，分别从开发示例和全部公开题中猜测完整证据位置。两组有重叠，
+不可相加。按阶段以全部题数为分母，区分尝试、集合完全相同和单次检索通过。
+后者允许额外的有效位置，同族多题通过只计一族。
+命中时排查模板复用或巧合，未命中仍需独立核实来源。结果仅留评测方，不参与判分。
+
 After review, set `APPROVED_SHA` to the saved `pack_sha256`. Keep the pack
 read-only. A changed stage assignment, task file or lineage declaration
 will fail the digest check before the run directory is created. Recomputing
