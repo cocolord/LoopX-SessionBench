@@ -155,6 +155,82 @@ class Harness(unittest.TestCase):
             self.assertEqual(result["reconciled_responses"], 3)
             self.assertEqual(result["input_tokens"], 12)
 
+    def test_turn_costs_survive_interruption_and_session_id_reuse(self):
+        from tempfile import TemporaryDirectory
+
+        def counts(n):
+            return dict(input_tokens=3 * n, cached_input_tokens=n, output_tokens=2 * n)
+
+        def response(key, turn, n, cumulative):
+            return dict(
+                type="token_usage_record",
+                payload=dict(
+                    response_id=key,
+                    turn_id=turn,
+                    usage=counts(n),
+                    turn_token_usage=counts(cumulative),
+                ),
+            )
+
+        def end(turn, kind):
+            return dict(type="event_msg", payload=dict(type=kind, turn_id=turn))
+
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "sessions").mkdir()
+
+            def write(name, total, *events):
+                snapshot = dict(
+                    type="event_msg",
+                    payload=dict(
+                        type="token_count", info=dict(total_token_usage=counts(total))
+                    ),
+                )
+                (root / "sessions" / name).write_text(
+                    "".join(json.dumps(e) + "\n" for e in (*events, snapshot))
+                )
+
+            write("a.jsonl", 3, response("a", "x", 3, 3), end("x", "task_complete"))
+            first = response("b", "x", 2, 2)
+            second = response("c", "x", 1, 3)
+            retry = response("d", "y", 4, 4)
+            stop = end("x", "turn_aborted")
+            write("b.jsonl", 7, first, retry, second, stop, stop)
+            result = builder_loopx.usage(root)
+            self.assertEqual(result["reconciled_responses"], 4)
+            self.assertEqual({k: result[k] for k in counts(10)}, counts(10))
+            self.assertEqual(
+                result["turn_usage"],
+                dict(
+                    completed=dict(counts(3), turns=1, responses=1),
+                    aborted=dict(counts(3), turns=1, responses=2),
+                    unresolved=dict(counts(4), turns=1, responses=1),
+                ),
+            )
+
+            write("b.jsonl", 7, first, retry, second, stop, end("x", "task_complete"))
+            split = builder_loopx.usage(root)["turn_usage"]
+            self.assertEqual(split["unresolved"], dict(counts(7), turns=2, responses=3))
+            self.assertEqual(split["aborted"]["turns"], 0)
+
+            # Session totals still match. A wrong intermediate value, a
+            # response moved to the retry, or an unbound total must fail.
+            for changed in (
+                response("b", "x", 2, 1),
+                response("b", "y", 2, 2),
+                response("b", "", 2, 2),
+            ):
+                write("b.jsonl", 7, changed, retry, second, stop)
+                self.assertIsNone(builder_loopx.usage(root))
+
+            del first["payload"]["turn_token_usage"]
+            write("b.jsonl", 7, first, retry, second, stop)
+            partial = builder_loopx.usage(root)
+            self.assertEqual(partial["reconciled_responses"], 4)
+            self.assertNotIn("turn_usage", partial)
+            write("b.jsonl", 7)
+            self.assertNotIn("turn_usage", builder_loopx.usage(root))
+
     def test_route_across_resumed_contexts(self):
         import tempfile
 
