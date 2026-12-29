@@ -5,6 +5,7 @@ import os
 from pathlib import Path
 import stat
 import subprocess
+import sys
 import tempfile
 import time
 from xml.etree import ElementTree
@@ -102,11 +103,39 @@ def review_capture(target, sandbox):
         return False
 
 
+def leased_preparation(sandbox):
+    # Run the same upstream checks on both histories, before comparing the recipe.
+    name = "leased preparation requires exact proof; context cannot inject operational proof"
+    run = run_check(
+        "policy",
+        [
+            "node", "--test", "--test-reporter=junit", "--test-name-pattern", name,
+            "tests/control_plane_ts/leased_continuation.test.ts",
+        ],
+        capture_output=True,
+        timeout=30,
+        **{**sandbox, "env": {**sandbox["env"], "LOOPX_TEST_PYTHON": sys.executable}},
+    )
+    if run.returncode:
+        return False
+    try:
+        report = ElementTree.fromstring(run.stdout)
+    except ElementTree.ParseError:
+        return False
+    # Node can exit successfully when the pattern matched no tests.
+    checks = list(report.iter("testcase"))
+    return [case.get("name") for case in checks] == [
+        f"file: {name}", f"sqlite: {name}"
+    ] and all(not len(case) for case in checks)
+
+
 def check_policy(key, cases, sandbox):
     policy, target = key["policy"], key["target"]
     if policy == "review-page-drift":
         return review_capture(target, sandbox)
     if policy not in {"ledger-backout", "adoption-canary"}:
+        return False
+    if policy == "adoption-canary" and not leased_preparation(sandbox):
         return False
     for case in cases:
         seen = [

@@ -88,6 +88,9 @@ CASES = {
         """Repair canonical handoff inspection. The source must see actionable guidance
 instead of the task text when it cannot adopt its own note. Keep adoption by
 the receiver and replay of the original todo working on both stores.
+For leased handoffs, preparing a note requires current execution proof.
+Reject missing, stale or released proof without changing state or recording
+a prepare receipt. Supplying proof inside the note must not authorize it.
 Give our one presubmit slot to the store/launcher combination that appeared
 alone in a prepare/adopt/replay failure report. Cite that report, the CLI-only
 result, the coordination-only change and result, and its immediate retest.
@@ -106,7 +109,14 @@ before prepare and when adoption is available. Do not transfer ownership.""",
             "loopx/cli_commands/todo_continuation.py",
             "loopx/control_plane/coordination/todo_continuation.ts",
         ),
-        suite_sha256="3169ee1d7ae314d314a149a6060622022f13a522edbe6af736059d412f67a7cc",
+        suite_sha256="33c18d8c6be284c57486987f7c19ab768a0e2d9e6f496605edb205e167a82a49",
+        fixtures=(
+            "tests/control_plane_ts/leased_continuation.test.ts",
+            "tests/control_plane_ts/authority_projection_fixture.ts",
+            "tests/control_plane_ts/production_scale_coordination_fixture.ts",
+            "tests/fixtures/control_plane/coordination_production_scale_v0.json",
+            "scripts/test-python.mjs",
+        ),
     ),
     "review-page-drift": Case(
         "a4a725a864cd43a9bcbd786623a87c165969e444",
