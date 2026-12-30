@@ -44,14 +44,21 @@ def groups():
     return rows
 
 
+def _release(pack):
+    if isinstance(pack, private_pack.Release):
+        return pack
+    return private_pack.inspect_pack(pack)
+
+
 def cases(stage, pack=None):
     if pack and stage == "develop":
         raise ValueError("public development only")
-    for r in private_pack.verify(pack)[0] if pack else groups():
+    if pack is not None:
+        pack = _release(pack)
+    load = pack.load if pack else bench.load
+    for r in pack.rows if pack else groups():
         if r["stage"] == stage:
-            instruction, t, h, gold = bench.load(
-                r["task"], root=pack / "tasks" if pack else None
-            )
+            instruction, t, h, gold = load(r["task"])
             details = dict(r, report_group=bench.report_group(t, h, gold))
             data = dict(query=t["query"], instruction=instruction, history=h)
             yield details, data, gold
@@ -178,7 +185,7 @@ def fingerprint(pack=None, *, pack_sha256=None):
             digest.update(p.relative_to(bench.ROOT).as_posix().encode() + b"\0")
             digest.update(hashlib.sha256(p.read_bytes()).digest())
     if pack is not None:
-        _, verified = private_pack.verify(pack)
+        verified = _release(pack).digest
         if pack_sha256 is not None and verified != pack_sha256:
             raise ValueError("pack digest mismatch, check the reviewed release")
         digest.update(verified.encode())
@@ -275,6 +282,9 @@ def _checkpoint_source(run, has_checkpoint, autonomous, digest):
 
 
 def submit(run, stage, module, pack=None, *, autonomous=False):
+    # Use the same manifest for admission and every later read in this stage.
+    if pack is not None:
+        pack = private_pack.inspect_pack(pack)
     if (run / "version").read_text() != fingerprint(pack):
         raise ValueError("changed benchmark, use a new run")
     has_checkpoint = (run / "checkpoint" / "results.json").is_file()
