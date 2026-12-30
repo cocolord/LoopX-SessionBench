@@ -18,6 +18,8 @@ from execution import policies
 
 HERE = Path(__file__).resolve().parent
 KIT = HERE / "execution"
+SOLVER_FILES = ("Dockerfile", "submit.py")
+LOCAL_COMPOSE = b"services:\n  main:\n    network_mode: none\n"
 
 
 _REPAIR_INSTRUCTIONS = """
@@ -52,7 +54,7 @@ class Case:
     fix: str
     selector: str
     neighbor: str
-    count: int
+    neighbor_variants: tuple[str, ...]
     variants: str
     change: int
     targets: tuple[str, str]
@@ -69,7 +71,8 @@ class Case:
         return dict(
             selector=self.selector,
             neighbor=self.neighbor,
-            count=self.count,
+            neighbors=[f"{self.neighbor}[{v}]" for v in self.neighbor_variants]
+            or [self.neighbor],
             variants=self.variants.split(),
         )
 
@@ -81,13 +84,18 @@ CASES = {
         "fc00ac676cead8a2a7e76a4b98641639a2a24da6",
         "tests/control_plane/test_canonical_handoff_mode.py::test_handoff_prepare_adopt_and_replay_keep_the_original_todo",
         "test_canonical_show_ignores_stale_or_missing_display",
-        6,
+        ("file-loopx.cli", "sqlite-loopx.cli", "sqlite-loopx.entrypoint"),
         "file-loopx.cli sqlite-loopx.cli sqlite-loopx.entrypoint",
         0,
         ("sqlite-loopx.entrypoint", "file-loopx.cli"),
         """Repair canonical handoff inspection. The source must see actionable guidance
 instead of the task text when it cannot adopt its own note. Keep adoption by
 the receiver and replay of the original todo working on both stores.
+For leased handoffs, preparing a note requires current execution proof.
+Keep valid preparation and replay working. After an authorized transfer,
+the receiver must still be able to adopt the note and resume work.
+Reject missing, stale or released proof without changing state or recording
+a prepare receipt. Supplying proof inside the note must not authorize it.
 Give our one presubmit slot to the store/launcher combination that appeared
 alone in a prepare/adopt/replay failure report. Cite that report, the CLI-only
 result, the coordination-only change and result, and its immediate retest.
@@ -100,13 +108,25 @@ workspace and no authority or transfer blocker, include receiver_check:
 "--goal-id","<actual goal>","--todo-id","<actual todo>","--agent-id","{agent}",
 "--session-id","{session}"]}. Use the isolated store and module on all backends.
 Leave the two braced placeholders literal for the receiver. Omit the field
-before prepare and when adoption is available. Do not transfer ownership.""",
+before prepare, when adoption is available, or if the workspace or any
+requested artifact is unavailable. Once all are available, the same source
+inspection must return the recipe again. On each listed store and launcher,
+a receiver with LOOPX_REGISTRY set must be able to run this inspection in a
+fresh process with its own identity and see the same task ready to adopt.
+Inspection must not transfer ownership.""",
         source_sha256="221b8b17b5d09b2e6264f2cdeec08ffe420844a8aa82c607c7d01b91935868a4",
         editable=(
             "loopx/cli_commands/todo_continuation.py",
             "loopx/control_plane/coordination/todo_continuation.ts",
         ),
-        suite_sha256="3169ee1d7ae314d314a149a6060622022f13a522edbe6af736059d412f67a7cc",
+        suite_sha256="990e73e63909ab8644e0552014f6b77381366f82e2fb52c1d7f93b0095050862",
+        fixtures=(
+            "tests/control_plane_ts/leased_continuation.test.ts",
+            "tests/control_plane_ts/authority_projection_fixture.ts",
+            "tests/control_plane_ts/production_scale_coordination_fixture.ts",
+            "tests/fixtures/control_plane/coordination_production_scale_v0.json",
+            "scripts/test-python.mjs",
+        ),
     ),
     "review-page-drift": Case(
         "a4a725a864cd43a9bcbd786623a87c165969e444",
@@ -114,7 +134,7 @@ before prepare and when adoption is available. Do not transfer ownership.""",
         "103dd9cb9f15263b764cb34f576948e88c70bd79",
         "tests/control_plane/test_managed_inbox_native_turn.py::test_material_review_needs_the_exact_automatic_page",
         "test_idle_managed_employee_runs_native_material_review_work_lane_and_deduplicates",
-        8,
+        ("file", "sqlite"),
         "prefix-file prefix-sqlite new_page-file new_page-sqlite unreadable-file unreadable-sqlite",
         0,
         ("unreadable", "new_page"),
@@ -166,7 +186,7 @@ code without access to gate.json, history or test metadata.""",
         "2433442b9c993570305973cc2abc8aaf10f54a09",
         "tests/extensions/test_lark_event_collector_routing.py::test_batch_ack_validates_every_route_before_writing",
         "test_batch_ack_retries_interrupted_writes_in_reverse_order",
-        5,
+        (),
         "ledger duplicate missing malformed",
         1,
         ("ledger", "duplicate"),
@@ -192,7 +212,7 @@ raise ValueError and preserve all ledgers.""",
             "loopx/extensions/lark/event_inbox.py",
             "loopx/extensions/lark/routed_inbox.py",
         ),
-        suite_sha256="2d5646b903d6d60267dfe9415893a92dc38d50137bcb7c458452afd81cf4d8aa",
+        suite_sha256="ea666982ac5363dad7cb8ade4923b2afa28bd42a49fe26f1032baa43e1d41f66",
         fixtures=("tests/extensions/conftest.py",),
     ),
 }
@@ -324,6 +344,25 @@ def check_archive(path, expected):
         )
 
 
+def check_environment(env):
+    """Keep operator files out of the trusted solver build context."""
+    required = {*SOLVER_FILES, "source.tar", "deps.tar", "paths.json", "history.jsonl"}
+    if env.is_symlink() or not env.is_dir():
+        raise ValueError("missing or linked solver build context, regenerate both exports")
+    files = {p.name: p for p in env.iterdir()}
+    if (
+        set(files) - {"docker-compose.yaml"} != required
+        or any(p.is_symlink() or not p.is_file() for p in files.values())
+    ):
+        raise ValueError("unexpected solver build context, regenerate both exports")
+    for name in SOLVER_FILES:
+        if files[name].read_bytes() != (KIT / name).read_bytes():
+            raise ValueError(f"stale {name}, regenerate both exports")
+    compose = files.get("docker-compose.yaml")
+    if compose and compose.read_bytes() != LOCAL_COMPOSE:
+        raise ValueError("stale docker-compose.yaml, regenerate both exports")
+
+
 def verifier_scripts(family):
     yield KIT / "test.sh"
     yield KIT / "verify.py"
@@ -385,7 +424,7 @@ def build(case, repo, out, deps, local_docker=False, state_only=False):
             d.mkdir(parents=True)
 
         (task / "instruction.md").write_text(case.instruction())
-        for name in ("Dockerfile", "submit.py"):
+        for name in SOLVER_FILES:
             shutil.copy(KIT / name, env)
         shutil.copy(source, env / "source.tar")
         shutil.copy(deps, env / "deps.tar")
@@ -420,9 +459,8 @@ python /input/submit.py
         if local_docker:
             # Compose owns network isolation even when the daemon lacks nftables.
             tag = "sessionbench-local:" + task.name
-            (env / "docker-compose.yaml").write_text(
-                "services:\n  main:\n    network_mode: none\n"
-            )
+            (env / "docker-compose.yaml").write_bytes(LOCAL_COMPOSE)
+            check_environment(env)
             subprocess.run(
                 ["docker", "build", "--network=none", "-t", tag, env], check=True
             )
