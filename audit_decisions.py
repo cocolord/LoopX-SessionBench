@@ -1,15 +1,19 @@
-"""Audit decision shortcuts on public execution views or a local panel."""
+"""Audit decision shortcuts on public execution views, a local panel or an external pack."""
 
 import argparse
 from collections import Counter, defaultdict
 from fractions import Fraction
 from functools import cache
+import hashlib
 from itertools import combinations
 import json
+from pathlib import Path
 import re
 import sys
 
 import bench
+import build_retriever
+import private_pack
 from executable import CASES, history_bytes, views
 
 
@@ -59,6 +63,97 @@ def handoff_lookup(brief, family, ids, labels):
         public=probe([(text, key) for _, text, key in labels]),
         without_family=probe([(text, key) for f, text, key in labels if f != family]),
     )
+
+
+def published_evidence(refs):
+    """Read marked texts from operator-selected public cases, never from the pack."""
+    import case_review
+
+    events, spans = set(), set()
+    for ref in refs:
+        revision, slug = ref.split(":", 1)
+        _, _, history, gold = case_review.read_case(revision, slug)
+        keys = private_pack.event_keys(history)
+        for mark in bench.evidence(gold):
+            events.add(keys[mark["seq"] - 1])
+            spans.add(mark["span"])
+    return events, spans
+
+
+def audit_pack(pack, *, published=()):
+    """Test public handoffs and, optionally, text lookup across published cases."""
+    rows, digest = private_pack.verify(pack)
+    develop = {r["family"] for r in build_retriever.groups() if r["stage"] == "develop"}
+    labels = list(public_labels())
+    pools = {
+        "develop": [(text, ids) for f, text, ids in labels if f in develop],
+        "public": [(text, ids) for _, text, ids in labels],
+    }
+    refs = sorted(set(published))
+    if refs:
+        events, spans = published_evidence(refs)
+        collapsed = {private_pack.collapse_whitespace(s) for s in spans}
+    stages = {}
+    for stage in ("checkpoint", "final"):
+        targets = [r for r in rows if r["stage"] == stage]
+        counts = dict(tasks=len(targets), families=len({r["family"] for r in targets}))
+        hits = {name: set() for name in pools}
+        for name, pool in pools.items():
+            counts[name] = dict(candidates=len(pool), attempted=0, exact=0, complete=0)
+        if refs:
+            for name in ("published_text", "published_span", "published_span_collapsed"):
+                hits[name] = set()
+                counts[name] = dict(attempted=0, exact=0, complete=0, overflow=0)
+        for row in targets:
+            brief, _, history, gold = bench.load(row["task"], root=pack / "tasks")
+            ids = {m["seq"] for m in bench.evidence(gold)}
+            predictions = {
+                name: predict_ids(brief, pool) for name, pool in pools.items()
+            }
+            if refs:
+                keys = private_pack.event_keys(history)
+                matches = {i for i, key in enumerate(keys, 1) if key in events}
+                predictions["published_text"] = matches or None
+                # A timestamp or log wrapper changes the event key while leaving
+                # the published quote searchable. Count each address only once.
+                literal, reflowed = set(), set()
+                for i, event in enumerate(history, 1):
+                    text = event["text"]
+                    if any(span in text for span in spans):
+                        literal.add(i)
+                    compact = private_pack.collapse_whitespace(text)
+                    if any(span in compact for span in collapsed):
+                        reflowed.add(i)
+                predictions["published_span"] = literal or None
+                predictions["published_span_collapsed"] = reflowed or None
+            for name, prediction in predictions.items():
+                if prediction is None:
+                    continue
+                counts[name]["attempted"] += 1
+                counts[name]["exact"] += prediction == ids
+                # Single-query scoring allows extra valid addresses. Use the
+                # original scorer so out-of-range predictions still fail.
+                score = build_retriever.score(
+                    row, {"history": history}, gold, sorted(prediction)
+                )
+                if "overflow" in counts[name] and not score["valid"]:
+                    # Matches are unique, in range and never trimmed using the key.
+                    counts[name]["overflow"] += 1
+                if score["complete"]:
+                    counts[name]["complete"] += 1
+                    hits[name].add(row["family"])
+        for name, families in hits.items():
+            counts[name]["families_with_complete"] = len(families)
+        stages[stage] = counts
+    if private_pack.verify(pack)[1] != digest:
+        raise ValueError("pack changed during audit")
+    report = dict(pack_sha256=digest, stages=stages)
+    if refs:
+        report["published_cases"] = dict(
+            count=len(refs),
+            refs_sha256=hashlib.sha256("\n".join(refs).encode()).hexdigest(),
+        )
+    return report
 
 
 def select(history, limit):
@@ -524,7 +619,8 @@ def audit(family, case, limit, *, tail_tokens=None, encode=None, labels=None):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--limit", type=int, help="Maximum matches returned per view")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--limit", type=int, help="Maximum matches returned per view")
     parser.add_argument(
         "--tail-tokens", type=int, help="Audit a whole-event suffix using o200k_base"
     )
@@ -533,17 +629,39 @@ if __name__ == "__main__":
         action="store_true",
         help="also try copying public citation sets using only the handoff",
     )
-    parser.add_argument(
+    mode.add_argument(
+        "--pack", type=Path, help="check a local evaluation pack for handoff shortcuts"
+    )
+    mode.add_argument(
         "--panel-stdin",
         action="store_true",
         help="audit one local JSON panel instead of the public execution pairs",
     )
+    parser.add_argument(
+        "--published-case",
+        action="append",
+        default=[],
+        metavar="COMMIT:SLUG",
+        help="with --pack, look up labeled event texts from a public revision (repeatable)",
+    )
     args = parser.parse_args()
+    if args.published_case and args.pack is None:
+        parser.error("--published-case requires --pack")
     if args.panel_stdin:
         if args.limit is not None or args.public_handoffs:
             parser.error("run --panel-stdin without public audit options")
     if args.limit is None:
         args.limit = 5
+    if args.pack is not None:
+        if args.public_handoffs or args.tail_tokens is not None:
+            parser.error("--pack only accepts --published-case")
+        try:
+            report = audit_pack(args.pack, published=args.published_case)
+        except Exception:
+            # Validation errors may include private paths, labels or task text.
+            parser.error("invalid or changed evaluation pack or public references")
+        print(json.dumps(report))
+        sys.exit(0)
     if args.limit < 1:
         parser.error("expected a positive event limit")
     encode = None

@@ -7,6 +7,7 @@ from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import patch
 
+import audit_decisions
 import autonomous
 import bench
 import build_retriever as builder
@@ -62,6 +63,229 @@ class External(unittest.TestCase):
         self.addCleanup(tmp.cleanup)
         self.pack = Path(tmp.name) / "pack"
         example(self.pack)
+
+    def test_old_public_text_follows_an_event_across_renumbering(self):
+        west = self.pack / "tasks/west"
+        write_history(west, ["intake", "bridge paint", "bridge inspected span west"])
+        key = west / "judgment.json"
+        bench.write(key, dict(json.loads(key.read_text()), seq=3))
+        ref = "a" * 40 + ":prior"
+        archived = (
+            "unrelated",
+            {},
+            [{"text": "bridge  inspected span west"}, {"text": "bridge paint"}],
+            {"seq": 1, "span": "inspected span west"},
+        )
+        baseline = audit_decisions.audit_pack(self.pack)
+        with patch("case_review.read_case", return_value=archived) as load:
+            report = audit_decisions.audit_pack(self.pack, published=[ref, ref])
+            load.assert_called_once_with("a" * 40, "prior")
+        self.assertEqual(report.pop("published_cases")["count"], 1)
+        for stage, n in [("checkpoint", 0), ("final", 1)]:
+            for probe in ("published_text", "published_span", "published_span_collapsed"):
+                self.assertEqual(
+                    report["stages"][stage].pop(probe),
+                    dict(
+                        attempted=n,
+                        exact=n,
+                        complete=n,
+                        families_with_complete=n,
+                        overflow=0,
+                    ),
+                )
+        self.assertEqual(report, baseline)
+        self.assertNotIn("inspected span", json.dumps(report))
+
+    def test_old_public_text_does_not_use_gold_to_break_ties(self):
+        # The last match is required. The other five only appeared in prior labels.
+        lines = [f"bridge batch {i}" for i in range(5)] + ["bridge inspected span west"]
+        write_history(
+            self.pack / "tasks/east", ["bridge inspected span east"] + lines[:4]
+        )
+        west = self.pack / "tasks/west"
+        write_history(west, lines)
+        key = west / "judgment.json"
+        bench.write(key, dict(json.loads(key.read_text()), seq=6))
+        refs = ["a" * 40 + ":first", "b" * 40 + ":second"]
+        prior = [
+            (
+                "",
+                {},
+                [{"text": s} for s in group],
+                {
+                    "seq": 1,
+                    "span": group[0],
+                    "links": [{"seq": i, "span": group[i - 1]} for i in (2, 3)],
+                },
+            )
+            for group in (lines[:3], lines[3:])
+        ]
+        with patch("case_review.read_case", side_effect=prior):
+            report = audit_decisions.audit_pack(self.pack, published=refs)
+        final = report["stages"]["final"]["published_text"]
+        self.assertEqual(final["overflow"], 1)
+        self.assertEqual(final["complete"], 0)
+        self.assertEqual(
+            report["stages"]["checkpoint"]["published_text"]["complete"], 0
+        )
+        self.assertEqual(report["stages"]["final"]["published_span"], final)
+
+    def test_published_span_survives_wrapping_and_counts_event_positions(self):
+        west = self.pack / "tasks/west"
+        write_history(west, [
+            "archived bridge record and more text",
+            "[archive] bridge inspected span west",
+            "bridge batch queued",
+        ])
+        key = west / "judgment.json"
+        bench.write(key, dict(json.loads(key.read_text()), seq=2))
+        prior = (
+            "prior handoff",
+            {},
+            [{"text": "bridge inspected span west"}, {"text": "bridge record"}],
+            {
+                "seq": 1, "span": "inspected span west",
+                "links": [{"seq": 2, "span": "bridge record"}],
+            },
+        )
+        # A second public key overlaps the first one in a single event.
+        other = ("other", {}, [{"text": "bridge inspected span west"}],
+                 {"seq": 1, "span": "bridge inspected span"})
+        with patch("case_review.read_case", side_effect=[prior, other]):
+            report = audit_decisions.audit_pack(
+                self.pack, published=["a" * 40 + ":prior", "b" * 40 + ":other"]
+            )
+        final = report["stages"]["final"]
+        self.assertEqual(final["published_text"]["attempted"], 0)
+        self.assertEqual(
+            final["published_span"],
+            dict(attempted=1, exact=0, complete=1, families_with_complete=1, overflow=0),
+        )
+        self.assertNotIn("inspected span", json.dumps(report))
+
+    def test_reflowed_quotes_have_their_own_positions_and_budget(self):
+        quote = "release  pending"
+        prior = ("", {}, [{"text": quote}], {"seq": 1, "span": quote})
+        write_history(
+            self.pack / "tasks/east",
+            ["bridge inspected span east release\npending",
+             "bridge Release pending", "release", "pending"],
+        )
+        # One literal match, six after whitespace folding. Never trim with the key.
+        write_history(
+            self.pack / "tasks/west",
+            ["bridge inspected span west " + quote, "bridge closed"]
+            + [f"build {i} release\tpending" for i in range(5)],
+        )
+        with patch("case_review.read_case", return_value=prior):
+            report = audit_decisions.audit_pack(self.pack, published=["a" * 40 + ":old"])
+        early = report["stages"]["checkpoint"]
+        self.assertEqual(early["published_text"]["attempted"], 0)
+        self.assertEqual(early["published_span"]["attempted"], 0)
+        self.assertEqual(early["published_span_collapsed"]["exact"], 1)
+        final = report["stages"]["final"]
+        self.assertEqual(final["published_span"]["exact"], 1)
+        self.assertEqual(final["published_span_collapsed"]["overflow"], 1)
+        self.assertEqual(final["published_span_collapsed"]["complete"], 0)
+        self.assertNotIn("pending", json.dumps(report))
+
+    def test_missing_published_case_does_not_disclose_inputs(self):
+        for args in ([], ["--pack", str(self.pack)]):
+            proc = subprocess.run(
+                [
+                    sys.executable,
+                    audit_decisions.__file__,
+                    *args,
+                    "--published-case",
+                    "bad:unreleased-name",
+                ],
+                capture_output=True,
+                text=True,
+            )
+            self.assertEqual(proc.returncode, 2)
+            self.assertEqual(proc.stdout, "")
+            self.assertNotIn("unreleased-name", proc.stderr)
+            self.assertNotIn(str(self.pack), proc.stderr)
+
+    def test_handoff_audit_keeps_pools_and_stages_separate(self):
+        # Identical handoffs, different required positions.
+        west = self.pack / "tasks/west"
+        key = west / "judgment.json"
+        bench.write(key, dict(json.loads(key.read_text()), seq=2, span="bridge paint"))
+        # A second checkpoint task must not count as another family.
+        sibling = self.pack / "tasks/north"
+        shutil.copytree(self.pack / "tasks/east", sibling)
+        write_history(sibling, ["bridge inspected span north", "bridge column"])
+        refs = [
+            ("training", "bridge inspection", [1, 2]),
+            ("other", "Which bridge inspection applies?", [2]),
+        ]
+        plan = [dict(stage="develop", family="training")]
+        with (
+            patch.object(audit_decisions, "public_labels", return_value=refs),
+            patch.object(builder, "groups", return_value=plan),
+        ):
+            report = audit_decisions.audit_pack(self.pack)
+        self.assertEqual(report["pack_sha256"], private_pack.verify(self.pack)[1])
+        for stage, n, public in [("checkpoint", 2, 0), ("final", 1, 1)]:
+            self.assertEqual(
+                report["stages"][stage],
+                dict(
+                    tasks=n,
+                    families=1,
+                    develop=dict(
+                        candidates=1,
+                        attempted=n,
+                        exact=0,
+                        complete=n,
+                        families_with_complete=1,
+                    ),
+                    public=dict(
+                        candidates=2,
+                        attempted=n,
+                        exact=public,
+                        complete=public,
+                        families_with_complete=public,
+                    ),
+                ),
+            )
+
+    def test_handoff_audit_distinguishes_abstention_and_invalid_addresses(self):
+        refs = [("training", "bridge", [1, 3]), ("other", "bridge", [1])]
+        with (
+            patch.object(audit_decisions, "public_labels", return_value=refs),
+            patch.object(
+                builder,
+                "groups",
+                return_value=[dict(stage="develop", family="training")],
+            ),
+        ):
+            result = audit_decisions.audit_pack(self.pack)["stages"]["checkpoint"]
+        self.assertEqual(result["develop"]["attempted"], 1)
+        self.assertEqual(result["develop"]["complete"], 0)
+        self.assertEqual(result["public"]["attempted"], 0)
+        self.assertEqual(result["public"]["complete"], 0)
+
+    def test_handoff_audit_cli_does_not_disclose_bad_pack(self):
+        (self.pack / "unreleased-name").touch()
+        for flags in (
+            [],
+            ["--public-handoffs"],
+            ["--panel-stdin"],
+            ["--tail-tokens", "2"],
+            ["--limit", "5"],
+        ):
+            result = subprocess.run(
+                [sys.executable, audit_decisions.__file__, "--pack", self.pack, *flags],
+                capture_output=True,
+                text=True,
+            )
+            self.assertEqual(result.returncode, 2)
+            self.assertEqual(result.stdout, "")
+            self.assertNotIn("unreleased-name", result.stderr)
+            self.assertNotIn(str(self.pack), result.stderr)
+            if flags:
+                self.assertNotIn("invalid or changed evaluation pack", result.stderr)
 
     def test_stage_and_drift(self):
         run = self.pack.parent / "run"
