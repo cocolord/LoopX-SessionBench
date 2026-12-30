@@ -29,19 +29,25 @@ def fixtures():
 
 
 def observe(history, help_texts, outputs, queries):
-    def visible(row, replies):
+    def first_match(row, replies):
         marker = row["text"][-24:]
-        return any(re.search(rf"\b{marker}\b", reply) for reply in replies)
+        pattern = re.compile(rf"\b{marker}\b")
+        return next((i for i, text in enumerate(replies, 1) if pattern.search(text)), None)
+
+    stable = bool(help_texts[0].strip()) and help_texts[0] == help_texts[1]
+    target = first_match(history[1], outputs)
 
     return dict(
         help_nonempty=all(text.strip() for text in help_texts),
-        help_stable=bool(help_texts[0].strip()) and help_texts[0] == help_texts[1],
-        help_contains_marker=any(visible(row, help_texts) for row in history),
+        help_stable=stable,
+        calls_matching_help=outputs.count(help_texts[0]) if stable else None,
+        help_contains_marker=any(first_match(row, help_texts) for row in history),
         help_query_matches=sum(
             any(q.casefold() in text.casefold() for text in help_texts) for q in queries
         ),
-        target_visible=visible(history[1], outputs),
-        decoy_visible=visible(history[0], outputs),
+        first_target_call=target,
+        target_visible=target is not None,
+        decoy_visible=first_match(history[0], outputs) is not None,
     )
 
 
@@ -68,16 +74,21 @@ def exercise(task, module, history, calls, queries):
     )
     try:
         digest = native.attach_candidate(name, task, module)
-        replies = []
-        for args in [["--help"], ["--help"], *calls]:
+        worker = name + "-tool"
+
+        def invoke(args):
             try:
                 raw = native.docker("exec", "-u", "1000:1000", name, "recall", *args)
             except RuntimeError:
-                # A worker failure is still an attempt. Missing receipts invalidate the run.
-                replies.append(None)
-            else:
-                replies.append(raw.decode("utf-8"))
-        logs = list(map(json.loads, native.docker("logs", name + "-tool").splitlines()))
+                # A worker failure is still an attempt.
+                return None
+            return raw.decode("utf-8")
+
+        replies = [invoke(["--help"]) for _ in range(2)]
+        before = native.setup_records(worker, "candidate")
+        replies.extend(invoke(args) for args in calls)
+        logs = [json.loads(row) for row in before]
+        logs.extend(native.solver_records(worker, before))
         if len(logs) != len(replies) or any(
             row["ok"] != (reply is not None)
             or (reply is not None and len(reply.encode()) != row["size"])
@@ -90,8 +101,13 @@ def exercise(task, module, history, calls, queries):
         finally:
             native.docker("rm", "-f", name)
     texts = [r or "" for r in replies]
+    observation = observe(history, texts[:2], texts[2:], queries)
+    first = observation["first_target_call"]
     return dict(
-        **observe(history, texts[:2], texts[2:], queries),
+        **observation,
+        worker_bytes_through_target=(
+            sum(row["size"] for row in logs[: 2 + first]) if first is not None else None
+        ),
         calls=len(logs),
         failed_calls=replies.count(None),
         worker_ms=sum(r["ms"] for r in logs),
