@@ -7,10 +7,14 @@ import re
 import bench
 
 
+def collapse_whitespace(text):
+    return " ".join(text.split())
+
+
 def event_keys(history):
     """Ignore aliases and whitespace when looking for copied episodes."""
     return tuple(
-        hashlib.sha256(" ".join(row["text"].split()).encode()).digest()
+        hashlib.sha256(collapse_whitespace(row["text"]).encode()).digest()
         for row in history
     )
 
@@ -22,7 +26,7 @@ def episode_keys(history):
     # separator between two words. Compare like with like in each projection.
     return (
         hashlib.sha256("".join(texts).encode()).digest(),
-        hashlib.sha256(" ".join(" ".join(texts).split()).encode()).digest(),
+        hashlib.sha256(collapse_whitespace(" ".join(texts)).encode()).digest(),
     )
 
 

@@ -2,11 +2,13 @@ import hashlib
 import json
 import os
 import shutil
+import tarfile
 from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import patch
 
+import executable
 import native
 import paired
 from test_acceptance import trial
@@ -402,26 +404,39 @@ console.log(argv[0] === 'second' ? 'next page' : 'ok');""")
                 path.write_text(json.dumps(data | {key: value}))
                 paired.report(self.root, self.plan)
 
-    def test_image_resolution_and_history_are_bound_before_use(self):
+    def test_image_resolution_and_solver_inputs_are_bound_before_use(self):
         image = "sha256:" + "2" * 64
-        for actual in ("expected", "sibling"):
-            with patch(
+        task = self.root / "adoption-canary" / "view"
+        env = task / "environment"
+        env.mkdir(parents=True)
+        expected = {"/input/history.jsonl": "expected"}
+        for name in ("submit.py", "paths.json"):
+            (env / name).write_bytes(name.encode())
+            expected[f"/input/{name}"] = hashlib.sha256(name.encode()).hexdigest()
+        with tarfile.open(env / "source.tar", "w") as archive:
+            for path in executable.CASES[task.parent.name].editable:
+                sample = self.root / "sample"
+                sample.write_bytes(path.encode())
+                archive.add(sample, arcname=path)
+                expected[f"/app/{path}"] = hashlib.sha256(path.encode()).hexdigest()
+
+        for changed in (None, *expected, "/input/key.json"):
+            actual = expected if changed is None else expected | {changed: "different"}
+            with self.subTest(changed=changed), patch(
                 "native.docker",
-                side_effect=[
-                    (image + "\n").encode(),
-                    f"{actual}  /input/history.jsonl\n".encode(),
-                ],
+                side_effect=[(image + "\n").encode(), json.dumps(actual).encode()],
             ) as docker:
-                if actual == "expected":
-                    self.assertEqual(native.freeze_image(self.task, "expected"), image)
+                if changed is None:
+                    self.assertEqual(native.freeze_image(task, "expected"), image)
                 else:
-                    with self.assertRaisesRegex(ValueError, "history differs"):
-                        native.freeze_image(self.task, "expected")
-                self.assertIn(
-                    native.task_image(self.task), docker.call_args_list[0].args
-                )
+                    with self.assertRaisesRegex(ValueError, "image inputs differ"):
+                        native.freeze_image(task, "expected")
+                self.assertIn(native.task_image(task), docker.call_args_list[0].args)
                 self.assertIn(image, docker.call_args.args)
                 self.assertIn("--pull=never", docker.call_args.args)
+                self.assertIn("--network=none", docker.call_args.args)
+                self.assertIn("--read-only", docker.call_args.args)
+                self.assertNotIn("expected", docker.call_args.args)
 
     def test_paired_cli_pins_solver_and_engineering_grader(self):
         import flash_solver

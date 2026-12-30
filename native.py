@@ -5,6 +5,7 @@ import json
 from pathlib import Path
 import re
 import subprocess
+import tarfile
 from tempfile import TemporaryDirectory
 import time
 
@@ -270,14 +271,39 @@ def checked_image_id(value):
     return value
 
 
+# Run once before provider setup. No solution, key or expected digest enters the guest.
+_IMAGE_INPUTS = """
+import hashlib, json, sys
+from pathlib import Path
+
+paths = [*Path("/input").iterdir(), *map(Path, sys.argv[1:])]
+result = {}
+for path in paths:
+    if path.is_symlink() or not path.is_file():
+        result[str(path)] = None
+    else:
+        with path.open("rb") as stream:
+            result[str(path)] = hashlib.file_digest(stream, "sha256").hexdigest()
+print(json.dumps(result))
+"""
+
+
 def freeze_image(task, view):
-    """Check the history in a trusted local task image by its immutable ID."""
+    """Check solver inputs by immutable ID after public panel admission."""
     image = checked_image_id(
         docker("image", "inspect", "--format", "{{.Id}}", task_image(task))
         .decode()
         .strip()
     )
-    history = "/input/history.jsonl"
+    env = task / "environment"
+    expected = {"/input/history.jsonl": view}
+    for name in ("paths.json", "submit.py"):
+        expected[f"/input/{name}"] = hashlib.sha256((env / name).read_bytes()).hexdigest()
+    editable = executable.CASES[task.parent.name].editable
+    with tarfile.open(env / "source.tar") as source:
+        for path in editable:
+            with source.extractfile(path) as stream:
+                expected[f"/app/{path}"] = hashlib.file_digest(stream, "sha256").hexdigest()
     output = docker(
         "run",
         "--rm",
@@ -289,12 +315,16 @@ def freeze_image(task, view):
         "--cpus=2",
         "--memory=1g",
         "--pids-limit=128",
-        "--entrypoint=sha256sum",
+        "--entrypoint=python",
         image,
-        history,
+        "-I",
+        "-S",
+        "-c",
+        _IMAGE_INPUTS,
+        *(f"/app/{path}" for path in editable),
     )
-    if output.decode().split() != [view, history]:
-        raise ValueError(f"image history differs from export for {task.name}")
+    if json.loads(output, object_pairs_hook=bench.unique) != expected:
+        raise ValueError(f"image inputs differ from export for {task.name}")
     return image
 
 

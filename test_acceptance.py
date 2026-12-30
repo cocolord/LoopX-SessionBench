@@ -58,6 +58,8 @@ class Acceptance(unittest.TestCase):
         ):
             root = Path(tmp)
             files = {"tests/" + name: kit / name for name in scripts}
+            for name in ("Dockerfile", "submit.py"):
+                files["environment/" + name] = kit / name
             for name, data in [
                 ("tests/fixtures.tar", suite),
                 ("environment/source.tar", checkout),
@@ -79,6 +81,7 @@ class Acceptance(unittest.TestCase):
                 )
                 (tests / "key.json").write_text(json.dumps(key))
                 (task / "environment").mkdir()
+                (task / "environment/deps.tar").write_bytes(b"deps")
                 (task / "environment/history.jsonl").write_bytes(
                     executable.history_bytes(history)
                 )
@@ -112,9 +115,14 @@ class Acceptance(unittest.TestCase):
             for target in views:
                 path = root / family / target / "tests/key.json"
                 key = json.loads(path.read_text())
-                path.write_text(json.dumps(dict(key, variants=key["variants"][::-1])))
-                with self.assertRaisesRegex(ValueError, "regenerate"):
-                    list(acceptance.panel(root))
+                for stale in (
+                    dict(key, variants=key["variants"][::-1]),
+                    dict(key, neighbors=["other"]),
+                    {k: v for k, v in key.items() if k != "neighbors"},
+                ):
+                    path.write_text(json.dumps(stale))
+                    with self.assertRaisesRegex(ValueError, "regenerate"):
+                        list(acceptance.panel(root))
                 path.write_text(json.dumps(key))
                 for name, source in files.items():
                     path = root / family / target / name
@@ -137,6 +145,25 @@ class Acceptance(unittest.TestCase):
                                 path.unlink(missing_ok=True)
                                 path.write_bytes(original)
                             self.assertEqual(list(acceptance.panel(root)), expected)
+
+                env = root / family / target / "environment"
+                for name in ("key.json", "review", "docker-compose.yaml"):
+                    extra = env / name
+                    extra.write_bytes(b"operator only")
+                    with self.assertRaisesRegex(ValueError, "regenerate"):
+                        list(acceptance.panel(root))
+                    extra.unlink()
+                compose = env / "docker-compose.yaml"
+                compose.write_bytes(b"services:\n  main:\n    network_mode: none\n")
+                self.assertEqual(list(acceptance.panel(root)), expected)
+                compose.unlink()
+                alias = env.with_name("saved")
+                env.rename(alias)
+                env.symlink_to(alias, target_is_directory=True)
+                with self.assertRaisesRegex(ValueError, "regenerate"):
+                    list(acceptance.panel(root))
+                env.unlink()
+                alias.rename(env)
 
                 # Matching manifests can still omit a required edit.
                 task = root / family / target
