@@ -55,7 +55,7 @@ class ShellOverlap(unittest.TestCase):
 
         def response(key, messages, deadline, *, before_send, final):
             self.assertNotIn("cumulative", json.dumps(messages))
-            before_send(0)
+            before_send(0, "a" * 64)
             n = sum(m["role"] == "tool" for m in messages)
             if n == 3:
                 return None
@@ -153,7 +153,7 @@ class ShellOverlap(unittest.TestCase):
             )
 
             def reply(key, messages, deadline, *, before_send, final):
-                before_send(0)
+                before_send(0, "a" * 64)
                 count = sum(m["role"] == "tool" for m in messages)
                 calls = [
                     dict(

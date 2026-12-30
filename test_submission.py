@@ -116,7 +116,7 @@ class Submission(unittest.TestCase):
             return {}
 
         def api(key, messages, deadline, *, before_send, final):
-            before_send(0)
+            before_send(0, "a" * 64)
             if final:
                 self.assertEqual(messages[-1]["content"], "final array")
                 self.assertEqual(len(messages[2]["tool_calls"]), 1)

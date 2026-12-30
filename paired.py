@@ -69,21 +69,30 @@ def provider(arm, source):
 
 
 def runtime():
+    return _runtime_inputs()[0]
+
+
+def _runtime_inputs():
     paths = (
         "native.py",
         "executable.py",
         "paired.py",
         "acceptance.py",
+        "autonomous.py",
         "build_retriever.py",
         "flash_solver.py",
         "bench.py",
+        "execution/verify.py",
         "execution/query.py",
         "execution/recall.mjs",
         "execution/recall.py",
         "loopx_session.mjs",
         "obelisk_baseline.py",
     )
-    return digest(native.ROOT, [native.ROOT / p for p in paths])
+    code = digest(native.ROOT, [native.ROOT / p for p in paths])
+    # Keep the exact bytes covered by the digest for every round of the report.
+    definition = (native.ROOT / "acceptance.json").read_bytes()
+    return hashlib.sha256(bytes.fromhex(code) + definition).hexdigest(), definition
 
 
 def panel_views(exports, entries):
@@ -275,7 +284,8 @@ def recall_activity(row):
 
 def report(root, plan, exports=None):
     """Absent controls stay unknown. Partial panels cannot yield a point estimate."""
-    if plan["protocol"] != native.PROTOCOL or plan["runtime"] != runtime():
+    revision, definition = _runtime_inputs()
+    if plan["protocol"] != native.PROTOCOL or plan["runtime"] != revision:
         raise ValueError("score with the frozen protocol and checkout")
     product = plan["product"]
     layers = plan.get("two_layer", False)
@@ -432,6 +442,7 @@ def report(root, plan, exports=None):
                 entries,
                 plan["repeats"],
                 plan["rates"],
+                definition=acceptance.decode(definition),
             )
             # Each attempt is already charged in its arm, including the shared L2.
             del summary["costs"]

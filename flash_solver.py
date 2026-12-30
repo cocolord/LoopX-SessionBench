@@ -2,6 +2,7 @@
 
 import argparse
 from collections import deque
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -43,10 +44,13 @@ def request(key, messages, deadline, *, before_send, final=False):
         data=json.dumps(body, ensure_ascii=False).encode(),
         headers={"Content-Type": "application/json", "Authorization": "Bearer " + key},
     )
+    # The bytes sent by urllib include the ordered messages and tool definitions.
+    # Keep the body and the authorization header out of the operator journal.
+    request_sha256 = hashlib.sha256(req.data).hexdigest()
     for attempt in range(4):
         if time.monotonic() >= deadline:
             return None
-        before_send(attempt)
+        before_send(attempt, request_sha256)
         left = deadline - time.monotonic()
         if left <= 0:
             return None
@@ -170,11 +174,19 @@ def solve(
 
     attempts = responses = 0
 
-    def before_send(retry):
+    trace = hashlib.sha256()
+    request_sha256 = None
+
+    def before_send(retry, digest):
         # Outside the network exception handler. Never retry a failed journal write.
-        nonlocal attempts
+        nonlocal attempts, request_sha256
         attempts += 1
-        record("attempt", dict(attempt=attempts, retry=retry, final=bool(final)))
+        trace.update(digest.encode("ascii"))
+        request_sha256 = digest
+        record(
+            "attempt",
+            dict(attempt=attempts, retry=retry, final=bool(final), request_sha256=digest),
+        )
 
     def send(msg):
         nonlocal deadline, used, final
@@ -226,7 +238,12 @@ def solve(
             tokens[field] += usage[field]
         record(
             "usage",
-            dict(attempt=attempts, model=MODEL, usage={k: usage[k] for k in tokens}),
+            dict(
+                attempt=attempts,
+                request_sha256=request_sha256,
+                model=MODEL,
+                usage={k: usage[k] for k in tokens},
+            ),
         )
         responses += 1
         # A queued group of shells shares one subsequent request. An attempt
@@ -303,6 +320,7 @@ def solve(
         effort="high",
         tokens=tokens,
         request_attempts=attempts,
+        request_trace_sha256=trace.hexdigest(),
         usage_responses=responses,
     )
 

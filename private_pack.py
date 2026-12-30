@@ -1,16 +1,22 @@
 """Read a data-only external split. Never import code from the pack."""
 
+from dataclasses import dataclass
 import hashlib
 import json
 import re
+from pathlib import Path
 
 import bench
+
+
+def collapse_whitespace(text):
+    return " ".join(text.split())
 
 
 def event_keys(history):
     """Ignore aliases and whitespace when looking for copied episodes."""
     return tuple(
-        hashlib.sha256(" ".join(row["text"].split()).encode()).digest()
+        hashlib.sha256(collapse_whitespace(row["text"]).encode()).digest()
         for row in history
     )
 
@@ -22,7 +28,7 @@ def episode_keys(history):
     # separator between two words. Compare like with like in each projection.
     return (
         hashlib.sha256("".join(texts).encode()).digest(),
-        hashlib.sha256(" ".join(" ".join(texts).split()).encode()).digest(),
+        hashlib.sha256(collapse_whitespace(" ".join(texts)).encode()).digest(),
     )
 
 
@@ -77,7 +83,25 @@ def check_lineage(data, public_tasks, rows):
                 raise ValueError("source reused outside its external family")
 
 
+@dataclass(frozen=True)
+class Release:
+    """Operator-only hashes for streaming one verified release task by task."""
+
+    root: Path
+    rows: list[dict]
+    digest: str
+    hashes: dict[str, dict[str, bytes]]
+
+    def load(self, task):
+        return bench.load(task, root=self.root, expected_hashes=self.hashes[task])
+
+
 def verify(pack):
+    release = inspect_pack(pack)
+    return release.rows, release.digest
+
+
+def inspect_pack(pack):
     def exact(path, names):
         if (
             path.is_symlink()
@@ -93,12 +117,15 @@ def verify(pack):
     exact(pack, ["groups.json", "tasks"] + (["lineage.json"] if declared else []))
     digest = hashlib.sha256()
 
-    def bind(path):
+    def bind(path, hashes=None):
         if path.is_symlink() or not path.is_file() or path.stat().st_mode & 0o111:
             raise ValueError("expected non-executable regular data")
         digest.update(path.relative_to(pack).as_posix().encode() + b"\0")
         data = path.read_bytes()
-        digest.update(hashlib.sha256(data).digest())
+        key = hashlib.sha256(data).digest()
+        digest.update(key)
+        if hashes is not None:
+            hashes[path.name] = key
         return data
 
     assignment = json.loads(bind(pack / "groups.json"), object_pairs_hook=bench.unique)
@@ -144,13 +171,15 @@ def verify(pack):
         raise ValueError("invalid tasks directory")
     seen = set()
     rows = []
+    hashes = {}
     for folder in sorted(tasks.iterdir()):
         exact(folder, bench.FILES)
+        expected = hashes[folder.name] = {}
         for file in sorted(folder.iterdir()):
-            bind(file)
+            bind(file, expected)
         if (bench.TASKS / folder.name).exists():
             raise ValueError("public slug")
-        _, t, h, gold = bench.load(folder.name, root=tasks)
+        _, t, h, gold = bench.load(folder.name, root=tasks, expected_hashes=expected)
         family = t["family"]
         key = event_keys(h)
         if family not in owner or key in histories:
@@ -187,4 +216,4 @@ def verify(pack):
         raise ValueError("missing evaluation family")
     if declared:
         check_lineage(bind(lineage), public_tasks, rows)
-    return rows, digest.hexdigest()
+    return Release(tasks, rows, digest.hexdigest(), hashes)
