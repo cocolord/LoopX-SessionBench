@@ -374,7 +374,13 @@ cannot certify the behavior of an operator or a remote model alias.
 
 The paired runtime includes the objective, gates and metric definitions in
 `acceptance.json`, the submission reader in `autonomous.py` and the host's
-timeout mapping in `execution/verify.py`. Paired reports use the exact metric
+timeout mapping in `execution/verify.py`. It also binds the solver files and
+verifier scripts used to validate exports across the panel. For example, after
+a change to the review probe, the old study and its matching exports still
+agree with each other. A newer checkout would refuse them during two-layer
+reporting. It now rejects that study before a paired solver request as well.
+
+Paired reports use the exact metric
 definition bytes checked at report entry for each round and the combined
 result. Keep the checkout read-only for
 the entire study. A change to any of these files requires a new freeze,

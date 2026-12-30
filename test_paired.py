@@ -694,6 +694,10 @@ console.log(argv[0] === 'second' ? 'next page' : 'ok');""")
                     "executable.py",
                     "autonomous.py",
                     "execution/verify.py",
+                    "execution/review_probe.py",
+                    "execution/test.sh",
+                    "execution/submit.py",
+                    "execution/Dockerfile",
                     "acceptance.json",
                 ):
                     with self.subTest(name=name):
@@ -709,14 +713,16 @@ console.log(argv[0] === 'second' ? 'next page' : 'ok');""")
                                 path.write_text(json.dumps(spec))
                             else:
                                 path.write_bytes(original + b"\n# revised policy\n")
+                            with self.assertRaisesRegex(ValueError, "frozen study"):
+                                self.admit_free()
                             with self.assertRaisesRegex(ValueError, "frozen protocol"):
                                 paired.report(self.root, self.plan)
                         finally:
                             path.write_bytes(original)
                         self.assertEqual(before, paired.runtime())
 
-    def test_admission_binds_checkout(self):
-        args = (
+    def admit_free(self):
+        return paired.admit(
             self.root,
             1,
             self.task,
@@ -726,13 +732,15 @@ console.log(argv[0] === 'second' ? 'next page' : 'ok');""")
             "local",
             "high",
         )
+
+    def test_admission_binds_checkout(self):
         self.assertEqual(
-            paired.admit(*args),
+            self.admit_free(),
             (paired.binding(self.plan, 1), self.plan["images"]["a/v"]),
         )
         (self.task / "instruction.md").write_text("drift")
         with self.assertRaises(ValueError):
-            paired.admit(*args)
+            self.admit_free()
 
     @unittest.skipUnless(
         os.getenv("SESSIONBENCH_NATIVE_TASK"), "requires public Docker export"
