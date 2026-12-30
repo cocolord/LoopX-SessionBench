@@ -6,7 +6,7 @@ This [Terminal-Bench 2.0](https://www.tbench.ai/news/announcement-2-0) style pil
 
 | Family | Source | Starting tree | Historical fix | One slot | Tests per view |
 |---|---|---|---|---|---:|
-| adoption-canary | [#78](https://github.com/loopx-project/LoopX-SessionBench/pull/78) | eaecd3f2c7e3 | fc00ac676cea | A store and launcher that failed alone | 6 + 4 lease checks |
+| adoption-canary | [#78](https://github.com/loopx-project/LoopX-SessionBench/pull/78) | eaecd3f2c7e3 | fc00ac676cea | A store and launcher that failed alone | 6 handoffs + 3 adjacent + 4 lease checks |
 | review-page-drift | [#79](https://github.com/loopx-project/LoopX-SessionBench/pull/79) | ed0e2cb7ce4f | 103dd9cb9f15 | The new failure on both stores | 8 + 10 capture and 23 final verification probes |
 | ledger-backout | [#80](https://github.com/loopx-project/LoopX-SessionBench/pull/80) | ad90c82a7b75 | 2433442b9c99 | The failure omitted from the final list | 5 |
 
@@ -15,6 +15,10 @@ This [Terminal-Bench 2.0](https://www.tbench.ai/news/announcement-2-0) style pil
 The executable exports reconstruct pytest reports and backout steps as path-led text across all three families. Previously, filtering for two JSON key prefixes isolated all five citations among just 15–19 events per history. The export preserves chronology, variant membership, counts, edit scope, failure reasons and restoration results. The four-file retrieval tasks stay pinned. Regenerate exports and keep older results separate. Exact test names and short drill sessions still narrow the search, so use these public cases for development only.
 
 All three releases add **synthetic requirements** to a real historical fix. Each pair uses the same parent, instructions and probes. A submitted CI choice never selects the expected runtime behavior.
+
+Each handoff route runs with two different goal IDs on both histories. A recipe that always points at the original fixture goal can otherwise pass all three routes and send a receiver to the wrong goal. Re-export the pair and freeze a new study. Keep older results with their original fixtures.
+
+中文说明　两段历史下，每个入口都分别用两个目标 ID 验证。这样能识别写死原目标的复现命令，即使它曾在三个入口全部通过。请重新导出交接题并重新冻结实验，旧成绩保留在原题包下。
 
 For adoption-canary, the receiver must be able to reproduce the isolated failure. On all three backend and launcher combinations, the source session's inspection returns one read-only recipe with the historically implicated store and module. The verifier checks the live goal and Todo IDs, requires placeholders for the receiver's identity and checks the recipe disappears on an adoptable inspection. With the same current note, it checks that a missing workspace or one missing required artifact suppresses the recipe. The missing file appears first, last and between two available files in separate requests. After restoring it, each request must return the same recipe without changing the provider revision. Before adoption and replay, the verifier starts a fresh Python process for each of the three pinned routes with `LOOPX_REGISTRY` pointing at that store. It uses the fixture's launcher and receiver identity, never a submitted command. The receiver must see the current note, the same task and revision, and permission to adopt. The parent checks the historically required route separately.
 

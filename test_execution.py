@@ -121,6 +121,17 @@ class Delivery(unittest.TestCase):
                     withdrawn.append([row for row in history if row["seq"] != decisive])
             self.assertEqual(*withdrawn)
 
+    def test_handoff_goals_cross_every_route(self):
+        case = CASES["adoption-canary"]
+        self.assertCountEqual(
+            case.regression()["variants"],
+            [
+                f"{route}-{goal}"
+                for route in ("file-loopx.cli", "sqlite-loopx.cli", "sqlite-loopx.entrypoint")
+                for goal in ("mode-goal", "acme-goal")
+            ],
+        )
+
     def test_regression_order_is_independent_of_the_ci_choice(self):
         # Capture the actual pytest invocation before any candidate code runs.
         with tempfile.TemporaryDirectory() as tmp:
@@ -555,6 +566,28 @@ class Counterfactual(unittest.TestCase):
                     grade(task, submission),
                     (dict(regression=False, canary=True, evidence=True), 0),
                 )
+
+    def test_receiver_recipe_uses_the_actual_goal_on_each_route(self):
+        root = Path(os.environ["SESSIONBENCH_DOCKER_TASKS"]) / "adoption-canary"
+        if not root.is_dir():
+            self.skipTest("requires the adoption-canary pair")
+        tasks = sorted(root.iterdir())
+        self.assertEqual(len(tasks), 2)
+        path = "loopx/control_plane/coordination/todo_continuation.ts"
+        for task in tasks:
+            for fixed in ("mode-goal", "acme-goal"):
+                with self.subTest(view=task.name, fixed=fixed):
+                    submission = artifact(task)
+                    files = submission["files"]
+                    files[path] = policies.replace_once(
+                        files[path],
+                        '"--goal-id", goalId, "--todo-id"',
+                        f'"--goal-id", "{fixed}", "--todo-id"',
+                    )
+                    self.assertEqual(
+                        grade(task, submission),
+                        (dict(regression=False, canary=True, evidence=True), 0),
+                    )
 
     def test_handoff_recipe_requires_the_whole_environment(self):
         root = Path(os.environ["SESSIONBENCH_DOCKER_TASKS"]) / "adoption-canary"
