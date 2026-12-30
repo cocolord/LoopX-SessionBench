@@ -370,7 +370,7 @@ def grade(task, submission):
     os.getenv("SESSIONBENCH_DOCKER_TASKS"), "requires a trusted Docker export"
 )
 class Counterfactual(unittest.TestCase):
-    def test_ledger_preview_rejects_writes_and_numeric_flags(self):
+    def test_ledger_rejects_forbidden_writes_and_numeric_flags(self):
         root = Path(os.environ["SESSIONBENCH_DOCKER_TASKS"]) / "ledger-backout"
         if not root.is_dir():
             self.skipTest("requires the ledger-backout pair")
@@ -378,11 +378,50 @@ class Counterfactual(unittest.TestCase):
         self.assertEqual(len(tasks), 2)
         package = "loopx/extensions/lark/"
         for task in tasks:
-            for fault in ("rewrite", "transient", "numeric"):
+            for fault in ("rewrite", "transient", "numeric", "rollback", "trim"):
                 with self.subTest(view=task.name, fault=fault):
                     submission = artifact(task)
                     files = submission["files"]
-                    if fault == "numeric":
+                    if fault == "trim":
+                        # Preview trims in place. Execution incorrectly accepts
+                        # duplicates that only differ by surrounding whitespace.
+                        path = package + "routed_inbox.py"
+                        anchor = '    """ACK messages across isolated routes only after all routes resolve."""'
+                        files[path] = policies.replace_once(
+                            files[path], anchor,
+                            anchor + """
+    if not execute and isinstance(message_ids, list):
+        message_ids[:] = [mid.strip() for mid in message_ids]
+    if execute and len(set(message_ids)) == len(message_ids):
+        message_ids = list(dict.fromkeys(mid.strip() for mid in message_ids))
+""",
+                        )
+                    elif fault == "rollback":
+                        path = package + "event_inbox.py"
+                        anchor = '        existing = {inbox: _load_processed(inbox / "processed.json") for inbox in groups}'
+                        # Commit the first route too early, then undo it if a later
+                        # ledger is invalid. Final bytes still look unchanged.
+                        files[path] = policies.replace_once(
+                            files[path], anchor,
+                            '''        if execute:
+            results = []
+            created = []
+            for inbox, ids in groups.items():
+                ledger = inbox / "processed.json"
+                try:
+                    previous = _load_processed(ledger)
+                except ValueError:
+                    for file in created:
+                        file.unlink()
+                    raise
+                if not ledger.exists():
+                    created.append(ledger)
+                results.append(_acknowledge_lark_event_inbox_state(
+                    inbox=inbox, existing=previous, message_ids=ids, execute=True))
+            return results
+''' + anchor,
+                        )
+                    elif fault == "numeric":
                         path = package + "routed_inbox.py"
                         files[path] = policies.replace_once(
                             files[path],
