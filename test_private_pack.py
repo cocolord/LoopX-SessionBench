@@ -82,7 +82,7 @@ class External(unittest.TestCase):
             load.assert_called_once_with("a" * 40, "prior")
         self.assertEqual(report.pop("published_cases")["count"], 1)
         for stage, n in [("checkpoint", 0), ("final", 1)]:
-            for probe in ("published_text", "published_span"):
+            for probe in ("published_text", "published_span", "published_span_collapsed"):
                 self.assertEqual(
                     report["stages"][stage].pop(probe),
                     dict(
@@ -162,6 +162,32 @@ class External(unittest.TestCase):
             dict(attempted=1, exact=0, complete=1, families_with_complete=1, overflow=0),
         )
         self.assertNotIn("inspected span", json.dumps(report))
+
+    def test_reflowed_quotes_have_their_own_positions_and_budget(self):
+        quote = "release  pending"
+        prior = ("", {}, [{"text": quote}], {"seq": 1, "span": quote})
+        write_history(
+            self.pack / "tasks/east",
+            ["bridge inspected span east release\npending",
+             "bridge Release pending", "release", "pending"],
+        )
+        # One literal match, six after whitespace folding. Never trim with the key.
+        write_history(
+            self.pack / "tasks/west",
+            ["bridge inspected span west " + quote, "bridge closed"]
+            + [f"build {i} release\tpending" for i in range(5)],
+        )
+        with patch("case_review.read_case", return_value=prior):
+            report = audit_decisions.audit_pack(self.pack, published=["a" * 40 + ":old"])
+        early = report["stages"]["checkpoint"]
+        self.assertEqual(early["published_text"]["attempted"], 0)
+        self.assertEqual(early["published_span"]["attempted"], 0)
+        self.assertEqual(early["published_span_collapsed"]["exact"], 1)
+        final = report["stages"]["final"]
+        self.assertEqual(final["published_span"]["exact"], 1)
+        self.assertEqual(final["published_span_collapsed"]["overflow"], 1)
+        self.assertEqual(final["published_span_collapsed"]["complete"], 0)
+        self.assertNotIn("pending", json.dumps(report))
 
     def test_missing_published_case_does_not_disclose_inputs(self):
         for args in ([], ["--pack", str(self.pack)]):

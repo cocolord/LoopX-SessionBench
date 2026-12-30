@@ -190,6 +190,14 @@ for the exact, case-sensitive quoted spans anywhere inside each event.
 It preserves whitespace. A new log prefix can hide the full event while
 leaving the quote intact.
 
+A third probe, `published_span_collapsed`, collapses whitespace in the quote
+and in each event separately before the same case-sensitive search. For
+example, a line break between two words in a timestamped copy can defeat
+both earlier probes. This check never joins adjacent events. It can also
+match unrelated logs or code where indentation matters. Inspect matches
+before drawing conclusions about source reuse. Each probe has its own
+five-position budget, so extra matches can cause only this probe to overflow.
+
 Each probe counts a matching position once, even if several public quotes
 match there. Any match counts as an attempt. More than five positions in
 one probe count as `overflow` and receive no credit. The operator never
@@ -200,8 +208,10 @@ rewrites and releases outside the reference list independently.
 中文说明　重排编号后，仍可能用旧版公开标注找齐证据。看新题前先固定公开提交和题名，
 逐项传入 `--published-case`。只读数据，不运行旧代码。缺失或不兼容的旧题会报错。
 `published_text` 合并空白后比较整条正文。`published_span` 在记录中逐字查找公开引文，
-区分大小写，保留空白。日志前缀可能改变整条匹配而保留引文。每项检查按位置去重，
-超过五处单列且不得分。两项检查与题面猜号分别报告，不能相加。
+区分大小写，保留空白。带时间戳的副本如果还换了行，前两项都可能漏检。
+`published_span_collapsed` 分别合并引文和单条记录内的空白，仍区分大小写，不跨记录拼接。
+代码缩进可能影响含义，需人工复核。每项检查单独按位置去重，超过五处单列且不得分。
+三项检查与题面猜号分别报告，不能相加。
 模板重合需要排查，改写、翻译和清单外的版本仍需核实来源。
 
 After review, set `APPROVED_SHA` to the saved `pack_sha256`. Keep the pack

@@ -92,6 +92,7 @@ def audit_pack(pack, *, published=()):
     refs = sorted(set(published))
     if refs:
         events, spans = published_evidence(refs)
+        collapsed = {private_pack.collapse_whitespace(s) for s in spans}
     stages = {}
     for stage in ("checkpoint", "final"):
         targets = [r for r in rows if r["stage"] == stage]
@@ -100,7 +101,7 @@ def audit_pack(pack, *, published=()):
         for name, pool in pools.items():
             counts[name] = dict(candidates=len(pool), attempted=0, exact=0, complete=0)
         if refs:
-            for name in ("published_text", "published_span"):
+            for name in ("published_text", "published_span", "published_span_collapsed"):
                 hits[name] = set()
                 counts[name] = dict(attempted=0, exact=0, complete=0, overflow=0)
         for row in targets:
@@ -115,10 +116,16 @@ def audit_pack(pack, *, published=()):
                 predictions["published_text"] = matches or None
                 # A timestamp or log wrapper changes the event key while leaving
                 # the published quote searchable. Count each address only once.
-                predictions["published_span"] = {
-                    i for i, event in enumerate(history, 1)
-                    if any(span in event["text"] for span in spans)
-                } or None
+                literal, reflowed = set(), set()
+                for i, event in enumerate(history, 1):
+                    text = event["text"]
+                    if any(span in text for span in spans):
+                        literal.add(i)
+                    compact = private_pack.collapse_whitespace(text)
+                    if any(span in compact for span in collapsed):
+                        reflowed.add(i)
+                predictions["published_span"] = literal or None
+                predictions["published_span_collapsed"] = reflowed or None
             for name, prediction in predictions.items():
                 if prediction is None:
                     continue
