@@ -5,6 +5,7 @@ import os
 from pathlib import Path
 import stat
 import subprocess
+import sys
 import tempfile
 import time
 from xml.etree import ElementTree
@@ -102,11 +103,45 @@ def review_capture(target, sandbox):
         return False
 
 
+def leased_preparation(sandbox):
+    # Run the same upstream checks on both histories, before comparing the recipe.
+    # Checking refusals alone would reward dropping proof on every valid write.
+    names = (
+        "leased context crosses claim transfer, durable adoption and current execution readback",
+        "leased preparation requires exact proof; context cannot inject operational proof",
+    )
+    run = run_check(
+        "policy",
+        [
+            "node", "--test", "--test-reporter=junit", "--test-name-pattern", "|".join(names),
+            "tests/control_plane_ts/leased_continuation.test.ts",
+        ],
+        capture_output=True,
+        timeout=30,
+        **{**sandbox, "env": {**sandbox["env"], "LOOPX_TEST_PYTHON": sys.executable}},
+    )
+    if run.returncode:
+        return False
+    try:
+        report = ElementTree.fromstring(run.stdout)
+    except ElementTree.ParseError:
+        return False
+    # Node can exit successfully when the pattern matched no tests.
+    checks = list(report.iter("testcase"))
+    expected = [f"{store}: {name}" for name in names for store in ("file", "sqlite")]
+    return (
+        sorted(case.get("name", "") for case in checks) == sorted(expected)
+        and all(not len(case) for case in checks)
+    )
+
+
 def check_policy(key, cases, sandbox):
     policy, target = key["policy"], key["target"]
     if policy == "review-page-drift":
         return review_capture(target, sandbox)
     if policy not in {"ledger-backout", "adoption-canary"}:
+        return False
+    if policy == "adoption-canary" and not leased_preparation(sandbox):
         return False
     for case in cases:
         seen = [
@@ -130,7 +165,8 @@ def exercise(key):
     selector = key["selector"]
     variants = key["variants"]
     nodes = [f"{selector}[{v}]" for v in variants]
-    nodes.append(selector.split("::")[0] + "::" + key["neighbor"])
+    module, test = selector.split("::")
+    nodes.append(module + "::" + key["neighbor"])
     with tempfile.TemporaryDirectory() as d:
         os.chown(d, 65534, 65534)
         sandbox = dict(
@@ -174,15 +210,16 @@ def exercise(key):
             return dict(result, stage="pytest")
         if not report.is_file() or report.is_symlink():
             return dict(result, stage="report")
-        cases = list(ElementTree.parse(report).iter("testcase"))
+        try:
+            cases = list(ElementTree.parse(report).iter("testcase"))
+        except ElementTree.ParseError:
+            return dict(result, stage="report")
+        # xunit1 includes the source file. A repeated parameter can preserve
+        # the test count while omitting an entire backend.
+        expected = [f"{test}[{v}]" for v in variants] + key["neighbors"]
         complete = (
-            len(cases) == key["count"]
-            and [t.get("name") for t in cases[: len(variants)]]
-            == [node.split("::")[1] for node in nodes[:-1]]
-            and all(
-                t.get("name", "").split("[")[0] == key["neighbor"]
-                for t in cases[len(variants) :]
-            )
+            [(t.get("file"), t.get("name")) for t in cases]
+            == [(module, name) for name in expected]
             and all(
                 not any(t.find(k) is not None for k in ("error", "failure", "skipped"))
                 for t in cases
