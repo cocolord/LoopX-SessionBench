@@ -1,6 +1,8 @@
 """Offline authoring and retrieval probes for LoopX-SessionBench. No network or models."""
 
 import argparse
+import hashlib
+import io
 import json
 import re
 import secrets
@@ -162,7 +164,7 @@ def panel(task):
     return task.get("trajectory", {}).get("panel", "core")
 
 
-def load(name, *, root=None):
+def load(name, *, root=None, expected_hashes=None):
     folder = location(name, root=root)
     require(not folder.is_symlink() and folder.is_dir(), "missing or linked task")
     require(
@@ -172,7 +174,16 @@ def load(name, *, root=None):
     def read(file):
         p = folder / file
         require(not p.is_symlink() and p.is_file(), "expected regular files")
-        return p.read_text(encoding="utf-8").strip()
+        if expected_hashes is None:
+            return p.read_text(encoding="utf-8").strip()
+        raw = p.read_bytes()
+        require(
+            hashlib.sha256(raw).digest() == expected_hashes[file],
+            "external task changed during evaluation",
+        )
+        # Decode the exact bytes checked above, including universal newlines.
+        with io.TextIOWrapper(io.BytesIO(raw), encoding="utf-8") as stream:
+            return stream.read().strip()
 
     ask = read("instruction.md")
     require(ask and not PRIVATE.search(ask), "missing or sensitive instruction")
