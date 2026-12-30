@@ -88,6 +88,55 @@ class Autonomous(unittest.TestCase):
                 )
 
     @patch.object(build, "evaluate", return_value=({}, {}))
+    def test_capture_order_and_deadline_before_grading_and_reuse(self, grade):
+        for fixed in (False, True):
+            with self.subTest(fixed=fixed), TemporaryDirectory() as tmp:
+                run, work = Path(tmp) / "run", Path(tmp) / "work"
+                with patch.object(build, "cases", return_value=[]):
+                    autonomous.prepare(run, work, 30, fixed_window=fixed)
+                trial = autonomous.Trial(run, work, 30, dict(fixed_window=fixed))
+                (work / "checkpoint.mjs").write_bytes(self.first)
+                (work / ("candidate.mjs" if fixed else "final.mjs")).write_text("last")
+                final = trial.collect(lambda: False)
+                grade.reset_mock()
+                events = run / "events.jsonl"
+                first, save, *seal = trial.events
+                first = dict(first, elapsed=28)
+                save = dict(save, elapsed=29)
+                if fixed:
+                    # Sealing a timely save can finish after the window.
+                    seal = [dict(seal[0], elapsed=31)]
+                valid = [save, dict(first, elapsed=29.5), *seal] if fixed else [first, save]
+                invalid = [
+                    [first, dict(save, elapsed=30), *seal],
+                    [dict(first, elapsed=30), save, *seal],
+                    [first, dict(save, elapsed=27), *seal],
+                    [save, *seal, first],
+                ]
+
+                if fixed:
+                    # The checkpoint alone reaches the cutoff after a timely save.
+                    invalid.append([save, dict(first, elapsed=30), *seal])
+
+                def write(rows):
+                    events.write_text("\n".join(map(json.dumps, rows)))
+
+                for rows in invalid:
+                    write(rows)
+                    with self.assertRaises(ValueError):
+                        build.submit(run, "final", final, autonomous=True)
+                    grade.assert_not_called()
+                    self.assertFalse((run / "final").exists())
+                write(valid)
+                build.submit(run, "final", final, autonomous=True)
+                for rows in invalid:
+                    write(rows)
+                    with self.assertRaises(ValueError):
+                        acceptance.frozen(run)
+                write(valid)
+                self.assertEqual(acceptance.frozen(run), save["sha256"])
+
+    @patch.object(build, "evaluate", return_value=({}, {}))
     def test_omitted_checkpoint_cannot_be_supplied_after_collection(self, grade):
         (self.work / "final.mjs").write_bytes(self.first)
         final = self.trial.collect(lambda: False)

@@ -304,9 +304,13 @@ cohorts separate.
 For a fixed window, the operator timestamps the snapshot as soon as it
 finishes reading the bytes. A read finishing exactly at the deadline is late.
 Writing the snapshot and sealing the last timely save may finish later.
-Keep the operator events in order. A save after the seal invalidates the run.
+The operator checks the same capture timeline before final grading and when
+reusing the product. Checkpoints, saves and explicit finals must be read
+before the deadline, in nondecreasing time order. A fixed window may seal
+only its last timely save. No further capture can follow a final. Keep
+feedback publication and worker exit separate from module capture.
 
-**中文**　固定预算以操作端读完快照的时刻为准。恰好到达截止时间的保存不计入。写盘和封卷可以稍后完成，封卷后不能追加保存记录。
+**中文**　固定预算以操作端读完快照的时刻为准。恰好到达截止时间的保存不计入。写盘和封卷可以稍后完成，最终评分和复用都按采集顺序核对。检查点和主动提交的最终版本也必须在截止前读完，封卷后不能追加采集记录。
 
 The local adapter imports `Execution`, `DEFAULT_REPLAN_AFTER_TURNS`,
 `phase_work_reserve` and `worker_command` from the

@@ -3,6 +3,7 @@
 import argparse
 import hashlib
 import json
+import math
 from pathlib import Path
 import shutil
 import subprocess
@@ -196,20 +197,53 @@ def init(run, pack=None, *, pack_sha256=None):
     (run / "version").write_text(version)
 
 
-def final_events(run, digest):
-    """Read the operator journal and require one matching final capture."""
-    events = [
-        json.loads(line, object_pairs_hook=bench.unique)
-        for line in (run / "events.jsonl").read_text().splitlines()
-    ]
-    if [e["sha256"] for e in events if e["event"] == "final"] != [digest]:
-        raise ValueError("unbound final")
-    return events
+def check_captures(run, digest):
+    """Check the operator clock at grading and reuse. Return the checkpoint if any."""
+    meta = json.loads((run / "started.json").read_bytes(), object_pairs_hook=bench.unique)
+    seconds = meta["seconds"]
+    fixed = meta["settings"].get("fixed_window", False)
+    if type(seconds) is not int or seconds < 1 or type(fixed) is not bool:
+        raise ValueError("invalid work window")
+
+    previous = 0
+    checkpoint = last_save = None
+    sealed = False
+    for line in (run / "events.jsonl").read_text().splitlines():
+        row = json.loads(line, object_pairs_hook=bench.unique)
+        kind = row["event"]
+        if kind not in ("checkpoint", "candidate", "final"):
+            continue
+        elapsed = row.get("elapsed")
+        if (
+            sealed
+            or type(elapsed) not in (int, float)
+            or not previous <= elapsed < math.inf
+        ):
+            raise ValueError("invalid capture timeline")
+        previous = elapsed
+        # Only the operator seal may finish late, never the read of a module.
+        if elapsed >= seconds and not (fixed and kind == "final"):
+            raise ValueError("late capture")
+        if kind == "checkpoint":
+            if checkpoint is not None or not isinstance(row.get("sha256"), str):
+                raise ValueError("invalid checkpoint capture")
+            checkpoint = row["sha256"]
+        elif kind == "candidate":
+            if not fixed:
+                raise ValueError("candidate save outside fixed window")
+            last_save = row["sha256"]
+        else:
+            if row["sha256"] != digest or (fixed and last_save != digest):
+                raise ValueError("unbound final")
+            sealed = True
+    if not sealed:
+        raise ValueError("missing final capture")
+    return checkpoint
 
 
 def _checkpoint_source(run, has_checkpoint, autonomous, digest):
     previous = run / "checkpoint"
-    expected = []
+    expected = None
     first = None
     if has_checkpoint:
         receipt = json.loads(
@@ -221,13 +255,11 @@ def _checkpoint_source(run, has_checkpoint, autonomous, digest):
             or hashlib.sha256(raw).hexdigest() != receipt.get("sha256")
         ):
             raise ValueError("checkpoint artifact changed")
-        expected.append(receipt["sha256"])
+        expected = receipt["sha256"]
         first = raw.decode(errors="replace")
 
     if autonomous or (run / "started.json").exists():
-        events = final_events(run, digest)
-        captured = [e["sha256"] for e in events if e["event"] == "checkpoint"]
-        if captured != expected:
+        if check_captures(run, digest) != expected:
             raise ValueError("unbound checkpoint")
     return first
 
