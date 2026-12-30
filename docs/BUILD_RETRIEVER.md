@@ -40,6 +40,19 @@ Each module receives a single unlabeled history per fresh container. Only the op
 
 Within that diagnostic compare complete families first, then the mean of per-family evidence recall. Within a family average the individual case recalls. A family needs every variant complete. Empty, invalid, timed out or crashing outputs cannot earn credit. Recent, literal and BM25 (query plus handoff) run on the same cases. The operator retains per-case diagnostics under each stage, including source family, panel and dimensions. A checkpoint score and a final score use different panels. Use the final replay of both builds for longitudinal change.
 
+For autonomous runs, including fixed windows, `first_build` replays the
+checkpoint module on the final panel. The first save can be different.
+Final grading checks the module and its receipt against the operator's
+checkpoint event, even when no feedback reached the builder. A deliberate
+skip leaves no checkpoint event or grade. If the records disagree, restore
+the original trial files before retrying with the same final module. Keep
+the operator journal private and intact. Manual two-stage runs rely on the
+operator's custody of both files and have no capture journal. Keep
+`started.json` and `events.jsonl` together for autonomous trials. If either
+file remains alone, grading and reuse stop until the original pair is
+restored. Losing both files leaves no local evidence to distinguish the
+trial from a manual run. Keep the trial mode in the independent study record.
+
 Each operator detail row includes the [report group](PANELS.md#reporting-short-native-histories). Keep short Native replays visible when inspecting failures. They still count toward complete-family coverage. That aggregate measures the entire assigned roster and cannot stand in for long-history retrieval. Neither the module input nor the aggregate checkpoint feedback receives these labels.
 
 Freeze each final artifact before looking at any final diagnostic. Evaluate **every** delivered product on the [same executable pairs](AGENTIC_RETRIEVAL_RFC.md#run-the-public-pilot). Never select a winner from the fixed-query panel.
@@ -313,9 +326,13 @@ cohorts separate.
 For a fixed window, the operator timestamps the snapshot as soon as it
 finishes reading the bytes. A read finishing exactly at the deadline is late.
 Writing the snapshot and sealing the last timely save may finish later.
-Keep the operator events in order. A save after the seal invalidates the run.
+The operator checks the same capture timeline before final grading and when
+reusing the product. Checkpoints, saves and explicit finals must be read
+before the deadline, in nondecreasing time order. A fixed window may seal
+only its last timely save. No further capture can follow a final. Keep
+feedback publication and worker exit separate from module capture.
 
-**中文**　固定预算以操作端读完快照的时刻为准。恰好到达截止时间的保存不计入。写盘和封卷可以稍后完成，封卷后不能追加保存记录。
+**中文**　固定预算以操作端读完快照的时刻为准。恰好到达截止时间的保存不计入。写盘和封卷可以稍后完成，最终评分和复用都按采集顺序核对。检查点和主动提交的最终版本也必须在截止前读完，封卷后不能追加采集记录。
 
 The local adapter imports `Execution`, `DEFAULT_REPLAN_AFTER_TURNS`,
 `phase_work_reserve` and `worker_command` from the
