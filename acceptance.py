@@ -12,40 +12,13 @@ import subprocess
 
 import autonomous
 import bench
+import build_retriever
 import executable
 import native
 
 
 def load(path):
     return json.loads(path.read_bytes(), object_pairs_hook=bench.unique)
-
-
-def _check_window(events, seconds, digest):
-    """The operator may seal after the deadline, but may only use earlier saves."""
-    if type(seconds) is not int or seconds < 1:
-        raise ValueError("invalid budget")
-    previous = 0
-    last = None
-    sealed = False
-    for row in events:
-        if row["event"] not in ("candidate", "final"):
-            continue
-        elapsed = row.get("elapsed")
-        if (
-            sealed
-            or type(elapsed) not in (int, float)
-            or not previous <= elapsed < math.inf
-        ):
-            raise ValueError("invalid save timeline")
-        previous = elapsed
-        if row["event"] == "candidate":
-            if elapsed >= seconds:
-                raise ValueError("expected timely save")
-            last = row["sha256"]
-        else:
-            sealed = True
-    if not sealed or last != digest:
-        raise ValueError("expected last timely save")
 
 
 def frozen(run):
@@ -56,25 +29,12 @@ def frozen(run):
     receipt = load(run / "final/results.json")
     if receipt["stage"] != "final" or receipt["sha256"] != digest:
         raise ValueError("changed final")
-    if (run / "started.json").exists():
-        meta = load(run / "started.json")
-        events = [
-            json.loads(line, object_pairs_hook=bench.unique)
-            for line in (run / "events.jsonl").read_text().splitlines()
-        ]
-        if [e["sha256"] for e in events if e["event"] == "final"] != [
-            digest
-        ] or hashlib.sha256(
+    if build_retriever.has_capture_journal(run):
+        build_retriever.check_captures(run, digest)
+        if hashlib.sha256(
             autonomous.snapshot(run / "final.mjs")
         ).hexdigest() != digest:
             raise ValueError("unbound final")
-        fixed = meta["settings"].get("fixed_window", False)
-        if type(fixed) is not bool:
-            raise ValueError("invalid fixed window setting")
-        if fixed:
-            _check_window(events, meta["seconds"], digest)
-        elif any(row["event"] == "candidate" for row in events):
-            raise ValueError("candidate save outside fixed window")
     return digest
 
 
@@ -98,11 +58,10 @@ def panel(exports):
             ):
                 raise ValueError("stale execution policy, regenerate both exports")
             env = task / "environment"
+            executable.check_environment(env)
             paths = env / "paths.json"
             if (
-                paths.is_symlink()
-                or not paths.is_file()
-                or load(paths) != list(case.editable)
+                load(paths) != list(case.editable)
                 or key.get("paths") != list(case.editable)
             ):
                 raise ValueError("stale editable paths, regenerate both exports")
@@ -184,7 +143,10 @@ def replay_key(row):
         {
             k: v
             for k, v in row.items()
-            if k not in ("verification", "grading_seconds", "recall_close_seconds", "round", "study")
+            if k not in (
+                "verification", "grading_seconds", "recall_close_seconds",
+                "round", "study", "request_trace_sha256",
+            )
         },
         sort_keys=True,
     )
@@ -416,20 +378,41 @@ def _journal_matches(path, row):
         with log.open(encoding="utf-8") as stream:
             return [json.loads(line, object_pairs_hook=bench.unique) for line in stream]
 
-    if "request_attempts" not in row:
-        # Older solvers wrote usage without a corresponding attempt journal.
-        return not path.with_name("attempt").exists()
     try:
-        attempts = events("attempt")
         responses = events("usage")
+        if "request_attempts" not in row:
+            # Older solvers wrote usage without attempt numbers or digests.
+            # Missing attempt files must not hide a newer response journal.
+            return (
+                "request_trace_sha256" not in row
+                and not path.with_name("attempt").exists()
+                and all(
+                    isinstance(event, dict)
+                    and "attempt" not in event
+                    and "request_sha256" not in event
+                    for event in responses
+                )
+            )
+        attempts = events("attempt")
         if (
             len(attempts) != row["request_attempts"]
             or len(responses) != row["usage_responses"]
         ):
             return False
+        bound = "request_trace_sha256" in row
+        trace = hashlib.sha256()
         for number, event in enumerate(attempts, 1):
             if type(event["attempt"]) is not int or event["attempt"] != number:
                 return False
+            if ("request_sha256" in event) != bound:
+                return False
+            if bound:
+                digest = event["request_sha256"]
+                if not re.fullmatch("[0-9a-f]{64}", digest):
+                    return False
+                trace.update(digest.encode("ascii"))
+        if bound and trace.hexdigest() != row["request_trace_sha256"]:
+            return False
         previous = 0
         for event in responses:
             number = event["attempt"]
@@ -437,6 +420,8 @@ def _journal_matches(path, row):
                 type(number) is not int
                 or not previous < number <= len(attempts)
                 or event["model"] != row["model"]
+                or ("request_sha256" in event) != bound
+                or event.get("request_sha256") != attempts[number - 1].get("request_sha256")
             ):
                 return False
             previous = number
@@ -448,10 +433,14 @@ def _journal_matches(path, row):
 
 
 def checked_cost(cost, trials):
-    mismatches = sum(not _journal_matches(path, row) for path, row in trials)
+    mismatches = unbound = 0
+    for path, row in trials:
+        mismatches += not _journal_matches(path, row)
+        unbound += "request_trace_sha256" not in row
     return dict(
         cost,
         journal_mismatches=mismatches,
+        rows_without_request_trace=unbound,
         estimated_cost=None if mismatches else cost["estimated_cost"],
     )
 
