@@ -1,5 +1,6 @@
 """Exercise the production capture entry without disclosing the expected policy."""
 
+from copy import deepcopy
 import json
 from pathlib import Path
 from unittest.mock import patch
@@ -42,7 +43,9 @@ def observe(stage, failure, times):
             assert kwargs == dict(project=project, config_path="config", **expected)
             if i == stage and counts[i] <= times:
                 raise failure("busy")
-            return result
+            # A caller can edit nested items in place before the next read.
+            # Keep the expected page and receipts outside its object graph.
+            return deepcopy(result)
 
         return call
 
@@ -99,7 +102,7 @@ def check_final_review(size, expected_status, *, omit=None, **changes):
 
     exports = {"verify_material_review_page": verify}
     with patch.object(inbox, "_host_export", side_effect=exports.__getitem__):
-        result = inbox.verify_material_review_work_lane(captured, ref)
+        result = inbox.verify_material_review_work_lane(deepcopy(captured), ref)
     if result.get("status") != expected_status:
         raise AssertionError("incorrect final review status")
 

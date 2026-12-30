@@ -1,7 +1,10 @@
 """Offline checks of solver attempts, including retries with no usage."""
 
+import hashlib
 import io
 import json
+from pathlib import Path
+from tempfile import TemporaryDirectory
 import unittest
 import urllib.error
 from unittest.mock import patch
@@ -57,6 +60,82 @@ class TransportTests(unittest.TestCase):
             return solver.solve(
                 None, "candidate", None, "private key", recorder or record
             )
+
+    def test_request_journal_distinguishes_order_with_equal_counts(self):
+        def run(outputs):
+            events, bodies = [], []
+            calls = [
+                dict(
+                    id=str(i),
+                    function=dict(name="shell", arguments='{"script":"inspect"}'),
+                )
+                for i in range(2)
+            ]
+            first = json.load(reply())
+            first["choices"][0]["message"] = dict(role="assistant", tool_calls=calls)
+            responses = iter([first, TimeoutError(), json.load(reply())])
+
+            def send_http(req, timeout):
+                bodies.append(req.data)
+                response = next(responses)
+                if isinstance(response, Exception):
+                    raise response
+                return io.BytesIO(json.dumps(response).encode())
+
+            def guest(task, arm, source, receive, send, **kwargs):
+                send(dict(instruction="private brief"))
+                for output in outputs:
+                    self.assertEqual(receive(), "inspect")
+                    send(dict(code=0, output=output, truncated=False))
+                self.assertIsNone(receive())
+                return {}
+
+            with (
+                patch.object(solver.native, "run", guest),
+                patch.object(solver.urllib.request, "urlopen", send_http),
+                patch.object(solver.time, "sleep"),
+                patch.object(solver.time, "monotonic", return_value=0),
+            ):
+                row = solver.solve(
+                    None, "free", None, "private key", lambda *e: events.append(e)
+                )
+            digests = [hashlib.sha256(b).hexdigest() for b in bodies]
+            self.assertEqual(bodies[1], bodies[2])
+            self.assertNotEqual(bodies[0], bodies[1])
+            for kind, event in events:
+                if kind in ("attempt", "usage"):
+                    self.assertEqual(
+                        event["request_sha256"], digests[event["attempt"] - 1]
+                    )
+            self.assertEqual(
+                row["request_trace_sha256"],
+                hashlib.sha256("".join(digests).encode("ascii")).hexdigest(),
+            )
+            self.assertNotIn("private", json.dumps([events, row]))
+            return row, events
+
+        def report(row, events):
+            with TemporaryDirectory() as root:
+                for name, event in events:
+                    with (Path(root) / name).open("a") as stream:
+                        print(json.dumps(event), file=stream)
+                return acceptance.checked_cost(
+                    acceptance.metering([row], [2, 1, 4]), [(Path(root) / "result", row)]
+                )
+
+        outputs = ["private accept", "private reject"]
+        row, events = run(outputs)
+        other, swapped = run(reversed(outputs))
+        self.assertEqual(acceptance.replay_key(row), acceptance.replay_key(other))
+        self.assertNotEqual(row["request_trace_sha256"], other["request_trace_sha256"])
+        cost = report(row, events)
+        self.assertEqual(cost["rows_without_request_trace"], 0)
+        self.assertEqual(cost["journal_mismatches"], 0)
+        self.assertEqual(cost["unresolved_attempts"], 1)
+        self.assertIsNone(cost["estimated_cost"])
+        self.assertEqual(report(row, swapped)["journal_mismatches"], 1)
+        mixed = [b if b[0] == "usage" else a for a, b in zip(events, swapped)]
+        self.assertEqual(report(row, mixed)["journal_mismatches"], 1)
 
     def test_same_reply_different_attempts(self):
         for retries in range(4):

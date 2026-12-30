@@ -115,7 +115,10 @@ class Autonomous(unittest.TestCase):
         run, work = self.run_dir.parent / "saves", self.work.parent / "writer"
         with patch.object(build, "cases", return_value=[]):
             autonomous.prepare(run, work, 30, fixed_window=True)
-        trial = autonomous.Trial(run, work, 30, dict(fixed_window=True))
+        # Start on the same controlled clock as the read and seal. A real
+        # fractional origin can round the elapsed time in either direction.
+        with patch("autonomous.time.monotonic", return_value=100.0):
+            trial = autonomous.Trial(run, work, 30, dict(fixed_window=True))
         (work / "candidate.mjs").write_bytes(self.first)
         # The read completes in time. Persistence crosses the deadline.
         clock = [trial.end - 0.25]
