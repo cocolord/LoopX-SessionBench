@@ -12,6 +12,7 @@ import subprocess
 
 import acceptance
 import autonomous
+import executable
 import native
 
 CONTROLS = ("state", "free", "oracle", "bm25", "sess", "obelisk")
@@ -82,14 +83,20 @@ def _runtime_inputs():
         "build_retriever.py",
         "flash_solver.py",
         "bench.py",
-        "execution/verify.py",
         "execution/query.py",
         "execution/recall.mjs",
         "execution/recall.py",
         "loopx_session.mjs",
         "obelisk_baseline.py",
     )
-    code = digest(native.ROOT, [native.ROOT / p for p in paths])
+    # An old export can still match its own study even when the current
+    # checkout would reject it at report time. Bind the export inputs too.
+    kit = {executable.KIT / name for name in executable.SOLVER_FILES}
+    for family in executable.CASES:
+        kit.update(executable.verifier_scripts(family))
+    files = [native.ROOT / p for p in paths]
+    files.extend(native.ROOT / p.relative_to(executable.HERE) for p in kit)
+    code = digest(native.ROOT, files)
     # Keep the exact bytes covered by the digest for every round of the report.
     definition = (native.ROOT / "acceptance.json").read_bytes()
     return hashlib.sha256(bytes.fromhex(code) + definition).hexdigest(), definition
