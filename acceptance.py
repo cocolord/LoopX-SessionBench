@@ -418,12 +418,22 @@ def _journal_matches(path, row):
         with log.open(encoding="utf-8") as stream:
             return [json.loads(line, object_pairs_hook=bench.unique) for line in stream]
 
-    if "request_attempts" not in row:
-        # Older solvers wrote usage without a corresponding attempt journal.
-        return "request_trace_sha256" not in row and not path.with_name("attempt").exists()
     try:
-        attempts = events("attempt")
         responses = events("usage")
+        if "request_attempts" not in row:
+            # Older solvers wrote usage without attempt numbers or digests.
+            # Missing attempt files must not hide a newer response journal.
+            return (
+                "request_trace_sha256" not in row
+                and not path.with_name("attempt").exists()
+                and all(
+                    isinstance(event, dict)
+                    and "attempt" not in event
+                    and "request_sha256" not in event
+                    for event in responses
+                )
+            )
+        attempts = events("attempt")
         if (
             len(attempts) != row["request_attempts"]
             or len(responses) != row["usage_responses"]

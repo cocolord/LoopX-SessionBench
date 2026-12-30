@@ -319,6 +319,20 @@ console.log(argv[0] === 'second' ? 'next page' : 'ok');""")
         self.assertAlmostEqual(idle["cost"]["estimated_cost"], 99 / 1e6)
         path.write_text(json.dumps(original))
         self.assertIsNone(report([attempt], [usage])["cost"]["estimated_cost"])
+        # Pre-instrumentation solvers wrote only the model and usage. A
+        # copied response journal can outlive its attempt file.
+        legacy = dict(model="local", usage=tokens)
+        for events in ([usage], [dict(legacy, request_sha256=digest)], [legacy, answered]):
+            with self.subTest(events=events):
+                mixed = report([], events)
+                self.assertEqual(mixed["cost"]["journal_mismatches"], 1)
+                self.assertIsNone(mixed["cost"]["estimated_cost"])
+                self.assertEqual(mixed["cost"]["tokens"], valid["cost"]["tokens"])
+                self.assertEqual(mixed["paired_success"], valid["paired_success"])
+        for events in ([], [legacy]):
+            restored = report([], events)
+            self.assertEqual(restored["cost"]["journal_mismatches"], 0)
+            self.assertEqual(restored["cost"]["estimated_cost"], valid["cost"]["estimated_cost"])
         path.unlink()
         interrupted = report([], [usage])
         self.assertEqual(interrupted["attempted_without_result"], 1)

@@ -359,7 +359,11 @@ cannot certify the behavior of an operator or a remote model alias.
 - A known gap in a completed row increments `unresolved_attempts` and leaves
   the aggregate `estimated_cost` unknown. Reported token counts and scores
   remain available. `untracked_rows` counts rows without attempt counters.
-  Their historical estimates cover only reported usage. Freeze a new study
+  Their historical estimates cover only reported usage. Older solvers could
+  write a usage log without any attempt file. If a response in that log
+  carries an attempt number or request digest, it cannot belong to an
+  untracked result. The report flags a mismatch and withholds the estimate
+  even when the attempt file is missing. Freeze a new study
   for the instrumented solver and keep earlier receipts with their runtime.
 - Both file-based reports count completed trials with inconsistent transport
   records in `journal_mismatches`. For trials with counters, keep the original
