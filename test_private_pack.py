@@ -207,6 +207,33 @@ class External(unittest.TestCase):
             self.assertNotIn("unreleased-name", proc.stderr)
             self.assertNotIn(str(self.pack), proc.stderr)
 
+    def test_audit_rejects_transient_handoff_change(self):
+        brief = self.pack / "tasks/east/instruction.md"
+        original = brief.read_bytes()
+        load = bench.load
+        swapped = False
+
+        def swap_during_read(name, **kwargs):
+            nonlocal swapped
+            if swapped or not labels.called or name != "east":
+                return load(name, **kwargs)
+            swapped = True
+            try:
+                brief.write_text("Which bridge needs paint?")
+                return load(name, **kwargs)
+            finally:
+                brief.write_bytes(original)
+
+        # Public labels are collected after admission. Restore the original
+        # before the final digest check so only a read-time check can catch it.
+        with (
+            patch.object(audit_decisions, "public_labels", return_value=[]) as labels,
+            patch.object(bench, "load", side_effect=swap_during_read),
+            self.assertRaisesRegex(ValueError, "external task changed"),
+        ):
+            audit_decisions.audit_pack(self.pack)
+        self.assertEqual(brief.read_bytes(), original)
+
     def test_handoff_audit_keeps_pools_and_stages_separate(self):
         # Identical handoffs, different required positions.
         west = self.pack / "tasks/west"

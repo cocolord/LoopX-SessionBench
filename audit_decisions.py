@@ -82,7 +82,7 @@ def published_evidence(refs):
 
 def audit_pack(pack, *, published=()):
     """Test public handoffs and, optionally, text lookup across published cases."""
-    rows, digest = private_pack.verify(pack)
+    release = private_pack.inspect_pack(pack)
     develop = {r["family"] for r in build_retriever.groups() if r["stage"] == "develop"}
     labels = list(public_labels())
     pools = {
@@ -95,7 +95,7 @@ def audit_pack(pack, *, published=()):
         collapsed = {private_pack.collapse_whitespace(s) for s in spans}
     stages = {}
     for stage in ("checkpoint", "final"):
-        targets = [r for r in rows if r["stage"] == stage]
+        targets = [r for r in release.rows if r["stage"] == stage]
         counts = dict(tasks=len(targets), families=len({r["family"] for r in targets}))
         hits = {name: set() for name in pools}
         for name, pool in pools.items():
@@ -105,7 +105,7 @@ def audit_pack(pack, *, published=()):
                 hits[name] = set()
                 counts[name] = dict(attempted=0, exact=0, complete=0, overflow=0)
         for row in targets:
-            brief, _, history, gold = bench.load(row["task"], root=pack / "tasks")
+            brief, _, history, gold = release.load(row["task"])
             ids = {m["seq"] for m in bench.evidence(gold)}
             predictions = {
                 name: predict_ids(brief, pool) for name, pool in pools.items()
@@ -145,9 +145,9 @@ def audit_pack(pack, *, published=()):
         for name, families in hits.items():
             counts[name]["families_with_complete"] = len(families)
         stages[stage] = counts
-    if private_pack.verify(pack)[1] != digest:
+    if private_pack.verify(pack)[1] != release.digest:
         raise ValueError("pack changed during audit")
-    report = dict(pack_sha256=digest, stages=stages)
+    report = dict(pack_sha256=release.digest, stages=stages)
     if refs:
         report["published_cases"] = dict(
             count=len(refs),
