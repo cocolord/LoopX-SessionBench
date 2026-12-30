@@ -65,7 +65,22 @@ def request(key, messages, deadline, *, before_send, final=False):
             time.sleep(2**attempt)
 
 
-def shell_overlap(records, history, outputs, ends):
+def submitted_ids(result, submission):
+    """Extract a diagnostic shortlist after grading. Never change the verdict."""
+    if result.get("invalid") or not submission:
+        return None
+    if result["arm"] == "evidence":
+        return result["evidence_ids"]
+    try:
+        gate = json.loads(submission, object_pairs_hook=bench.unique)["gate"]
+        if isinstance(gate, dict) and gate.keys() == {"target", "evidence"}:
+            return native.evidence_ids(json.dumps(gate["evidence"]).encode())
+    except (KeyError, ValueError, TypeError, RecursionError):
+        pass
+    return None
+
+
+def shell_overlap(records, history, outputs, ends, *, batches=None, cited=None):
     """Post-run string overlap only. Never infer what the solver understood."""
 
     def normalize(text):
@@ -91,6 +106,7 @@ def shell_overlap(records, history, outputs, ends):
                 occurrences[key] += 1
     unique = {key for key, count in occurrences.items() if count == 1}
     seen = set()
+    at_submission = set()
     cumulative = []
     cumulative_unique = []
     start = 0
@@ -102,14 +118,32 @@ def shell_overlap(records, history, outputs, ends):
                     seen.add(key)
         cumulative.append(len(seen))
         cumulative_unique.append(len(seen & unique))
+        if len(cumulative) == batches:
+            at_submission = seen & unique
         start = end
-    return dict(
+    result = dict(
         distinct_texts=len(forms),
         cumulative=cumulative,
         unique_texts=len(unique),
         cumulative_unique=cumulative_unique,
         unanswered_shells=len(outputs) - start,
     )
+    if batches is not None and cited is not None:
+        # Zero prior batches means no shell output could match yet. Duplicates
+        # and substrings cannot identify a particular reference by its text.
+        refs = {r["seq"]: normalize(r["text"]) for r in records}
+        eligible = {i for i, text in refs.items() if text in unique}
+        matched = {i for i, text in refs.items() if text in at_submission}
+        submitted = set(cited)
+        result["submission_overlap"] = dict(
+            matched_cited=len(matched & submitted),
+            matched_uncited=len(matched - submitted),
+            unmatched_cited=len((eligible - matched) & submitted),
+            unmatched_uncited=len(eligible - matched - submitted),
+            excluded_references=len(refs) - len(eligible),
+            other_ids=len(submitted - refs.keys()),
+        )
+    return result
 
 
 def solve(
@@ -239,13 +273,21 @@ def solve(
             pending.append((item["id"], script))
         return pending[0][1] if pending else None
 
+    sealed = None
+
+    def remember(data):
+        nonlocal sealed
+        sealed = data
+        if on_seal is not None:
+            on_seal(data)
+
     result = native.run(
         task,
         arm,
         source,
         receive,
         send,
-        on_seal=on_seal,
+        on_seal=remember if on_overlap is not None else on_seal,
         on_seal_boundary=boundaries.append if on_overlap is not None else None,
         image_id=image_id,
         batch_finished=lambda: not pending,
@@ -254,15 +296,21 @@ def solve(
         # Keep missing diagnostics distinct from zero and preserve the grade.
         try:
             records = native.oracle_records(task)
+            # Several shells can come from one response. Count only batches
+            # already answered when the submission was chosen.
+            cutoff = boundaries[0] if boundaries else None
+            batches = None if cutoff is None else sum(end <= cutoff for end in ends)
             with (task / "environment/history.jsonl").open(encoding="utf-8") as stream:
-                overlap = shell_overlap(records, map(json.loads, stream), outputs, ends)
-            if boundaries:
-                # Several shells can come from one response. Count only
-                # batches already answered when the submission was chosen.
-                cutoff = boundaries[0]
-                overlap["submission_batches"] = (
-                    None if cutoff is None else sum(end <= cutoff for end in ends)
+                overlap = shell_overlap(
+                    records,
+                    map(json.loads, stream),
+                    outputs,
+                    ends,
+                    batches=batches,
+                    cited=submitted_ids(result, sealed),
                 )
+            if boundaries:
+                overlap["submission_batches"] = batches
         except (OSError, KeyError, ValueError, TypeError):
             overlap = {"unavailable": True}
         on_overlap(overlap)

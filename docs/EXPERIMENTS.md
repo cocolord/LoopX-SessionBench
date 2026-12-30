@@ -149,6 +149,17 @@ a solver or builder. It has no effect on scores or the replay key.
   only when its bytes change. The separate final data reply can use the
   last batch. This describes the submission, including invalid submissions,
   and does not date individual edits.
+* `submission_overlap` compares the retained citations against complete
+  reference texts matched by that boundary. Only nonempty texts unique to
+  one historical event participate. The four counts `matched_cited`,
+  `matched_uncited`, `unmatched_cited` and `unmatched_uncited` partition
+  these reference events. `excluded_references` counts the others, even when
+  cited. `other_ids` counts submitted IDs outside the reference set.
+  The file contains no text or IDs.
+  If the submission is missing, invalid or lacks a usable shortlist, these
+  counts are unknown and the object is absent. A usable shortlist has one
+  to five distinct positive integers. A partial list in a repair gate can
+  inform this diagnostic even though it fails the exact citation check.
 
 For example, if `cumulative` is `[2, 4]` and `submission_batches` is 1,
 only two texts matched by submission time. A later response saw more.
@@ -167,6 +178,10 @@ Freeze a new study after changing the operator.
 同一回复排队的多条命令共享此前的上下文。0 表示此前没有已回复批次，
 null 表示没有保留提交，旧记录缺字段时按未知处理。该值不判断提交是否有效，
 也不能给每次编辑定时。先看提交前新增了几条，再看其中多少条只在一条历史记录中出现。
+若有 `submission_overlap`，可按提交时刻分开统计正文匹配且引用、匹配但漏引、
+未匹配却引用、两者皆无的参考事件。重复、被其他记录包含或空白的正文单列，
+另计参考集合以外的编号。只诊断一至五个互异正整数，部分引用仍可能不通过原判分。
+缺少这组计数时不能补零。只看到摘要也可能正确引用，未匹配不代表编造。
 同一段失败报告可以包含在更长的报告里。正文重合不能证明找对了记录，
 没匹配到完整正文也可能已看到关键字段。该文件仅供评测方诊断，缺失时按未知处理。
 
