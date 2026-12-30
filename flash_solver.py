@@ -325,6 +325,23 @@ def solve(
     )
 
 
+def seal_receipt(submission, result):
+    return dict(
+        size=len(submission),
+        submission_sha256=hashlib.sha256(submission).hexdigest(),
+        result_sha256=hashlib.sha256(result).hexdigest(),
+    )
+
+
+def read_sealed(destination, expected):
+    """Check against the operator's independently pinned receipt before replay."""
+    raw = (destination / "sealed.bin").read_bytes()
+    result = (destination / "result").read_bytes()
+    if seal_receipt(raw, result) != expected:
+        raise ValueError("submission or result differs from pinned trial")
+    return raw
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("task", type=Path)
@@ -335,6 +352,11 @@ def main():
     parser.add_argument("--source", type=Path)
     parser.add_argument("--study", type=Path)
     parser.add_argument("--round", type=int)
+    parser.add_argument(
+        "--keep-submission",
+        action="store_true",
+        help="Keep private verifier input and its result binding for offline replay",
+    )
     args = parser.parse_args()
     if (args.study is None) != (args.round is None):
         parser.error("--study and --round must be specified together")
@@ -359,6 +381,18 @@ def main():
         with (args.destination / event).open("a") as log:
             print(json.dumps(data), file=log)
 
+    sealed = None
+
+    def preserve(data):
+        nonlocal sealed
+        with open(
+            args.destination / "sealed.bin",
+            "xb",
+            opener=lambda path, flags: os.open(path, flags, 0o600),
+        ) as stream:
+            stream.write(data)
+        sealed = data
+
     overlap = {}
     result = solve(
         args.task,
@@ -366,10 +400,17 @@ def main():
         args.source,
         key,
         record,
+        on_seal=preserve if args.keep_submission else None,
         on_overlap=overlap.update,
         image_id=image_id,
     )
-    (args.destination / "result").write_text(json.dumps(result | assignment))
+    encoded = json.dumps(result | assignment).encode()
+    if args.keep_submission:
+        if sealed is None:
+            raise ValueError("missing submission capture")
+        with (args.destination / "seal.json").open("x") as stream:
+            json.dump(seal_receipt(sealed, encoded), stream)
+    (args.destination / "result").write_bytes(encoded)
     record("shell_overlap", overlap)
 
 

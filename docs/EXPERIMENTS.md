@@ -351,6 +351,21 @@ python3 flash_solver.py "$exports/$view" "$arm" "$study/$arm/$round/$view" \
   --study "$study" --round "$round" "${source_args[@]}"
 ```
 
+For independent regrading, add `--keep-submission` to the Flash command.
+Keep the destination outside the checkout. This opt-in stores private
+`sealed.bin` bytes at the verifier boundary, including empty input, invalid
+answers and the collector's bounded prefix for oversized exports. It never
+resnapshots the workspace. An interrupted verifier can leave bytes without a
+result. Only pin `seal.json` alongside the assigned trial in a separate
+operator record after checking the result against the frozen study.
+
+Before replay, use `flash_solver.read_sealed(destination, pinned_receipt)`
+with a directory Path and the parsed, independently saved receipt. This checks
+both the submission and the exact result file including study assignment.
+Reading the pin from the same mutable directory cannot establish provenance.
+Use the original frozen image and task for verification. Keep regrades separate
+from new attempts. Never publish the archive or expose it to the solver.
+
 Use `python3 paired.py "$study"` again on the frozen checkout. Keep the
 original study file immutable. The digest binds the runtime, task files,
 image IDs, providers, lineages and rates to the trial. Independently check builds,
