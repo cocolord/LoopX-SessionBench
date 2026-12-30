@@ -112,9 +112,14 @@ class Acceptance(unittest.TestCase):
             for target in views:
                 path = root / family / target / "tests/key.json"
                 key = json.loads(path.read_text())
-                path.write_text(json.dumps(dict(key, variants=key["variants"][::-1])))
-                with self.assertRaisesRegex(ValueError, "regenerate"):
-                    list(acceptance.panel(root))
+                for stale in (
+                    dict(key, variants=key["variants"][::-1]),
+                    dict(key, neighbors=["other"]),
+                    {k: v for k, v in key.items() if k != "neighbors"},
+                ):
+                    path.write_text(json.dumps(stale))
+                    with self.assertRaisesRegex(ValueError, "regenerate"):
+                        list(acceptance.panel(root))
                 path.write_text(json.dumps(key))
                 for name, source in files.items():
                     path = root / family / target / name

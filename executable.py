@@ -52,7 +52,7 @@ class Case:
     fix: str
     selector: str
     neighbor: str
-    count: int
+    neighbor_variants: tuple[str, ...]
     variants: str
     change: int
     targets: tuple[str, str]
@@ -69,7 +69,8 @@ class Case:
         return dict(
             selector=self.selector,
             neighbor=self.neighbor,
-            count=self.count,
+            neighbors=[f"{self.neighbor}[{v}]" for v in self.neighbor_variants]
+            or [self.neighbor],
             variants=self.variants.split(),
         )
 
@@ -81,7 +82,7 @@ CASES = {
         "fc00ac676cead8a2a7e76a4b98641639a2a24da6",
         "tests/control_plane/test_canonical_handoff_mode.py::test_handoff_prepare_adopt_and_replay_keep_the_original_todo",
         "test_canonical_show_ignores_stale_or_missing_display",
-        6,
+        ("file-loopx.cli", "sqlite-loopx.cli", "sqlite-loopx.entrypoint"),
         "file-loopx.cli sqlite-loopx.cli sqlite-loopx.entrypoint",
         0,
         ("sqlite-loopx.entrypoint", "file-loopx.cli"),
@@ -129,7 +130,7 @@ Do not transfer ownership.""",
         "103dd9cb9f15263b764cb34f576948e88c70bd79",
         "tests/control_plane/test_managed_inbox_native_turn.py::test_material_review_needs_the_exact_automatic_page",
         "test_idle_managed_employee_runs_native_material_review_work_lane_and_deduplicates",
-        8,
+        ("file", "sqlite"),
         "prefix-file prefix-sqlite new_page-file new_page-sqlite unreadable-file unreadable-sqlite",
         0,
         ("unreadable", "new_page"),
@@ -181,7 +182,7 @@ code without access to gate.json, history or test metadata.""",
         "2433442b9c993570305973cc2abc8aaf10f54a09",
         "tests/extensions/test_lark_event_collector_routing.py::test_batch_ack_validates_every_route_before_writing",
         "test_batch_ack_retries_interrupted_writes_in_reverse_order",
-        5,
+        (),
         "ledger duplicate missing malformed",
         1,
         ("ledger", "duplicate"),

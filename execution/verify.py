@@ -159,7 +159,8 @@ def exercise(key):
     selector = key["selector"]
     variants = key["variants"]
     nodes = [f"{selector}[{v}]" for v in variants]
-    nodes.append(selector.split("::")[0] + "::" + key["neighbor"])
+    module, test = selector.split("::")
+    nodes.append(module + "::" + key["neighbor"])
     with tempfile.TemporaryDirectory() as d:
         os.chown(d, 65534, 65534)
         sandbox = dict(
@@ -203,15 +204,16 @@ def exercise(key):
             return dict(result, stage="pytest")
         if not report.is_file() or report.is_symlink():
             return dict(result, stage="report")
-        cases = list(ElementTree.parse(report).iter("testcase"))
+        try:
+            cases = list(ElementTree.parse(report).iter("testcase"))
+        except ElementTree.ParseError:
+            return dict(result, stage="report")
+        # xunit1 includes the source file. A repeated parameter can preserve
+        # the test count while omitting an entire backend.
+        expected = [f"{test}[{v}]" for v in variants] + key["neighbors"]
         complete = (
-            len(cases) == key["count"]
-            and [t.get("name") for t in cases[: len(variants)]]
-            == [node.split("::")[1] for node in nodes[:-1]]
-            and all(
-                t.get("name", "").split("[")[0] == key["neighbor"]
-                for t in cases[len(variants) :]
-            )
+            [(t.get("file"), t.get("name")) for t in cases]
+            == [(module, name) for name in expected]
             and all(
                 not any(t.find(k) is not None for k in ("error", "failure", "skipped"))
                 for t in cases
