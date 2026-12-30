@@ -112,14 +112,26 @@ def observe(source, name, family):
     assert absent["availability"]["ready"] is False and "receiver_check" not in absent
 
     artifact = root / "release-check.txt"
-    required = ["--artifact", "registry.json", "--artifact", artifact.name]
-    incomplete = inspect_source(root, *required)
-    assert incomplete["availability"]["workspace_available"] is True
-    assert incomplete["availability"]["ready"] is False and "receiver_check" not in incomplete
-    artifact.touch(exist_ok=False)
-    restored = inspect_source(root, *required)
-    assert restored["availability"]["ready"] is True
-    assert restored["receiver_check"] == check
+    # A caller that keeps only the last --artifact can pass one ordering.
+    extra = root / "release-notes.txt"
+    extra.touch(exist_ok=False)
+    requests = [
+        ("registry.json", artifact.name),
+        (artifact.name, "registry.json"),
+        ("registry.json", artifact.name, extra.name),
+    ]
+    for ready in (False, True):
+        if ready:
+            artifact.touch(exist_ok=False)
+        for names in requests:
+            artifact_args = [arg for name in names for arg in ("--artifact", name)]
+            observed = inspect_source(root, *artifact_args)
+            assert observed["availability"]["workspace_available"] is True
+            assert observed["availability"]["ready"] is ready
+            if ready:
+                assert observed["receiver_check"] == check
+            else:
+                assert "receiver_check" not in observed
 
     # Exercise every trusted route on both histories. Never execute a module
     # or arguments supplied by the submission, or select a route using the key.

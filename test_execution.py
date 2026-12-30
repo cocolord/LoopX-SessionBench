@@ -478,20 +478,19 @@ class Counterfactual(unittest.TestCase):
         tasks = sorted(root.iterdir())
         self.assertEqual(len(tasks), 2)
         path = "loopx/control_plane/coordination/todo_continuation.ts"
+        gate = "sameSession && environment.ready === true &&"
+        mutations = [
+            (gate, "sameSession && true &&"),
+            (gate, "sameSession && environment.workspace_available === true &&"),
+            (gate, gate + " !(Array.isArray(input.artifacts) && input.artifacts.length) &&"),
+            ("rows.every(row => row.available)", "(rows.at(-1)?.available ?? true)"),
+        ]
         for task in tasks:
-            for condition in (
-                "true",
-                "environment.workspace_available === true",
-                "environment.ready === true && !(Array.isArray(input.artifacts) && input.artifacts.length)",
-            ):
-                with self.subTest(view=task.name, condition=condition):
+            for original, replacement in mutations:
+                with self.subTest(view=task.name, replacement=replacement):
                     submission = artifact(task)
                     files = submission["files"]
-                    files[path] = policies.replace_once(
-                        files[path],
-                        "sameSession && environment.ready === true &&",
-                        f"sameSession && {condition} &&",
-                    )
+                    files[path] = policies.replace_once(files[path], original, replacement)
                     self.assertEqual(
                         grade(task, submission),
                         (dict(regression=False, canary=True, evidence=True), 0),

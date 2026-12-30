@@ -115,7 +115,7 @@ Do not transfer ownership.""",
             "loopx/cli_commands/todo_continuation.py",
             "loopx/control_plane/coordination/todo_continuation.ts",
         ),
-        suite_sha256="ec749e6adbf2554993af2784fbc33df14999e4bd7fde8d0eae022d73fe65bc21",
+        suite_sha256="990e73e63909ab8644e0552014f6b77381366f82e2fb52c1d7f93b0095050862",
         fixtures=(
             "tests/control_plane_ts/leased_continuation.test.ts",
             "tests/control_plane_ts/authority_projection_fixture.ts",
