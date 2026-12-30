@@ -617,6 +617,25 @@ console.log(argv[0] === 'second' ? 'next page' : 'ok');""")
             with self.assertRaisesRegex(ValueError, "exports"):
                 paired.report(self.root, self.plan)
             result = paired.report(self.root, self.plan, exports)
+            # Changing the primary metric after runtime validation must not
+            # change this study, even for the per-round observations.
+            panel = paired.panel_views
+            read = Path.read_bytes
+            changed = json.loads(read(native.ROOT / "acceptance.json"))
+            for metric in changed["metrics"]:
+                metric["primary"] = metric["metric"] == "paired_strict"
+
+            def after_admission(path):
+                if admitted.called and path.name == "acceptance.json":
+                    return json.dumps(changed).encode()
+                return read(path)
+
+            with (
+                patch.object(paired, "panel_views", wraps=panel) as admitted,
+                patch.object(Path, "read_bytes", after_admission),
+            ):
+                self.assertEqual(paired.report(self.root, self.plan, exports), result)
+                admitted.assert_called_once()
             both = result["two_layer"]
             self.assertEqual(both["paired_success"], 2 / 3)
             self.assertEqual(

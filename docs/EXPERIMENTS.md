@@ -344,7 +344,9 @@ cannot certify the behavior of an operator or a remote model alias.
 
 The paired runtime includes the objective, gates and metric definitions in
 `acceptance.json`, the submission reader in `autonomous.py` and the host's
-timeout mapping in `execution/verify.py`. Keep the checkout read-only for
+timeout mapping in `execution/verify.py`. Paired reports use the exact metric
+definition bytes checked at report entry for each round and the combined
+result. Keep the checkout read-only for
 the entire study. A change to any of these files requires a new freeze,
 even if both configurations produce identical raw measurements. Use the
 original checkout to reproduce older studies. Keep their receipts unchanged.

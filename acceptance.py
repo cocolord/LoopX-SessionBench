@@ -18,7 +18,11 @@ import native
 
 
 def load(path):
-    return json.loads(path.read_bytes(), object_pairs_hook=bench.unique)
+    return decode(path.read_bytes())
+
+
+def decode(raw):
+    return json.loads(raw, object_pairs_hook=bench.unique)
 
 
 def frozen(run):
@@ -191,7 +195,7 @@ def outcome(row):
     return common, strict
 
 
-def score(rows, digest):
+def score(rows, digest, *, definition=None):
     """One independent pair per family in this edition, each with equal weight."""
     families = {}
     arms = set()
@@ -226,6 +230,7 @@ def score(rows, digest):
         digest,
         ready,
         values,
+        definition=definition,
         arm=arms.pop(),
         families=results,
         protocol=protocol(trials),
@@ -233,11 +238,11 @@ def score(rows, digest):
     )
 
 
-def observation(digest, ready, values, *, outcomes, **details):
-    spec = load(Path(__file__).with_name("acceptance.json"))
+def observation(digest, ready, values, *, outcomes, definition=None, **details):
+    spec = definition if definition is not None else load(Path(__file__).with_name("acceptance.json"))
     if "L1" not in outcomes:
         # Preserve standalone L2 reports. They cannot publish a joint observation.
-        spec["metrics"] = [m for m in spec["metrics"] if m["metric"] in values]
+        spec = dict(spec, metrics=[m for m in spec["metrics"] if m["metric"] in values])
     (primary,) = (m["metric"] for m in spec["metrics"] if m["primary"])
     candidate = "sha256:" + digest
     # Public tasks have already been exposed. Leave the independent confirmation
@@ -468,7 +473,7 @@ def combined(exports, receipts, digest, entries, repeats, rates=None):
     return report
 
 
-def combined_rows(exports, rows, digest, entries, repeats, rates):
+def combined_rows(exports, rows, digest, entries, repeats, rates, *, definition=None):
     """Use the same solver results for matched contrasts and layer diagnostics."""
     lanes = {"L1": [], "L2": []}
     seen = set()
@@ -497,7 +502,7 @@ def combined_rows(exports, rows, digest, entries, repeats, rates):
             ready &= first["interface_ok"]
             views.append((complete, recall, first["seconds"]))
             found[family] = found.get(family, 0) + int(complete)
-        report = score(matched, digest)
+        report = score(matched, digest, definition=definition)
         if report["arm"] != "candidate":
             raise ValueError("joint trials require product-only access")
         ready &= report["interface_ok"]
@@ -528,6 +533,7 @@ def combined_rows(exports, rows, digest, entries, repeats, rates):
         digest,
         ready,
         values,
+        definition=definition,
         arm="candidate",
         rounds=rounds,
         receipt_study=studies.pop(),
