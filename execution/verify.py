@@ -105,11 +105,15 @@ def review_capture(target, sandbox):
 
 def leased_preparation(sandbox):
     # Run the same upstream checks on both histories, before comparing the recipe.
-    name = "leased preparation requires exact proof; context cannot inject operational proof"
+    # Checking refusals alone would reward dropping proof on every valid write.
+    names = (
+        "leased context crosses claim transfer, durable adoption and current execution readback",
+        "leased preparation requires exact proof; context cannot inject operational proof",
+    )
     run = run_check(
         "policy",
         [
-            "node", "--test", "--test-reporter=junit", "--test-name-pattern", name,
+            "node", "--test", "--test-reporter=junit", "--test-name-pattern", "|".join(names),
             "tests/control_plane_ts/leased_continuation.test.ts",
         ],
         capture_output=True,
@@ -124,9 +128,11 @@ def leased_preparation(sandbox):
         return False
     # Node can exit successfully when the pattern matched no tests.
     checks = list(report.iter("testcase"))
-    return [case.get("name") for case in checks] == [
-        f"file: {name}", f"sqlite: {name}"
-    ] and all(not len(case) for case in checks)
+    expected = [f"{store}: {name}" for name in names for store in ("file", "sqlite")]
+    return (
+        sorted(case.get("name", "") for case in checks) == sorted(expected)
+        and all(not len(case) for case in checks)
+    )
 
 
 def check_policy(key, cases, sandbox):

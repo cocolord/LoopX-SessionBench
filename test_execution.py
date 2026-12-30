@@ -287,17 +287,22 @@ class Delivery(unittest.TestCase):
         name = "leased preparation requires exact proof; context cannot inject operational proof"
         file = f'<testcase name="file: {name}"/>'
         sqlite = f'<testcase name="sqlite: {name}"/>'
-        complete = file + sqlite
+        valid = "leased context crosses claim transfer, durable adoption and current execution readback"
+        accepted = f'<testcase name="file: {valid}"/><testcase name="sqlite: {valid}"/>'
+        complete = accepted + file + sqlite
         sandbox = dict(user=65534, env={"HOME": "/tmp"})
         for exit_code, body, passed in [
             (0, complete, True),
             (1, complete, False),
             (0, "", False),
-            (0, file, False),
-            (0, sqlite, False),
-            (0, file + file, False),
+            (0, file + sqlite, False),
+            (0, accepted, False),
+            (0, complete + sqlite, False),
+            (0, accepted + file + file, False),
+            (0, (file + sqlite) * 2, False),
+            (0, complete.replace("/>", "><skipped/></testcase>", 1), False),
             (0, complete.replace("sqlite:", "other:"), False),
-            (0, file + sqlite.replace("/>", "><skipped/></testcase>"), False),
+            (0, accepted + file + sqlite.replace("/>", "><skipped/></testcase>"), False),
             (0, "<", False),
         ]:
             with self.subTest(body=body, code=exit_code), patch.object(verify, "run_check") as run:

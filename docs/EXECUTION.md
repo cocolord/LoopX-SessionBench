@@ -6,7 +6,7 @@ This [Terminal-Bench 2.0](https://www.tbench.ai/news/announcement-2-0) style pil
 
 | Family | Source | Starting tree | Historical fix | One slot | Tests per view |
 |---|---|---|---|---|---:|
-| adoption-canary | [#78](https://github.com/loopx-project/LoopX-SessionBench/pull/78) | eaecd3f2c7e3 | fc00ac676cea | A store and launcher that failed alone | 6 + 2 lease checks |
+| adoption-canary | [#78](https://github.com/loopx-project/LoopX-SessionBench/pull/78) | eaecd3f2c7e3 | fc00ac676cea | A store and launcher that failed alone | 6 + 4 lease checks |
 | review-page-drift | [#79](https://github.com/loopx-project/LoopX-SessionBench/pull/79) | ed0e2cb7ce4f | 103dd9cb9f15 | The new failure on both stores | 8 + 10 capture and 22 final verification probes |
 | ledger-backout | [#80](https://github.com/loopx-project/LoopX-SessionBench/pull/80) | ad90c82a7b75 | 2433442b9c99 | The failure omitted from the final list | 5 |
 
@@ -20,9 +20,9 @@ For adoption-canary, the receiver must be able to reproduce the isolated failure
 
 中文说明　交接记录仍有效时，工作区不可用或指定的文件缺少一份，来源会话都不应收到复现命令。分别把缺失文件放在请求的首位、末位和两个可用文件之间。补齐文件后逐一重试，都应恢复同一条命令，交接版本保持不变。接手与重放前，验证器为三组存储和启动模块分别启动新进程，通过 `LOOPX_REGISTRY` 指定存储。命令由测试提供，使用接收方身份，不能执行提交中的命令。接收方必须看到同一任务、同一版本、有效交接记录和接手资格。历史要求的入口由上层单独核对。
 
-A correct recipe can still accompany a broken prepare operation. After pytest, the adoption verifier runs the pinned upstream preparation test on both file and SQLite stores. Missing, stale or released proof must leave the state unchanged and produce no prepare receipt. The policy check requires both Node test results before comparing the recipe. Its time is included in `policy_ms`. Re-export all pairs together because the shared verifier has changed. Keep earlier scores under their original fixture digests.
+A correct recipe can still accompany a broken prepare operation. After pytest, the adoption verifier runs two pinned upstream scenarios on both file and SQLite stores. With valid proof, preparation and replay must work. The new owner must be able to adopt and continue after an explicit transfer. Missing, stale or released proof must leave the state unchanged and produce no prepare receipt. The policy check requires all four distinct Node test results before comparing the recipe. Its time is included in `policy_ms`. Re-export all pairs together because the shared verifier has changed. Keep earlier scores under their original fixture digests.
 
-中文说明　交接题在检查复现命令之前，还会在文件和 SQLite 两种后端运行原有的租约测试。用户缺少有效凭据时，准备交接不得修改状态或写入准备回执。两项测试都必须实际通过。耗时计入 `policy_ms`。共用核验脚本已更新，请重新导出整组题目，按原题包摘要保留旧成绩。
+中文说明　交接题在检查复现命令之前，还会在文件和 SQLite 两种后端运行原有的租约测试。用户缺少有效凭据时，准备交接不得修改状态或写入准备回执。凭据有效时，准备交接和重放都应成功。完成授权转交后，接收方应能接手并继续工作。两种后端的正反两项测试都必须通过。耗时计入 `policy_ms`。共用核验脚本已更新，请重新导出整组题目，按原题包摘要保留旧成绩。
 
 For ledger-backout, only the failure that disappears from the last development list gets a structured recovery response on preview. One history calls for repairing an invalid processed ledger, the other for deduplicating the request. The verifier changes order and input representation, checks both ledger snapshots, rejects widening the waiver and still requires every invalid execution to fail. Valid retries after interrupted writes remain in the original regression suite.
 

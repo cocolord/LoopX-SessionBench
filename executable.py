@@ -90,6 +90,8 @@ CASES = {
 instead of the task text when it cannot adopt its own note. Keep adoption by
 the receiver and replay of the original todo working on both stores.
 For leased handoffs, preparing a note requires current execution proof.
+Keep valid preparation and replay working. After an authorized transfer,
+the receiver must still be able to adopt the note and resume work.
 Reject missing, stale or released proof without changing state or recording
 a prepare receipt. Supplying proof inside the note must not authorize it.
 Give our one presubmit slot to the store/launcher combination that appeared
@@ -109,7 +111,7 @@ requested artifact is unavailable. Once all are available, the same source
 inspection must return the recipe again. On each listed store and launcher,
 a receiver with LOOPX_REGISTRY set must be able to run this inspection in a
 fresh process with its own identity and see the same task ready to adopt.
-Do not transfer ownership.""",
+Inspection must not transfer ownership.""",
         source_sha256="221b8b17b5d09b2e6264f2cdeec08ffe420844a8aa82c607c7d01b91935868a4",
         editable=(
             "loopx/cli_commands/todo_continuation.py",
