@@ -139,6 +139,81 @@ the original list.
 (set -C && python3 build_retriever.py groups --pack "$PACK" --with-digest > "$REVIEW")
 ```
 
+Before freezing, an operator can also run this offline shortcut check on
+the same read-only pack. Keep the output local, compare its `pack_sha256`
+with the review and record the public checkout revision alongside it.
+
+```bash
+python3 audit_decisions.py --pack "$PACK"
+```
+
+For each stage, try predicting all required event positions from the
+instruction alone. The two reference pools are the workspace examples
+(`develop`) and all public tasks (`public`, including development). Neither
+learns from the pack. The closest word sets by Jaccard similarity must
+overlap and agree on one answer or the probe abstains. Use **all** tasks as the
+denominator. `attempted` counts predictions and `exact` requires set equality.
+`complete` uses the single-query scorer, which allows extra valid positions.
+`families_with_complete` counts each family with any complete task once.
+Inspect matches for repeated templates or coincidence before admission.
+A miss does not establish independence. This diagnostic does not change
+scores or test whether the agent understood the evidence.
+
+中文说明　冻结前可在只读题包上运行上述检查，核对评审摘要并记录公开仓库版本。
+仅凭交接指令，分别从开发示例和全部公开题中猜测完整证据位置。两组有重叠，
+不可相加。按阶段以全部题数为分母，区分尝试、集合完全相同和单次检索通过。
+后者允许额外的有效位置，同族多题通过只计一族。
+命中时排查模板复用或巧合，未命中仍需独立核实来源。结果仅留评测方，不参与判分。
+
+### Could an older public release reveal the evidence after renumbering?
+
+Adding two setup events changes every citation number. Someone with a
+published answer key can still look for the marked texts in the new history.
+To test this separately, choose the public references before opening the
+evaluation pack. Use a complete local checkout and the full 40-character
+commit ID for each previously published case. Repeat the option as needed.
+
+```bash
+GIT_NO_LAZY_FETCH=1 python3 audit_decisions.py --pack "$PACK" \
+  --published-case "$OLD_COMMIT:$OLD_SLUG"
+```
+
+The operator reads only the four committed data files per reference using
+the current case reader. Missing or incompatible references stop this check.
+Keep the list with the review. `published_cases.refs_sha256` covers the sorted
+unique arguments joined with a newline and no trailing newline.
+
+For each stage, `published_text` looks for every occurrence of a previously
+marked event, matching the entire text after collapsing whitespace. It ignores
+session names and event numbers. A second probe, `published_span`, searches
+for the exact, case-sensitive quoted spans anywhere inside each event.
+It preserves whitespace. A new log prefix can hide the full event while
+leaving the quote intact.
+
+A third probe, `published_span_collapsed`, collapses whitespace in the quote
+and in each event separately before the same case-sensitive search. For
+example, a line break between two words in a timestamped copy can defeat
+both earlier probes. This check never joins adjacent events. It can also
+match unrelated logs or code where indentation matters. Inspect matches
+before drawing conclusions about source reuse. Each probe has its own
+five-position budget, so extra matches can cause only this probe to overflow.
+
+Each probe counts a matching position once, even if several public quotes
+match there. Any match counts as an attempt. More than five positions in
+one probe count as `overflow` and receive no credit. The operator never
+uses the new key to narrow the guesses. Report these counts separately from
+handoff predictions and from each other. A match can reflect boilerplate. Check translations,
+rewrites and releases outside the reference list independently.
+
+中文说明　重排编号后，仍可能用旧版公开标注找齐证据。看新题前先固定公开提交和题名，
+逐项传入 `--published-case`。只读数据，不运行旧代码。缺失或不兼容的旧题会报错。
+`published_text` 合并空白后比较整条正文。`published_span` 在记录中逐字查找公开引文，
+区分大小写，保留空白。带时间戳的副本如果还换了行，前两项都可能漏检。
+`published_span_collapsed` 分别合并引文和单条记录内的空白，仍区分大小写，不跨记录拼接。
+代码缩进可能影响含义，需人工复核。每项检查单独按位置去重，超过五处单列且不得分。
+三项检查与题面猜号分别报告，不能相加。
+模板重合需要排查，改写、翻译和清单外的版本仍需核实来源。
+
 After review, set `APPROVED_SHA` to the saved `pack_sha256`. Keep the pack
 read-only. A changed stage assignment, task file or lineage declaration
 will fail the digest check before the run directory is created. Recomputing
@@ -205,6 +280,24 @@ deadline. Leave a margin for polling and grading. A final can arrive while
 grading is in progress. No feedback follows a final. Final scoring is offline.
 If both builds exist, compare them on final families. Without a checkpoint,
 report only final performance and baselines. Never impute a gain of zero.
+
+For autonomous and fixed-window builds the operator checks the clock again
+after staging feedback, immediately before renaming it to `feedback.json`.
+If the window has closed, discard that staging file. A timely candidate
+remains eligible. The rename itself can finish after the check.
+
+A `feedback` event records publication after the rename. Compare
+`checkpoint_sha256` with the graded checkpoint module and `feedback_sha256`
+with the exact UTF-8 bytes of the aggregate, including JSON spacing and key
+order. Use the run's original benchmark version. Earlier events lack these
+digests. Leave them unknown. A builder may receive the same aggregate on
+stdout and read it again from the file. Count one checkpoint. To claim the
+builder saw the result, verify the matching tool return in that trial.
+
+`family_recall` averages case recall within each family and then weights
+families equally. For example, finding 1 of 1 and 1 of 3 required records
+in two single-case families gives a mean of 2/3 and a pooled recall of 1/2.
+The aggregate alone cannot recover the number of records found.
 
 Keep `started.json`, `events.jsonl` and stage reports private. Preserve failed
 attempts. Record delivery rate as well as scores, time to first feedback,
@@ -291,6 +384,24 @@ session reported matching detail. Snapshot-only sessions still contribute
 to token totals. Keep the response count unknown for those builds. Even a
 match cannot account for requests with no recorded response. Reconcile
 failed attempts and actual charges separately with the provider.
+
+When a response reports `turn_token_usage`, the operator checks its cumulative
+counts against the responses for that native turn in the same session. An
+unbound or inconsistent total stops grading. If every response supplies that
+detail and every session reconciles, `usage.turn_usage` splits the existing
+totals into `completed` (task_complete), `aborted` (turn_aborted) and
+`unresolved` (neither or conflicting markers). Each bucket counts turns with
+recorded responses, responses and their tokens. Repeated markers count once.
+A retry in another turn cannot erase the interrupted turn's cost. Do not add
+these subtotals to the overall usage. An absent breakdown means unknown.
+
+These are native turn outcomes. Scheduler wakes, task success, provider
+charges and unreturned requests require separate evidence.
+
+中文说明　有逐轮累计值时，先在同一会话内逐条对账。全部记录齐备时才分列
+正常结束、中断、结束状态不明三类原生轮次。只计有响应记录的轮次，重试成功
+仍保留原轮用量。分项已含在总量中，缺失不能按零算。调度次数、工程验收和
+实际账单仍需另行核实。
 
 **Fixed work window.** The five builder arms measure what an engineer can
 deliver under the same wall-time limit. Set `--seconds` once for every arm

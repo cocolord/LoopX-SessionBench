@@ -165,12 +165,22 @@ class Trial:
                 if final or not active:
                     break
                 if pending and not delivered and pending.done():
-                    scores = pending.result()["scores"]["candidate"]
+                    packet = pending.result()
                     if self.left():
-                        with (self.work / ".feedback").open("x") as out:
-                            json.dump(scores, out)
-                        (self.work / ".feedback").replace(self.work / "feedback.json")
-                        self.record("feedback")
+                        body = json.dumps(packet["scores"]["candidate"]).encode("utf-8")
+                        staged = self.work / ".feedback"
+                        with staged.open("xb") as out:
+                            out.write(body)
+                        # Staging can use up the last of the work window.
+                        if not self.left():
+                            staged.unlink()
+                            break
+                        staged.replace(self.work / "feedback.json")
+                        self.record(
+                            "feedback",
+                            checkpoint_sha256=packet["sha256"],
+                            feedback_sha256=hashlib.sha256(body).hexdigest(),
+                        )
                         delivered = True
                 time.sleep(min(0.1, self.left()))
             if self.fixed_window and candidate:

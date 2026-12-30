@@ -1,11 +1,14 @@
+import hashlib
 import json
 import os
 import shutil
+import tarfile
 from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import patch
 
+import executable
 import native
 import paired
 from test_acceptance import trial
@@ -80,7 +83,7 @@ class Pairing(unittest.TestCase):
         import flash_solver
 
         def api(key, messages, deadline, *, before_send, final):
-            before_send(0)
+            before_send(0, "a" * 64)
             last = messages[-1]
             scripts = []
             if last["role"] == "user":
@@ -263,6 +266,28 @@ console.log(argv[0] === 'second' ? 'next page' : 'ok');""")
         valid = report([attempt], [usage])
         self.assertAlmostEqual(valid["cost"]["estimated_cost"], 108 / 1e6)
         self.assertEqual(valid["cost"]["journal_mismatches"], 0)
+        self.assertEqual(valid["cost"]["rows_without_request_trace"], 2 * len(self.entries))
+        digest = "b" * 64
+        traced = dict(row, request_trace_sha256=hashlib.sha256(digest.encode()).hexdigest())
+        issued = dict(attempt, request_sha256=digest)
+        answered = dict(usage, request_sha256=digest)
+        path.write_text(json.dumps(traced))
+        bound = report([issued], [answered])
+        self.assertEqual(bound["cost"]["rows_without_request_trace"], 2 * len(self.entries) - 1)
+        self.assertEqual(bound["cost"]["estimated_cost"], valid["cost"]["estimated_cost"])
+        for sent, received in (
+            (issued, usage),
+            (attempt, answered),
+            (attempt, usage),
+            (issued, dict(answered, request_sha256="a" * 64)),
+            (dict(issued, request_sha256=None), answered),
+        ):
+            bad = report([sent], [received])
+            self.assertEqual(bad["cost"]["journal_mismatches"], 1)
+            self.assertIsNone(bad["cost"]["estimated_cost"])
+            self.assertEqual(bad["paired_success"], valid["paired_success"])
+        path.write_text(json.dumps(row))
+        self.assertEqual(report([issued], [answered])["cost"]["journal_mismatches"], 1)
         swapped = dict(tokens, prompt_cache_hit_tokens=2, prompt_cache_miss_tokens=1)
         for attempts, responses in (
             ([], [usage]),
@@ -294,6 +319,20 @@ console.log(argv[0] === 'second' ? 'next page' : 'ok');""")
         self.assertAlmostEqual(idle["cost"]["estimated_cost"], 99 / 1e6)
         path.write_text(json.dumps(original))
         self.assertIsNone(report([attempt], [usage])["cost"]["estimated_cost"])
+        # Pre-instrumentation solvers wrote only the model and usage. A
+        # copied response journal can outlive its attempt file.
+        legacy = dict(model="local", usage=tokens)
+        for events in ([usage], [dict(legacy, request_sha256=digest)], [legacy, answered]):
+            with self.subTest(events=events):
+                mixed = report([], events)
+                self.assertEqual(mixed["cost"]["journal_mismatches"], 1)
+                self.assertIsNone(mixed["cost"]["estimated_cost"])
+                self.assertEqual(mixed["cost"]["tokens"], valid["cost"]["tokens"])
+                self.assertEqual(mixed["paired_success"], valid["paired_success"])
+        for events in ([], [legacy]):
+            restored = report([], events)
+            self.assertEqual(restored["cost"]["journal_mismatches"], 0)
+            self.assertEqual(restored["cost"]["estimated_cost"], valid["cost"]["estimated_cost"])
         path.unlink()
         interrupted = report([], [usage])
         self.assertEqual(interrupted["attempted_without_result"], 1)
@@ -379,26 +418,39 @@ console.log(argv[0] === 'second' ? 'next page' : 'ok');""")
                 path.write_text(json.dumps(data | {key: value}))
                 paired.report(self.root, self.plan)
 
-    def test_image_resolution_and_history_are_bound_before_use(self):
+    def test_image_resolution_and_solver_inputs_are_bound_before_use(self):
         image = "sha256:" + "2" * 64
-        for actual in ("expected", "sibling"):
-            with patch(
+        task = self.root / "adoption-canary" / "view"
+        env = task / "environment"
+        env.mkdir(parents=True)
+        expected = {"/input/history.jsonl": "expected"}
+        for name in ("submit.py", "paths.json"):
+            (env / name).write_bytes(name.encode())
+            expected[f"/input/{name}"] = hashlib.sha256(name.encode()).hexdigest()
+        with tarfile.open(env / "source.tar", "w") as archive:
+            for path in executable.CASES[task.parent.name].editable:
+                sample = self.root / "sample"
+                sample.write_bytes(path.encode())
+                archive.add(sample, arcname=path)
+                expected[f"/app/{path}"] = hashlib.sha256(path.encode()).hexdigest()
+
+        for changed in (None, *expected, "/input/key.json"):
+            actual = expected if changed is None else expected | {changed: "different"}
+            with self.subTest(changed=changed), patch(
                 "native.docker",
-                side_effect=[
-                    (image + "\n").encode(),
-                    f"{actual}  /input/history.jsonl\n".encode(),
-                ],
+                side_effect=[(image + "\n").encode(), json.dumps(actual).encode()],
             ) as docker:
-                if actual == "expected":
-                    self.assertEqual(native.freeze_image(self.task, "expected"), image)
+                if changed is None:
+                    self.assertEqual(native.freeze_image(task, "expected"), image)
                 else:
-                    with self.assertRaisesRegex(ValueError, "history differs"):
-                        native.freeze_image(self.task, "expected")
-                self.assertIn(
-                    native.task_image(self.task), docker.call_args_list[0].args
-                )
+                    with self.assertRaisesRegex(ValueError, "image inputs differ"):
+                        native.freeze_image(task, "expected")
+                self.assertIn(native.task_image(task), docker.call_args_list[0].args)
                 self.assertIn(image, docker.call_args.args)
                 self.assertIn("--pull=never", docker.call_args.args)
+                self.assertIn("--network=none", docker.call_args.args)
+                self.assertIn("--read-only", docker.call_args.args)
+                self.assertNotIn("expected", docker.call_args.args)
 
     def test_paired_cli_pins_solver_and_engineering_grader(self):
         import flash_solver
