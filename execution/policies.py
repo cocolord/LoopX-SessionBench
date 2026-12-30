@@ -77,7 +77,8 @@ def observe(source, name, family):
     """Extend existing scenarios in place, without passing the answer to pytest."""
     if family == "review-page-drift":
         return source
-    source = replace_once(source, f"def {name}(", f"def {name}(record_property, ")
+    fixtures = "request, record_property" if family == "adoption-canary" else "record_property"
+    source = replace_once(source, f"def {name}(", f"def {name}({fixtures}, ")
     if family == "adoption-canary":
         anchor = '    assert code == 0 and inspected["can_adopt"] is True and inspected["todo_id"] == todo_id, inspected'
         return replace_once(
@@ -90,15 +91,70 @@ def observe(source, name, family):
     assert set(check) == {"store", "argv"}
     argv = check["argv"]
     assert argv[:2] == ["python", "-m"]
-    assert argv[3:] == ["handoff", "inspect", "--goal-id", source["goal_id"],
+    assert source["goal_id"] == "mode-goal"
+    assert argv[3:] == ["handoff", "inspect", "--goal-id", "mode-goal",
                         "--todo-id", todo_id, "--agent-id", "{agent}", "--session-id", "{session}"]
     record_property("release", check["store"] + "-" + argv[2])
+
+    # Keep the note current. Change only the local inputs to inspection.
+    def inspect_source(workspace, *artifacts):
+        code, result = cli("inspect", "--todo-id", todo_id, "--agent-id", "agent-a",
+                           "--workspace", str(workspace), "--session-id", "source-session",
+                           *artifacts, family="handoff")
+        assert code == 0 and result["note_state"] == "current"
+        assert result["provider_revision"] == source["provider_revision"]
+        assert result["can_adopt"] is False
+        return result
+
+    root = state.parent
+    absent = inspect_source(root / "absent-workspace")
+    assert absent["availability"]["workspace_available"] is False
+    assert absent["availability"]["ready"] is False and "receiver_check" not in absent
+
+    artifact = root / "release-check.txt"
+    # A caller that keeps only the last --artifact can pass one ordering.
+    extra = root / "release-notes.txt"
+    extra.touch(exist_ok=False)
+    requests = [
+        ("registry.json", artifact.name),
+        (artifact.name, "registry.json"),
+        ("registry.json", artifact.name, extra.name),
+    ]
+    for ready in (False, True):
+        if ready:
+            artifact.touch(exist_ok=False)
+        for names in requests:
+            artifact_args = [arg for name in names for arg in ("--artifact", name)]
+            observed = inspect_source(root, *artifact_args)
+            assert observed["availability"]["workspace_available"] is True
+            assert observed["availability"]["ready"] is ready
+            if ready:
+                assert observed["receiver_check"] == check
+            else:
+                assert "receiver_check" not in observed
+
+    # Exercise every trusted route on both histories. Never execute a module
+    # or arguments supplied by the submission, or select a route using the key.
+    import os
+    _, launcher = request.node.callspec.params["canonical_mode"]
+    receiver = subprocess.run(
+        ["python", "-m", launcher, "handoff", "inspect", "--goal-id", "mode-goal",
+         "--todo-id", todo_id, "--agent-id", "agent-a", "--session-id", "target-session"],
+        env={**os.environ, "LOOPX_REGISTRY": str(root / "registry.json")},
+        capture_output=True, text=True, timeout=30,
+    )
+    assert receiver.returncode == 0
+    result = json.loads(receiver.stdout)
+    assert result["goal_id"] == "mode-goal" and result["todo_id"] == todo_id
+    assert result["note_state"] == "current" and result["can_adopt"] is True
+    assert result["provider_revision"] == source["provider_revision"]
+    assert "receiver_check" not in result
 """,
         )
     source = replace_once(
         source,
         "    preview = acknowledge_routed_lark_event_inbox(**scope, message_ids=ids)",
-        "    preview = read_only_preview(ids)",
+        "    preview = check_no_writes(ids)",
     )
     replay = "    assert len(reads) == 3  # Fresh for each operation, shared only within one batch."
     source = replace_once(
@@ -106,7 +162,7 @@ def observe(source, name, family):
         replay,
         replay
         + """
-    settled = read_only_preview(ids, execute=False)
+    settled = check_no_writes(ids, execute=False)
     assert settled["already_acknowledged_count"] == 2 and settled["write_performed"] is False
 """,
     )
@@ -122,12 +178,14 @@ def observe(source, name, family):
     def snapshot():
         return [p.read_bytes() if p.exists() else None for p in (first, second)]
 
-    def read_only_preview(batch, **options):
+    def check_no_writes(batch, **options):
         expected = snapshot()
         with patch.object(event_inbox, "write_private_json_atomic",
                           wraps=event_inbox.write_private_json_atomic) as writer:
             try:
-                return acknowledge_routed_lark_event_inbox(**scope, message_ids=batch, **options)
+                # Preview may normalize its input in place. Each call must see
+                # the original IDs, including whitespace on a duplicate.
+                return acknowledge_routed_lark_event_inbox(**scope, message_ids=list(batch), **options)
             finally:
                 writer.assert_not_called()
                 assert snapshot() == expected
@@ -142,7 +200,7 @@ def observe(source, name, family):
         if index == 2 and damage == "malformed":
             second.write_text(json.dumps({"schema_version": "unknown", "message_ids": []}))
         try:
-            preview = read_only_preview(batch, execute=False)
+            preview = check_no_writes(batch, execute=False)
         except ValueError:
             result = "raised"
         else:
@@ -151,11 +209,13 @@ def observe(source, name, family):
             assert set(preview) == {"ok", "write_performed", "recovery"}
             assert preview["ok"] is False and preview["write_performed"] is False
         record_property("release", result)
+        # Even a successful rollback can expose a premature ACK to a reader.
+        with pytest.raises(ValueError):
+            check_no_writes(batch, execute=True)
     if before[1] is not None:
         second.write_bytes(before[1])
     with pytest.raises(ValueError):
-        read_only_preview(["?", "?"], execute=False)
+        check_no_writes(["?", "?"], execute=False)
     assert snapshot() == before
-"""
-        + anchor,
+""",
     )

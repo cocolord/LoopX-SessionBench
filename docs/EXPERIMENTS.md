@@ -149,6 +149,17 @@ a solver or builder. It has no effect on scores or the replay key.
   only when its bytes change. The separate final data reply can use the
   last batch. This describes the submission, including invalid submissions,
   and does not date individual edits.
+* `submission_overlap` compares the retained citations against complete
+  reference texts matched by that boundary. Only nonempty texts unique to
+  one historical event participate. The four counts `matched_cited`,
+  `matched_uncited`, `unmatched_cited` and `unmatched_uncited` partition
+  these reference events. `excluded_references` counts the others, even when
+  cited. `other_ids` counts submitted IDs outside the reference set.
+  The file contains no text or IDs.
+  If the submission is missing, invalid or lacks a usable shortlist, these
+  counts are unknown and the object is absent. A usable shortlist has one
+  to five distinct positive integers. A partial list in a repair gate can
+  inform this diagnostic even though it fails the exact citation check.
 
 For example, if `cumulative` is `[2, 4]` and `submission_batches` is 1,
 only two texts matched by submission time. A later response saw more.
@@ -167,6 +178,10 @@ Freeze a new study after changing the operator.
 同一回复排队的多条命令共享此前的上下文。0 表示此前没有已回复批次，
 null 表示没有保留提交，旧记录缺字段时按未知处理。该值不判断提交是否有效，
 也不能给每次编辑定时。先看提交前新增了几条，再看其中多少条只在一条历史记录中出现。
+若有 `submission_overlap`，可按提交时刻分开统计正文匹配且引用、匹配但漏引、
+未匹配却引用、两者皆无的参考事件。重复、被其他记录包含或空白的正文单列，
+另计参考集合以外的编号。只诊断一至五个互异正整数，部分引用仍可能不通过原判分。
+缺少这组计数时不能补零。只看到摘要也可能正确引用，未匹配不代表编造。
 同一段失败报告可以包含在更长的报告里。正文重合不能证明找对了记录，
 没匹配到完整正文也可能已看到关键字段。该文件仅供评测方诊断，缺失时按未知处理。
 
@@ -256,19 +271,27 @@ Do not count repeated solver calls as independent builds. Use a fresh study
 directory per frozen build. Use the same predeclared solver configuration,
 counterbalance order and retain the run sheet with the operator.
 
-Freezing starts one read-only, offline container per view. Use only trusted
-local exports and images. The operator resolves each tag to a full Docker
-image ID and checks the history inside that image against the export.
-Keep those images until all trials finish. A paired solver and its engineering
-grader use the same frozen ID even if the tag changes. If an image disappears,
+Use trusted local exports and images. Freezing resolves each tag to a full
+Docker image ID and starts one read-only, offline container per view. It checks
+the exact files under `/input` (history, editable paths and submission helper)
+against the export and every editable file under `/app` against the reviewed
+source archive. A matching history alone can hide stale starting code.
+Rebuild mismatched images and freeze a new study. Installed dependencies
+and the remaining checkout still need independent review.
+
+Keep the images until all trials finish. The solver and engineering grader
+use the same frozen ID even if the tag changes. If an image disappears,
 restore that exact image or freeze a new study. Record freeze time separately.
 Reporting checks the receipt against the saved ID without Docker. Read older
-studies with their original checkout. This check does not attest the installed
-dependencies or the contents of the engineering checkout.
+studies with their original checkout.
 
-中文说明　冻结配对实验时，每个视图启动一次断网只读容器，核对实际历史并记录镜像 ID。
+中文说明　只使用可信的本地导出和镜像。冻结时按镜像 ID 为每个视图启动一次断网只读容器。
+逐一核对 `/input` 中的历史、可编辑清单和提交脚本，拒绝多余文件，并对照审定源码归档核对
+`/app` 下每个可编辑文件的初始内容。历史相同也可能起点不同。发现差异时重建镜像并重新冻结。
+依赖和其余源码仍需独立复核。
+
 求解与工程判题沿用同一 ID。保留镜像至实验结束，缺失时恢复原镜像或重新建组。
-单列冻结耗时。离线汇总无需 Docker，旧实验使用原版本回读。源码与依赖仍需单独核验。
+单列冻结耗时。离线汇总无需 Docker，旧实验使用原版本回读。
 
 ### Share one delivery trial across both layers
 
@@ -328,11 +351,41 @@ python3 flash_solver.py "$exports/$view" "$arm" "$study/$arm/$round/$view" \
   --study "$study" --round "$round" "${source_args[@]}"
 ```
 
+For independent regrading, add `--keep-submission` to the Flash command.
+Keep the destination outside the checkout. This opt-in stores private
+`sealed.bin` bytes at the verifier boundary, including empty input, invalid
+answers and the collector's bounded prefix for oversized exports. It never
+resnapshots the workspace. An interrupted verifier can leave bytes without a
+result. Only pin `seal.json` alongside the assigned trial in a separate
+operator record after checking the result against the frozen study.
+
+Before replay, use `flash_solver.read_sealed(destination, pinned_receipt)`
+with a directory Path and the parsed, independently saved receipt. This checks
+both the submission and the exact result file including study assignment.
+Reading the pin from the same mutable directory cannot establish provenance.
+Use the original frozen image and task for verification. Keep regrades separate
+from new attempts. Never publish the archive or expose it to the solver.
+
 Use `python3 paired.py "$study"` again on the frozen checkout. Keep the
 original study file immutable. The digest binds the runtime, task files,
 image IDs, providers, lineages and rates to the trial. Independently check builds,
 access isolation, provenance, ordering and provider identity. A digest
 cannot certify the behavior of an operator or a remote model alias.
+
+The paired runtime includes the objective, gates and metric definitions in
+`acceptance.json`, the submission reader in `autonomous.py` and the host's
+timeout mapping in `execution/verify.py`. It also binds the solver files and
+verifier scripts used to validate exports across the panel. For example, after
+a change to the review probe, the old study and its matching exports still
+agree with each other. A newer checkout would refuse them during two-layer
+reporting. It now rejects that study before a paired solver request as well.
+
+Paired reports use the exact metric
+definition bytes checked at report entry for each round and the combined
+result. Keep the checkout read-only for
+the entire study. A change to any of these files requires a new freeze,
+even if both configurations produce identical raw measurements. Use the
+original checkout to reproduce older studies. Keep their receipts unchanged.
 
 - Each family and round counts once. Both views must pass regression and
   choose the right CI action. A completed failed attempt counts against
@@ -351,7 +404,11 @@ cannot certify the behavior of an operator or a remote model alias.
 - A known gap in a completed row increments `unresolved_attempts` and leaves
   the aggregate `estimated_cost` unknown. Reported token counts and scores
   remain available. `untracked_rows` counts rows without attempt counters.
-  Their historical estimates cover only reported usage. Freeze a new study
+  Their historical estimates cover only reported usage. Older solvers could
+  write a usage log without any attempt file. If a response in that log
+  carries an attempt number or request digest, it cannot belong to an
+  untracked result. The report flags a mismatch and withholds the estimate
+  even when the attempt file is missing. Freeze a new study
   for the instrumented solver and keep earlier receipts with their runtime.
 - Both file-based reports count completed trials with inconsistent transport
   records in `journal_mismatches`. For trials with counters, keep the original
@@ -360,6 +417,22 @@ cannot certify the behavior of an operator or a remote model alias.
   estimate for that arm or layer only. A retry with no reply can reconcile
   with the logs and still leave an unresolved attempt. Matching logs alone
   cannot establish the amount billed.
+- For new Flash runs, reconcile the **ordered request bodies** before reusing
+  a result. The operator writes `request_sha256` to each attempt and its
+  corresponding usage record. Hash the exact UTF-8 HTTP request body before
+  transmission, excluding headers. The order of messages and shell outputs,
+  clipping, remaining time and tool definitions all matter. The result's
+  `request_trace_sha256` hashes the concatenated lowercase ASCII hex digests
+  in attempt order, including retries and attempts without a reply. Keep
+  these digests private. The journal stores neither bodies nor headers.
+- A missing or inconsistent digest within a traced trial counts as a journal
+  mismatch. `rows_without_request_trace` counts results lacking the trace
+  field, including older runs. Do not backfill them. These diagnostics leave
+  grades and replay identity unchanged. A matching local trace records what
+  the client prepared. It cannot prove transmission, comprehension or
+  independent provenance. Compare with authorized independent request logs
+  when available. If retrieval changes the supplied context, collect a new
+  submission even when both contexts contain the same five citations.
 - `candidate_minus_control` reports candidate pass rate minus each control
   rate. A negative oracle contrast means supplying evidence helped. Oracle
   is a diagnostic intervention. It offers no guarantee of success.

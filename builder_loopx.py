@@ -1,6 +1,7 @@
 """Local cooperative public rehearsal using LoopX's benchmark worker."""
 
 import argparse
+from collections import defaultdict
 from contextlib import suppress
 import json
 import os
@@ -198,10 +199,19 @@ def usage(profile, expected=None):
     route_matches = True
     response_ids = set()
     all_detailed = True
+    all_turns_detailed = True
+    turn_usage = {
+        state: dict.fromkeys((*_TOKEN_FIELDS, "turns", "responses"), 0)
+        for state in ("completed", "aborted", "unresolved")
+    }
     for path in sessions:
         observed = None
         last = None
         contexts = 0
+        # A native turn belongs to this session, even if another file uses
+        # the same ID. Repeated contexts are not additional turns.
+        turns = defaultdict(lambda: dict.fromkeys((*_TOKEN_FIELDS, "responses"), 0))
+        endings = defaultdict(set)
         try:
             with path.open() as stream:
                 for line in stream:
@@ -211,6 +221,11 @@ def usage(profile, expected=None):
                     payload = event.get("payload") or {}
                     if not isinstance(payload, dict):
                         return None
+                    turn = payload.get("turn_id")
+                    has_turn = isinstance(turn, str) and bool(turn.strip())
+                    if event.get("type") == "event_msg" and has_turn:
+                        if payload.get("type") in ("task_complete", "turn_aborted"):
+                            endings[turn].add(payload["type"])
                     if event.get("type") == "token_usage_record":
                         response = payload.get("response_id")
                         if (
@@ -224,8 +239,22 @@ def usage(profile, expected=None):
                             route_matches = False
                         if observed is None:
                             observed = dict.fromkeys(totals, 0)
-                        for key, count in _token_counts(payload.get("usage")).items():
+                        counts = _token_counts(payload.get("usage"))
+                        for key, count in counts.items():
                             observed[key] += count
+                        if "turn_token_usage" not in payload:
+                            all_turns_detailed = False
+                        elif not has_turn:
+                            return None
+                        if has_turn:
+                            current = turns[turn]
+                            current["responses"] += 1
+                            for key, count in counts.items():
+                                current[key] += count
+                            if "turn_token_usage" in payload:
+                                reported = _token_counts(payload["turn_token_usage"])
+                                if any(current[k] != reported[k] for k in _TOKEN_FIELDS):
+                                    return None
                         if (
                             "thread_token_usage" in payload
                             and _token_counts(payload["thread_token_usage"]) != observed
@@ -257,10 +286,22 @@ def usage(profile, expected=None):
                 all_detailed = False
             for key in totals:
                 totals[key] += last[key]
+            for turn, counts in turns.items():
+                state = "unresolved"
+                if endings[turn] == {"task_complete"}:
+                    state = "completed"
+                elif endings[turn] == {"turn_aborted"}:
+                    state = "aborted"
+                bucket = turn_usage[state]
+                bucket["turns"] += 1
+                for key, count in counts.items():
+                    bucket[key] += count
         except (OSError, ValueError):
             return None
     if all_detailed and sessions:
         totals["reconciled_responses"] = len(response_ids)
+        if all_turns_detailed:
+            totals["turn_usage"] = turn_usage
     if expected:
         totals["route_matches"] = route_matches
     return dict(totals, tool_calls=calls, sessions=len(sessions)) if sessions else None

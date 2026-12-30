@@ -2,6 +2,7 @@
 
 import argparse
 from collections import deque
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -43,10 +44,13 @@ def request(key, messages, deadline, *, before_send, final=False):
         data=json.dumps(body, ensure_ascii=False).encode(),
         headers={"Content-Type": "application/json", "Authorization": "Bearer " + key},
     )
+    # The bytes sent by urllib include the ordered messages and tool definitions.
+    # Keep the body and the authorization header out of the operator journal.
+    request_sha256 = hashlib.sha256(req.data).hexdigest()
     for attempt in range(4):
         if time.monotonic() >= deadline:
             return None
-        before_send(attempt)
+        before_send(attempt, request_sha256)
         left = deadline - time.monotonic()
         if left <= 0:
             return None
@@ -61,7 +65,22 @@ def request(key, messages, deadline, *, before_send, final=False):
             time.sleep(2**attempt)
 
 
-def shell_overlap(records, history, outputs, ends):
+def submitted_ids(result, submission):
+    """Extract a diagnostic shortlist after grading. Never change the verdict."""
+    if result.get("invalid") or not submission:
+        return None
+    if result["arm"] == "evidence":
+        return result["evidence_ids"]
+    try:
+        gate = json.loads(submission, object_pairs_hook=bench.unique)["gate"]
+        if isinstance(gate, dict) and gate.keys() == {"target", "evidence"}:
+            return native.evidence_ids(json.dumps(gate["evidence"]).encode())
+    except (KeyError, ValueError, TypeError, RecursionError):
+        pass
+    return None
+
+
+def shell_overlap(records, history, outputs, ends, *, batches=None, cited=None):
     """Post-run string overlap only. Never infer what the solver understood."""
 
     def normalize(text):
@@ -87,6 +106,7 @@ def shell_overlap(records, history, outputs, ends):
                 occurrences[key] += 1
     unique = {key for key, count in occurrences.items() if count == 1}
     seen = set()
+    at_submission = set()
     cumulative = []
     cumulative_unique = []
     start = 0
@@ -98,14 +118,32 @@ def shell_overlap(records, history, outputs, ends):
                     seen.add(key)
         cumulative.append(len(seen))
         cumulative_unique.append(len(seen & unique))
+        if len(cumulative) == batches:
+            at_submission = seen & unique
         start = end
-    return dict(
+    result = dict(
         distinct_texts=len(forms),
         cumulative=cumulative,
         unique_texts=len(unique),
         cumulative_unique=cumulative_unique,
         unanswered_shells=len(outputs) - start,
     )
+    if batches is not None and cited is not None:
+        # Zero prior batches means no shell output could match yet. Duplicates
+        # and substrings cannot identify a particular reference by its text.
+        refs = {r["seq"]: normalize(r["text"]) for r in records}
+        eligible = {i for i, text in refs.items() if text in unique}
+        matched = {i for i, text in refs.items() if text in at_submission}
+        submitted = set(cited)
+        result["submission_overlap"] = dict(
+            matched_cited=len(matched & submitted),
+            matched_uncited=len(matched - submitted),
+            unmatched_cited=len((eligible - matched) & submitted),
+            unmatched_uncited=len(eligible - matched - submitted),
+            excluded_references=len(refs) - len(eligible),
+            other_ids=len(submitted - refs.keys()),
+        )
+    return result
 
 
 def solve(
@@ -136,11 +174,19 @@ def solve(
 
     attempts = responses = 0
 
-    def before_send(retry):
+    trace = hashlib.sha256()
+    request_sha256 = None
+
+    def before_send(retry, digest):
         # Outside the network exception handler. Never retry a failed journal write.
-        nonlocal attempts
+        nonlocal attempts, request_sha256
         attempts += 1
-        record("attempt", dict(attempt=attempts, retry=retry, final=bool(final)))
+        trace.update(digest.encode("ascii"))
+        request_sha256 = digest
+        record(
+            "attempt",
+            dict(attempt=attempts, retry=retry, final=bool(final), request_sha256=digest),
+        )
 
     def send(msg):
         nonlocal deadline, used, final
@@ -192,7 +238,12 @@ def solve(
             tokens[field] += usage[field]
         record(
             "usage",
-            dict(attempt=attempts, model=MODEL, usage={k: usage[k] for k in tokens}),
+            dict(
+                attempt=attempts,
+                request_sha256=request_sha256,
+                model=MODEL,
+                usage={k: usage[k] for k in tokens},
+            ),
         )
         responses += 1
         # A queued group of shells shares one subsequent request. An attempt
@@ -222,13 +273,21 @@ def solve(
             pending.append((item["id"], script))
         return pending[0][1] if pending else None
 
+    sealed = None
+
+    def remember(data):
+        nonlocal sealed
+        sealed = data
+        if on_seal is not None:
+            on_seal(data)
+
     result = native.run(
         task,
         arm,
         source,
         receive,
         send,
-        on_seal=on_seal,
+        on_seal=remember if on_overlap is not None else on_seal,
         on_seal_boundary=boundaries.append if on_overlap is not None else None,
         image_id=image_id,
         batch_finished=lambda: not pending,
@@ -237,15 +296,21 @@ def solve(
         # Keep missing diagnostics distinct from zero and preserve the grade.
         try:
             records = native.oracle_records(task)
+            # Several shells can come from one response. Count only batches
+            # already answered when the submission was chosen.
+            cutoff = boundaries[0] if boundaries else None
+            batches = None if cutoff is None else sum(end <= cutoff for end in ends)
             with (task / "environment/history.jsonl").open(encoding="utf-8") as stream:
-                overlap = shell_overlap(records, map(json.loads, stream), outputs, ends)
-            if boundaries:
-                # Several shells can come from one response. Count only
-                # batches already answered when the submission was chosen.
-                cutoff = boundaries[0]
-                overlap["submission_batches"] = (
-                    None if cutoff is None else sum(end <= cutoff for end in ends)
+                overlap = shell_overlap(
+                    records,
+                    map(json.loads, stream),
+                    outputs,
+                    ends,
+                    batches=batches,
+                    cited=submitted_ids(result, sealed),
                 )
+            if boundaries:
+                overlap["submission_batches"] = batches
         except (OSError, KeyError, ValueError, TypeError):
             overlap = {"unavailable": True}
         on_overlap(overlap)
@@ -255,8 +320,26 @@ def solve(
         effort="high",
         tokens=tokens,
         request_attempts=attempts,
+        request_trace_sha256=trace.hexdigest(),
         usage_responses=responses,
     )
+
+
+def seal_receipt(submission, result):
+    return dict(
+        size=len(submission),
+        submission_sha256=hashlib.sha256(submission).hexdigest(),
+        result_sha256=hashlib.sha256(result).hexdigest(),
+    )
+
+
+def read_sealed(destination, expected):
+    """Check against the operator's independently pinned receipt before replay."""
+    raw = (destination / "sealed.bin").read_bytes()
+    result = (destination / "result").read_bytes()
+    if seal_receipt(raw, result) != expected:
+        raise ValueError("submission or result differs from pinned trial")
+    return raw
 
 
 def main():
@@ -269,6 +352,11 @@ def main():
     parser.add_argument("--source", type=Path)
     parser.add_argument("--study", type=Path)
     parser.add_argument("--round", type=int)
+    parser.add_argument(
+        "--keep-submission",
+        action="store_true",
+        help="Keep private verifier input and its result binding for offline replay",
+    )
     args = parser.parse_args()
     if (args.study is None) != (args.round is None):
         parser.error("--study and --round must be specified together")
@@ -293,6 +381,18 @@ def main():
         with (args.destination / event).open("a") as log:
             print(json.dumps(data), file=log)
 
+    sealed = None
+
+    def preserve(data):
+        nonlocal sealed
+        with open(
+            args.destination / "sealed.bin",
+            "xb",
+            opener=lambda path, flags: os.open(path, flags, 0o600),
+        ) as stream:
+            stream.write(data)
+        sealed = data
+
     overlap = {}
     result = solve(
         args.task,
@@ -300,10 +400,17 @@ def main():
         args.source,
         key,
         record,
+        on_seal=preserve if args.keep_submission else None,
         on_overlap=overlap.update,
         image_id=image_id,
     )
-    (args.destination / "result").write_text(json.dumps(result | assignment))
+    encoded = json.dumps(result | assignment).encode()
+    if args.keep_submission:
+        if sealed is None:
+            raise ValueError("missing submission capture")
+        with (args.destination / "seal.json").open("x") as stream:
+            json.dump(seal_receipt(sealed, encoded), stream)
+    (args.destination / "result").write_bytes(encoded)
     record("shell_overlap", overlap)
 
 

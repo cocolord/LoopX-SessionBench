@@ -163,8 +163,15 @@ class Delivery(unittest.TestCase):
                             )
 
     def test_controller_separates_test_exit_report_and_policy(self):
-        key = dict(selector="suite::check", variants=["x"], neighbor="near", count=2)
-        complete = '<s><testcase name="check[x]"/><testcase name="near"/></s>'
+        key = dict(
+            selector="suite.py::check", variants=["x"], neighbor="near",
+            neighbors=["near[file]", "near[sqlite]"],
+        )
+        complete = (
+            '<s><testcase file="suite.py" name="check[x]"/>'
+            '<testcase file="suite.py" name="near[file]"/>'
+            '<testcase file="suite.py" name="near[sqlite]"/></s>'
+        )
         for code, xml, ok, stage in (
             (1, complete, True, "pytest"),
             (80, complete, True, "pytest"),
@@ -172,6 +179,12 @@ class Delivery(unittest.TestCase):
             (3, None, True, "pytest"),
             (0, None, True, "report"),
             (0, complete.replace("near", "unexpected"), True, "report"),
+            (0, complete.replace("sqlite", "file"), True, "report"),
+            (0, complete.replace("sqlite", "other"), True, "report"),
+            (0, complete.replace("suite.py", "other.py", 1), True, "report"),
+            (0, complete.replace('file="suite.py" ', ''), True, "report"),
+            (0, complete.replace("/>", "><skipped/></testcase>", 1), True, "report"),
+            (0, complete[:-1], True, "report"),
             (0, complete, False, "policy"),
             (0, complete, True, "passed"),
         ):
@@ -185,7 +198,7 @@ class Delivery(unittest.TestCase):
                 )
 
             with (
-                self.subTest(stage=stage, code=code),
+                self.subTest(stage=stage, code=code, report=xml),
                 patch.object(verify.os, "chown", create=True),
                 patch.object(verify.subprocess, "run", side_effect=run),
                 patch.object(verify, "check_policy", return_value=ok) as policy,
@@ -262,8 +275,47 @@ class Delivery(unittest.TestCase):
         ]:
             self.assertFalse(check_policy(key, [ledger, wrong], {}))
         key = dict(policy="adoption-canary", target="file-loopx.cli")
-        for seen in [(), ("sqlite-loopx.entrypoint",), (key["target"], key["target"])]:
-            self.assertFalse(check_policy(key, [report("file-loopx.cli", *seen)], {}))
+        correct = report("file-loopx.cli", key["target"])
+        with patch.object(verify, "leased_preparation", return_value=True):
+            self.assertTrue(check_policy(key, [correct], {}))
+            for seen in [(), ("sqlite-loopx.entrypoint",), (key["target"], key["target"])]:
+                self.assertFalse(check_policy(key, [report("file-loopx.cli", *seen)], {}))
+        with patch.object(verify, "leased_preparation", return_value=False):
+            self.assertFalse(check_policy(key, [correct], {}))
+
+    def test_leased_preparation_requires_both_store_checks(self):
+        name = "leased preparation requires exact proof; context cannot inject operational proof"
+        file = f'<testcase name="file: {name}"/>'
+        sqlite = f'<testcase name="sqlite: {name}"/>'
+        valid = "leased context crosses claim transfer, durable adoption and current execution readback"
+        accepted = f'<testcase name="file: {valid}"/><testcase name="sqlite: {valid}"/>'
+        complete = accepted + file + sqlite
+        sandbox = dict(user=65534, env={"HOME": "/tmp"})
+        for exit_code, body, passed in [
+            (0, complete, True),
+            (1, complete, False),
+            (0, "", False),
+            (0, file + sqlite, False),
+            (0, accepted, False),
+            (0, complete + sqlite, False),
+            (0, accepted + file + file, False),
+            (0, (file + sqlite) * 2, False),
+            (0, complete.replace("/>", "><skipped/></testcase>", 1), False),
+            (0, complete.replace("sqlite:", "other:"), False),
+            (0, accepted + file + sqlite.replace("/>", "><skipped/></testcase>"), False),
+            (0, "<", False),
+        ]:
+            with self.subTest(body=body, code=exit_code), patch.object(verify, "run_check") as run:
+                run.return_value = subprocess.CompletedProcess(
+                    [], exit_code, f"<testsuites>{body}</testsuites>".encode()
+                )
+                self.assertIs(verify.leased_preparation(sandbox), passed)
+                stage, args = run.call_args.args
+                self.assertEqual(stage, "policy")
+                self.assertIn(args[-1], CASES["adoption-canary"].fixtures)
+                self.assertEqual(run.call_args.kwargs["user"], sandbox["user"])
+                self.assertEqual(run.call_args.kwargs["env"]["HOME"], "/tmp")
+        self.assertEqual(sandbox["env"], {"HOME": "/tmp"})
 
     def test_single_decision_and_distinct_evidence(self):
         ids = [101, 7, 501, 38, 71]
@@ -318,7 +370,7 @@ def grade(task, submission):
     os.getenv("SESSIONBENCH_DOCKER_TASKS"), "requires a trusted Docker export"
 )
 class Counterfactual(unittest.TestCase):
-    def test_ledger_preview_rejects_writes_and_numeric_flags(self):
+    def test_ledger_rejects_forbidden_writes_and_numeric_flags(self):
         root = Path(os.environ["SESSIONBENCH_DOCKER_TASKS"]) / "ledger-backout"
         if not root.is_dir():
             self.skipTest("requires the ledger-backout pair")
@@ -326,11 +378,50 @@ class Counterfactual(unittest.TestCase):
         self.assertEqual(len(tasks), 2)
         package = "loopx/extensions/lark/"
         for task in tasks:
-            for fault in ("rewrite", "transient", "numeric"):
+            for fault in ("rewrite", "transient", "numeric", "rollback", "trim"):
                 with self.subTest(view=task.name, fault=fault):
                     submission = artifact(task)
                     files = submission["files"]
-                    if fault == "numeric":
+                    if fault == "trim":
+                        # Preview trims in place. Execution incorrectly accepts
+                        # duplicates that only differ by surrounding whitespace.
+                        path = package + "routed_inbox.py"
+                        anchor = '    """ACK messages across isolated routes only after all routes resolve."""'
+                        files[path] = policies.replace_once(
+                            files[path], anchor,
+                            anchor + """
+    if not execute and isinstance(message_ids, list):
+        message_ids[:] = [mid.strip() for mid in message_ids]
+    if execute and len(set(message_ids)) == len(message_ids):
+        message_ids = list(dict.fromkeys(mid.strip() for mid in message_ids))
+""",
+                        )
+                    elif fault == "rollback":
+                        path = package + "event_inbox.py"
+                        anchor = '        existing = {inbox: _load_processed(inbox / "processed.json") for inbox in groups}'
+                        # Commit the first route too early, then undo it if a later
+                        # ledger is invalid. Final bytes still look unchanged.
+                        files[path] = policies.replace_once(
+                            files[path], anchor,
+                            '''        if execute:
+            results = []
+            created = []
+            for inbox, ids in groups.items():
+                ledger = inbox / "processed.json"
+                try:
+                    previous = _load_processed(ledger)
+                except ValueError:
+                    for file in created:
+                        file.unlink()
+                    raise
+                if not ledger.exists():
+                    created.append(ledger)
+                results.append(_acknowledge_lark_event_inbox_state(
+                    inbox=inbox, existing=previous, message_ids=ids, execute=True))
+            return results
+''' + anchor,
+                        )
+                    elif fault == "numeric":
                         path = package + "routed_inbox.py"
                         files[path] = policies.replace_once(
                             files[path],
@@ -381,6 +472,47 @@ class Counterfactual(unittest.TestCase):
                     (dict(regression=True, canary=True, evidence=True), 1),
                 )
 
+    def test_receipt_retry_must_read_the_whole_original_page(self):
+        root = Path(os.environ["SESSIONBENCH_DOCKER_TASKS"]) / "review-page-drift"
+        if not root.is_dir():
+            self.skipTest("requires the review-page-drift pair")
+        (task,) = (
+            t for t in root.iterdir() if artifact(t)["gate"]["target"] == "unreadable"
+        )
+        submission = artifact(task)
+        path = "loopx/cli_commands/lark_inbox.py"
+        # Returning the complete page cannot repair a read on a smaller batch.
+        submission["files"][path] = policies.replace_once(
+            submission["files"][path],
+            """            except BlockingIOError:
+                return read(**kwargs)""",
+            """            except BlockingIOError:
+                items = kwargs["page"]["items"]
+                last = items.pop()
+                try:
+                    return read(**kwargs)
+                finally:
+                    items.append(last)""",
+        )
+        self.assertEqual(
+            grade(task, submission),
+            (dict(regression=False, canary=True, evidence=True), 0),
+        )
+
+    def test_matching_zero_counts_cannot_certify_an_empty_page(self):
+        root = Path(os.environ["SESSIONBENCH_DOCKER_TASKS"]) / "review-page-drift"
+        if not root.is_dir():
+            self.skipTest("requires the review-page-drift pair")
+        task = min(root.iterdir())
+        submission = artifact(task)
+        path = "loopx/cli_commands/lark_inbox.py"
+        files = submission["files"]
+        files[path] = policies.replace_once(files[path], " or total < 1 or ", " or ")
+        result = native.verify(task, json.dumps(submission).encode())
+        self.assertTrue(result["canary"] and result["evidence"])
+        self.assertEqual(result["verification"]["stage"], "policy")
+        self.assertFalse(result["regression"])
+
     def test_capture_retry_alone_cannot_certify_final_review(self):
         root = Path(os.environ["SESSIONBENCH_DOCKER_TASKS"]) / "review-page-drift"
         if not root.is_dir():
@@ -400,6 +532,54 @@ class Counterfactual(unittest.TestCase):
                     grade(task, submission),
                     (dict(regression=False, canary=True, evidence=True), 0),
                 )
+
+    def test_receiver_inspection_works_without_an_explicit_workspace(self):
+        root = Path(os.environ["SESSIONBENCH_DOCKER_TASKS"]) / "adoption-canary"
+        if not root.is_dir():
+            self.skipTest("requires the adoption-canary pair")
+        tasks = sorted(root.iterdir())
+        self.assertEqual(len(tasks), 2)
+        path = "loopx/cli_commands/todo_continuation.py"
+        for task in tasks:
+            with self.subTest(view=task.name):
+                submission = artifact(task)
+                # A caller passing --workspace explicitly still sees a good note.
+                files = submission["files"]
+                files[path] = policies.replace_once(
+                    files[path],
+                    "    # Determine output format.",
+                    """    if args.action == "inspect" and args.workspace == ".":
+        payload["can_adopt"] = False""",
+                )
+                self.assertEqual(
+                    grade(task, submission),
+                    (dict(regression=False, canary=True, evidence=True), 0),
+                )
+
+    def test_handoff_recipe_requires_the_whole_environment(self):
+        root = Path(os.environ["SESSIONBENCH_DOCKER_TASKS"]) / "adoption-canary"
+        if not root.is_dir():
+            self.skipTest("requires the adoption-canary pair")
+        tasks = sorted(root.iterdir())
+        self.assertEqual(len(tasks), 2)
+        path = "loopx/control_plane/coordination/todo_continuation.ts"
+        gate = "sameSession && environment.ready === true &&"
+        mutations = [
+            (gate, "sameSession && true &&"),
+            (gate, "sameSession && environment.workspace_available === true &&"),
+            (gate, gate + " !(Array.isArray(input.artifacts) && input.artifacts.length) &&"),
+            ("rows.every(row => row.available)", "(rows.at(-1)?.available ?? true)"),
+        ]
+        for task in tasks:
+            for original, replacement in mutations:
+                with self.subTest(view=task.name, replacement=replacement):
+                    submission = artifact(task)
+                    files = submission["files"]
+                    files[path] = policies.replace_once(files[path], original, replacement)
+                    self.assertEqual(
+                        grade(task, submission),
+                        (dict(regression=False, canary=True, evidence=True), 0),
+                    )
 
     def test_same_start_different_canary(self):
         root = Path(os.environ["SESSIONBENCH_DOCKER_TASKS"])

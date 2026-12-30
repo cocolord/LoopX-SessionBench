@@ -1,11 +1,14 @@
+import hashlib
 import json
 import os
 import shutil
+import tarfile
 from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import patch
 
+import executable
 import native
 import paired
 from test_acceptance import trial
@@ -80,7 +83,7 @@ class Pairing(unittest.TestCase):
         import flash_solver
 
         def api(key, messages, deadline, *, before_send, final):
-            before_send(0)
+            before_send(0, "a" * 64)
             last = messages[-1]
             scripts = []
             if last["role"] == "user":
@@ -263,6 +266,28 @@ console.log(argv[0] === 'second' ? 'next page' : 'ok');""")
         valid = report([attempt], [usage])
         self.assertAlmostEqual(valid["cost"]["estimated_cost"], 108 / 1e6)
         self.assertEqual(valid["cost"]["journal_mismatches"], 0)
+        self.assertEqual(valid["cost"]["rows_without_request_trace"], 2 * len(self.entries))
+        digest = "b" * 64
+        traced = dict(row, request_trace_sha256=hashlib.sha256(digest.encode()).hexdigest())
+        issued = dict(attempt, request_sha256=digest)
+        answered = dict(usage, request_sha256=digest)
+        path.write_text(json.dumps(traced))
+        bound = report([issued], [answered])
+        self.assertEqual(bound["cost"]["rows_without_request_trace"], 2 * len(self.entries) - 1)
+        self.assertEqual(bound["cost"]["estimated_cost"], valid["cost"]["estimated_cost"])
+        for sent, received in (
+            (issued, usage),
+            (attempt, answered),
+            (attempt, usage),
+            (issued, dict(answered, request_sha256="a" * 64)),
+            (dict(issued, request_sha256=None), answered),
+        ):
+            bad = report([sent], [received])
+            self.assertEqual(bad["cost"]["journal_mismatches"], 1)
+            self.assertIsNone(bad["cost"]["estimated_cost"])
+            self.assertEqual(bad["paired_success"], valid["paired_success"])
+        path.write_text(json.dumps(row))
+        self.assertEqual(report([issued], [answered])["cost"]["journal_mismatches"], 1)
         swapped = dict(tokens, prompt_cache_hit_tokens=2, prompt_cache_miss_tokens=1)
         for attempts, responses in (
             ([], [usage]),
@@ -294,6 +319,20 @@ console.log(argv[0] === 'second' ? 'next page' : 'ok');""")
         self.assertAlmostEqual(idle["cost"]["estimated_cost"], 99 / 1e6)
         path.write_text(json.dumps(original))
         self.assertIsNone(report([attempt], [usage])["cost"]["estimated_cost"])
+        # Pre-instrumentation solvers wrote only the model and usage. A
+        # copied response journal can outlive its attempt file.
+        legacy = dict(model="local", usage=tokens)
+        for events in ([usage], [dict(legacy, request_sha256=digest)], [legacy, answered]):
+            with self.subTest(events=events):
+                mixed = report([], events)
+                self.assertEqual(mixed["cost"]["journal_mismatches"], 1)
+                self.assertIsNone(mixed["cost"]["estimated_cost"])
+                self.assertEqual(mixed["cost"]["tokens"], valid["cost"]["tokens"])
+                self.assertEqual(mixed["paired_success"], valid["paired_success"])
+        for events in ([], [legacy]):
+            restored = report([], events)
+            self.assertEqual(restored["cost"]["journal_mismatches"], 0)
+            self.assertEqual(restored["cost"]["estimated_cost"], valid["cost"]["estimated_cost"])
         path.unlink()
         interrupted = report([], [usage])
         self.assertEqual(interrupted["attempted_without_result"], 1)
@@ -379,26 +418,39 @@ console.log(argv[0] === 'second' ? 'next page' : 'ok');""")
                 path.write_text(json.dumps(data | {key: value}))
                 paired.report(self.root, self.plan)
 
-    def test_image_resolution_and_history_are_bound_before_use(self):
+    def test_image_resolution_and_solver_inputs_are_bound_before_use(self):
         image = "sha256:" + "2" * 64
-        for actual in ("expected", "sibling"):
-            with patch(
+        task = self.root / "adoption-canary" / "view"
+        env = task / "environment"
+        env.mkdir(parents=True)
+        expected = {"/input/history.jsonl": "expected"}
+        for name in ("submit.py", "paths.json"):
+            (env / name).write_bytes(name.encode())
+            expected[f"/input/{name}"] = hashlib.sha256(name.encode()).hexdigest()
+        with tarfile.open(env / "source.tar", "w") as archive:
+            for path in executable.CASES[task.parent.name].editable:
+                sample = self.root / "sample"
+                sample.write_bytes(path.encode())
+                archive.add(sample, arcname=path)
+                expected[f"/app/{path}"] = hashlib.sha256(path.encode()).hexdigest()
+
+        for changed in (None, *expected, "/input/key.json"):
+            actual = expected if changed is None else expected | {changed: "different"}
+            with self.subTest(changed=changed), patch(
                 "native.docker",
-                side_effect=[
-                    (image + "\n").encode(),
-                    f"{actual}  /input/history.jsonl\n".encode(),
-                ],
+                side_effect=[(image + "\n").encode(), json.dumps(actual).encode()],
             ) as docker:
-                if actual == "expected":
-                    self.assertEqual(native.freeze_image(self.task, "expected"), image)
+                if changed is None:
+                    self.assertEqual(native.freeze_image(task, "expected"), image)
                 else:
-                    with self.assertRaisesRegex(ValueError, "history differs"):
-                        native.freeze_image(self.task, "expected")
-                self.assertIn(
-                    native.task_image(self.task), docker.call_args_list[0].args
-                )
+                    with self.assertRaisesRegex(ValueError, "image inputs differ"):
+                        native.freeze_image(task, "expected")
+                self.assertIn(native.task_image(task), docker.call_args_list[0].args)
                 self.assertIn(image, docker.call_args.args)
                 self.assertIn("--pull=never", docker.call_args.args)
+                self.assertIn("--network=none", docker.call_args.args)
+                self.assertIn("--read-only", docker.call_args.args)
+                self.assertNotIn("expected", docker.call_args.args)
 
     def test_paired_cli_pins_solver_and_engineering_grader(self):
         import flash_solver
@@ -565,6 +617,25 @@ console.log(argv[0] === 'second' ? 'next page' : 'ok');""")
             with self.assertRaisesRegex(ValueError, "exports"):
                 paired.report(self.root, self.plan)
             result = paired.report(self.root, self.plan, exports)
+            # Changing the primary metric after runtime validation must not
+            # change this study, even for the per-round observations.
+            panel = paired.panel_views
+            read = Path.read_bytes
+            changed = json.loads(read(native.ROOT / "acceptance.json"))
+            for metric in changed["metrics"]:
+                metric["primary"] = metric["metric"] == "paired_strict"
+
+            def after_admission(path):
+                if admitted.called and path.name == "acceptance.json":
+                    return json.dumps(changed).encode()
+                return read(path)
+
+            with (
+                patch.object(paired, "panel_views", wraps=panel) as admitted,
+                patch.object(Path, "read_bytes", after_admission),
+            ):
+                self.assertEqual(paired.report(self.root, self.plan, exports), result)
+                admitted.assert_called_once()
             both = result["two_layer"]
             self.assertEqual(both["paired_success"], 2 / 3)
             self.assertEqual(
@@ -608,21 +679,50 @@ console.log(argv[0] === 'second' ? 'next page' : 'ok');""")
             self.assertEqual(partial["arms"]["candidate"], result["arms"]["candidate"])
             self.assertFalse(partial["arms"]["evidence"]["available"])
 
-    def test_runtime_binds_handoff_format(self):
-        # Keep the fixture unchanged and vary only the export reader.
+    def test_runtime_binds_handoff_submission_and_scoring_inputs(self):
         with TemporaryDirectory() as tmp:
             root = Path(tmp)
             shutil.copytree(native.ROOT / "execution", root / "execution")
             for path in native.ROOT.glob("*.py"):
                 shutil.copy2(path, root)
-            shutil.copy2(native.ROOT / "loopx_session.mjs", root)
+            for name in ("loopx_session.mjs", "acceptance.json"):
+                shutil.copy2(native.ROOT / name, root)
             with patch.object(native, "ROOT", root):
                 before = paired.runtime()
-                (root / "executable.py").write_text("# revised framing")
-                self.assertNotEqual(before, paired.runtime())
+                self.assertEqual(before, self.plan["runtime"])
+                for name in (
+                    "executable.py",
+                    "autonomous.py",
+                    "execution/verify.py",
+                    "execution/review_probe.py",
+                    "execution/test.sh",
+                    "execution/submit.py",
+                    "execution/Dockerfile",
+                    "acceptance.json",
+                ):
+                    with self.subTest(name=name):
+                        path = root / name
+                        original = path.read_bytes()
+                        try:
+                            if name == "acceptance.json":
+                                spec = json.loads(original)
+                                for metric in spec["metrics"]:
+                                    metric["primary"] = (
+                                        metric["metric"] == "paired_strict"
+                                    )
+                                path.write_text(json.dumps(spec))
+                            else:
+                                path.write_bytes(original + b"\n# revised policy\n")
+                            with self.assertRaisesRegex(ValueError, "frozen study"):
+                                self.admit_free()
+                            with self.assertRaisesRegex(ValueError, "frozen protocol"):
+                                paired.report(self.root, self.plan)
+                        finally:
+                            path.write_bytes(original)
+                        self.assertEqual(before, paired.runtime())
 
-    def test_admission_binds_checkout(self):
-        args = (
+    def admit_free(self):
+        return paired.admit(
             self.root,
             1,
             self.task,
@@ -632,13 +732,15 @@ console.log(argv[0] === 'second' ? 'next page' : 'ok');""")
             "local",
             "high",
         )
+
+    def test_admission_binds_checkout(self):
         self.assertEqual(
-            paired.admit(*args),
+            self.admit_free(),
             (paired.binding(self.plan, 1), self.plan["images"]["a/v"]),
         )
         (self.task / "instruction.md").write_text("drift")
         with self.assertRaises(ValueError):
-            paired.admit(*args)
+            self.admit_free()
 
     @unittest.skipUnless(
         os.getenv("SESSIONBENCH_NATIVE_TASK"), "requires public Docker export"

@@ -12,6 +12,7 @@ import subprocess
 
 import acceptance
 import autonomous
+import executable
 import native
 
 CONTROLS = ("state", "free", "oracle", "bm25", "sess", "obelisk")
@@ -69,11 +70,16 @@ def provider(arm, source):
 
 
 def runtime():
+    return _runtime_inputs()[0]
+
+
+def _runtime_inputs():
     paths = (
         "native.py",
         "executable.py",
         "paired.py",
         "acceptance.py",
+        "autonomous.py",
         "build_retriever.py",
         "flash_solver.py",
         "bench.py",
@@ -83,7 +89,17 @@ def runtime():
         "loopx_session.mjs",
         "obelisk_baseline.py",
     )
-    return digest(native.ROOT, [native.ROOT / p for p in paths])
+    # An old export can still match its own study even when the current
+    # checkout would reject it at report time. Bind the export inputs too.
+    kit = {executable.KIT / name for name in executable.SOLVER_FILES}
+    for family in executable.CASES:
+        kit.update(executable.verifier_scripts(family))
+    files = [native.ROOT / p for p in paths]
+    files.extend(native.ROOT / p.relative_to(executable.HERE) for p in kit)
+    code = digest(native.ROOT, files)
+    # Keep the exact bytes covered by the digest for every round of the report.
+    definition = (native.ROOT / "acceptance.json").read_bytes()
+    return hashlib.sha256(bytes.fromhex(code) + definition).hexdigest(), definition
 
 
 def panel_views(exports, entries):
@@ -275,7 +291,8 @@ def recall_activity(row):
 
 def report(root, plan, exports=None):
     """Absent controls stay unknown. Partial panels cannot yield a point estimate."""
-    if plan["protocol"] != native.PROTOCOL or plan["runtime"] != runtime():
+    revision, definition = _runtime_inputs()
+    if plan["protocol"] != native.PROTOCOL or plan["runtime"] != revision:
         raise ValueError("score with the frozen protocol and checkout")
     product = plan["product"]
     layers = plan.get("two_layer", False)
@@ -432,6 +449,7 @@ def report(root, plan, exports=None):
                 entries,
                 plan["repeats"],
                 plan["rates"],
+                definition=acceptance.decode(definition),
             )
             # Each attempt is already charged in its arm, including the shared L2.
             del summary["costs"]

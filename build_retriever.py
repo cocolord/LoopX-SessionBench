@@ -3,6 +3,7 @@
 import argparse
 import hashlib
 import json
+import math
 from pathlib import Path
 import shutil
 import subprocess
@@ -43,14 +44,21 @@ def groups():
     return rows
 
 
+def _release(pack):
+    if isinstance(pack, private_pack.Release):
+        return pack
+    return private_pack.inspect_pack(pack)
+
+
 def cases(stage, pack=None):
     if pack and stage == "develop":
         raise ValueError("public development only")
-    for r in private_pack.verify(pack)[0] if pack else groups():
+    if pack is not None:
+        pack = _release(pack)
+    load = pack.load if pack else bench.load
+    for r in pack.rows if pack else groups():
         if r["stage"] == stage:
-            instruction, t, h, gold = bench.load(
-                r["task"], root=pack / "tasks" if pack else None
-            )
+            instruction, t, h, gold = load(r["task"])
             details = dict(r, report_group=bench.report_group(t, h, gold))
             data = dict(query=t["query"], instruction=instruction, history=h)
             yield details, data, gold
@@ -177,7 +185,7 @@ def fingerprint(pack=None, *, pack_sha256=None):
             digest.update(p.relative_to(bench.ROOT).as_posix().encode() + b"\0")
             digest.update(hashlib.sha256(p.read_bytes()).digest())
     if pack is not None:
-        _, verified = private_pack.verify(pack)
+        verified = _release(pack).digest
         if pack_sha256 is not None and verified != pack_sha256:
             raise ValueError("pack digest mismatch, check the reviewed release")
         digest.update(verified.encode())
@@ -196,7 +204,87 @@ def init(run, pack=None, *, pack_sha256=None):
     (run / "version").write_text(version)
 
 
+def has_capture_journal(run, *, required=False):
+    """Manual runs have neither file. A partial journal cannot prove a manual run."""
+    start, events = run / "started.json", run / "events.jsonl"
+    if not required and not start.exists() and not events.exists():
+        return False
+    if not start.is_file() or not events.is_file():
+        raise ValueError("incomplete operator journal")
+    return True
+
+
+def check_captures(run, digest):
+    """Check the operator clock at grading and reuse. Return the checkpoint if any."""
+    meta = json.loads((run / "started.json").read_bytes(), object_pairs_hook=bench.unique)
+    seconds = meta["seconds"]
+    fixed = meta["settings"].get("fixed_window", False)
+    if type(seconds) is not int or seconds < 1 or type(fixed) is not bool:
+        raise ValueError("invalid work window")
+
+    previous = 0
+    checkpoint = last_save = None
+    sealed = False
+    for line in (run / "events.jsonl").read_text().splitlines():
+        row = json.loads(line, object_pairs_hook=bench.unique)
+        kind = row["event"]
+        if kind not in ("checkpoint", "candidate", "final"):
+            continue
+        elapsed = row.get("elapsed")
+        if (
+            sealed
+            or type(elapsed) not in (int, float)
+            or not previous <= elapsed < math.inf
+        ):
+            raise ValueError("invalid capture timeline")
+        previous = elapsed
+        # Only the operator seal may finish late, never the read of a module.
+        if elapsed >= seconds and not (fixed and kind == "final"):
+            raise ValueError("late capture")
+        if kind == "checkpoint":
+            if checkpoint is not None or not isinstance(row.get("sha256"), str):
+                raise ValueError("invalid checkpoint capture")
+            checkpoint = row["sha256"]
+        elif kind == "candidate":
+            if not fixed:
+                raise ValueError("candidate save outside fixed window")
+            last_save = row["sha256"]
+        else:
+            if row["sha256"] != digest or (fixed and last_save != digest):
+                raise ValueError("unbound final")
+            sealed = True
+    if not sealed:
+        raise ValueError("missing final capture")
+    return checkpoint
+
+
+def _checkpoint_source(run, has_checkpoint, autonomous, digest):
+    previous = run / "checkpoint"
+    expected = None
+    first = None
+    if has_checkpoint:
+        receipt = json.loads(
+            (previous / "results.json").read_bytes(), object_pairs_hook=bench.unique
+        )
+        raw = (previous / "submission.mjs").read_bytes()
+        if (
+            receipt.get("stage") != "checkpoint"
+            or hashlib.sha256(raw).hexdigest() != receipt.get("sha256")
+        ):
+            raise ValueError("checkpoint artifact changed")
+        expected = receipt["sha256"]
+        first = raw.decode(errors="replace")
+
+    if has_capture_journal(run, required=autonomous):
+        if check_captures(run, digest) != expected:
+            raise ValueError("unbound checkpoint")
+    return first
+
+
 def submit(run, stage, module, pack=None, *, autonomous=False):
+    # Use the same manifest for admission and every later read in this stage.
+    if pack is not None:
+        pack = private_pack.inspect_pack(pack)
     if (run / "version").read_text() != fingerprint(pack):
         raise ValueError("changed benchmark, use a new run")
     has_checkpoint = (run / "checkpoint" / "results.json").is_file()
@@ -210,6 +298,11 @@ def submit(run, stage, module, pack=None, *, autonomous=False):
         raise ValueError("expected one regular module for this stage")
     data = module.read_bytes()
     digest = hashlib.sha256(data).hexdigest()
+    first = (
+        _checkpoint_source(run, has_checkpoint, autonomous, digest)
+        if stage == "final"
+        else None
+    )
     folder = run / stage
     folder.mkdir(exist_ok=True)
     frozen = folder / "submission.mjs"
@@ -219,16 +312,6 @@ def submit(run, stage, module, pack=None, *, autonomous=False):
     else:
         with frozen.open("xb") as f:
             f.write(data)
-    first = None
-    if stage == "final" and has_checkpoint:
-        previous = run / "checkpoint"
-        raw = (previous / "submission.mjs").read_bytes()
-        if (
-            hashlib.sha256(raw).hexdigest()
-            != json.loads((previous / "results.json").read_text())["sha256"]
-        ):
-            raise ValueError("checkpoint artifact changed")
-        first = raw.decode(errors="replace")
     totals, details = evaluate(stage, data.decode(errors="replace"), first, pack)
     packet = dict(stage=stage, sha256=digest, scores=totals)
     with (folder / "results.json").open("x") as f:

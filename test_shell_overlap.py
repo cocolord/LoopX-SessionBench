@@ -55,7 +55,7 @@ class ShellOverlap(unittest.TestCase):
 
         def response(key, messages, deadline, *, before_send, final):
             self.assertNotIn("cumulative", json.dumps(messages))
-            before_send(0)
+            before_send(0, "a" * 64)
             n = sum(m["role"] == "tool" for m in messages)
             if n == 3:
                 return None
@@ -153,7 +153,7 @@ class ShellOverlap(unittest.TestCase):
             )
 
             def reply(key, messages, deadline, *, before_send, final):
-                before_send(0)
+                before_send(0, "a" * 64)
                 count = sum(m["role"] == "tool" for m in messages)
                 calls = [
                     dict(
@@ -218,3 +218,86 @@ class ShellOverlap(unittest.TestCase):
                     self.assertEqual(overlap["cumulative"], [2, 3])
                     self.assertEqual(overlap["submission_batches"], expected)
                     self.assertNotIn("submission_batches", result)
+                    self.assertNotIn("submission_overlap", result)
+                    if expected is None:
+                        self.assertNotIn("submission_overlap", overlap)
+                    else:
+                        matched = [0, 2, 3][expected]
+                        cited = int(matched > 0)
+                        self.assertEqual(
+                            overlap["submission_overlap"],
+                            dict(
+                                matched_cited=cited,
+                                matched_uncited=matched - cited,
+                                unmatched_cited=1 - cited,
+                                unmatched_uncited=4 - matched + cited,
+                                excluded_references=0,
+                                other_ids=0,
+                            ),
+                        )
+
+    def test_same_totals_different_reference_overlap(self):
+        refs = [
+            dict(seq=i, text=text)
+            for i, text in enumerate(["note", "other", "alert", "done", " "], 1)
+        ]
+        history = refs + [dict(seq=6, text="old alert")]
+
+        def observe(first):
+            return solver.shell_overlap(
+                refs,
+                history,
+                [first, "note other done", "alert"],
+                [1, 2],
+                batches=1,
+                cited=[1, 3, 6],
+            )
+
+        left, right = observe("note alert"), observe("other alert")
+        a, b = left.pop("submission_overlap"), right.pop("submission_overlap")
+        self.assertEqual(left, right)
+        self.assertEqual(
+            a,
+            dict(
+                matched_cited=1,
+                matched_uncited=0,
+                unmatched_cited=0,
+                unmatched_uncited=2,
+                excluded_references=2,
+                other_ids=1,
+            ),
+        )
+        self.assertEqual(
+            b,
+            dict(
+                matched_cited=0,
+                matched_uncited=1,
+                unmatched_cited=1,
+                unmatched_uncited=1,
+                excluded_references=2,
+                other_ids=1,
+            ),
+        )
+
+    def test_shortlist_is_diagnostic_even_for_partial_repair_citations(self):
+        result = dict(arm="free", evidence=False)
+        raw = b'{"files":{}, "gate":{"target":"t","evidence":[8,2]}}'
+        self.assertEqual(solver.submitted_ids(result, raw), [8, 2])
+        self.assertIsNone(solver.submitted_ids(dict(result, invalid=True), raw))
+        for item in (b"true", b"8", b"0", b"-1", b"[]", b'"2"', b"2,3,4,5,6"):
+            with self.subTest(item=item):
+                self.assertIsNone(
+                    solver.submitted_ids(
+                        result, raw.replace(b",2]", b"," + item + b"]")
+                    )
+                )
+        for data in (
+            None,
+            b"",
+            b"invalid",
+            b"[]",
+            b'{"gate":null}',
+            raw.replace(b'"target"', b'"target":1,"target"'),
+        ):
+            with self.subTest(data=data):
+                self.assertIsNone(solver.submitted_ids(result, data))
