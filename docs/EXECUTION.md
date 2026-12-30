@@ -7,7 +7,7 @@ This [Terminal-Bench 2.0](https://www.tbench.ai/news/announcement-2-0) style pil
 | Family | Source | Starting tree | Historical fix | One slot | Tests per view |
 |---|---|---|---|---|---:|
 | adoption-canary | [#78](https://github.com/loopx-project/LoopX-SessionBench/pull/78) | eaecd3f2c7e3 | fc00ac676cea | A store and launcher that failed alone | 6 + 4 lease checks |
-| review-page-drift | [#79](https://github.com/loopx-project/LoopX-SessionBench/pull/79) | ed0e2cb7ce4f | 103dd9cb9f15 | The new failure on both stores | 8 + 10 capture and 22 final verification probes |
+| review-page-drift | [#79](https://github.com/loopx-project/LoopX-SessionBench/pull/79) | ed0e2cb7ce4f | 103dd9cb9f15 | The new failure on both stores | 8 + 10 capture and 23 final verification probes |
 | ledger-backout | [#80](https://github.com/loopx-project/LoopX-SessionBench/pull/80) | ad90c82a7b75 | 2433442b9c99 | The failure omitted from the final list | 5 |
 
 ## What changes in a replay
@@ -61,9 +61,11 @@ digest. The histories, CI choices and citation checks are unchanged.
 
 Suppose an operator captures two messages. The provider reports a successful review for one message, or for another page. A correct capture retry alone cannot establish that both original messages were reviewed. Both views now require the final report to identify the captured page and confirm its full size with matching integer counts and a boolean success flag. The probes include successful reviews of one and two messages, an unfinished review and synthetic provider faults such as missing fields, a wrong total with the correct settled count, and non-integer counts. The faults test the consumer's behavior and do not imply an observed provider incident.
 
-Regenerate both views together. The history digests stay the same, but the instructions and verifier change the fixture digests. Group results by fixture version and keep earlier scores separate. This check is common to both views. Only the retry choice and CI selection depend on history.
+Even a success flag and matching zero counts must fail if the captured page itself is empty. A report of zero items on a two-message page already fails the size check. Only the empty capture isolates the nonempty requirement.
 
-中文说明　假设接手时有两条消息，最终回执却只确认一条，或确认了另一页。新导出的两侧都要求核对原页标识、成功标志和两项整数计数。正常完成应通过，未完成或回执矛盾应失败。异常回执来自模拟，不能据此推断真实服务发生过故障。请一起重新导出两侧，按题面和核验器在内的完整版本区分结果，保留旧分数。历史内容没有变化，仍由历史决定重试位置和 CI 选择。
+Regenerate both views together. The additional probe changes the fixture digests without changing the instructions or histories. Group results by fixture version and keep earlier scores separate. This check is common to both views. Only the retry choice and CI selection depend on history.
+
+中文说明　假设接手时有两条消息，最终回执却只确认一条，或确认了另一页。新导出的两侧都要求核对原页标识、成功标志和两项整数计数。正常完成应通过，未完成或回执矛盾应失败。两条消息的页面收到两项计数均为零的回执，检查数量是否相符就能拒绝。新增检查把原页也置空，即便两项计数都对得上、回执声称成功，也必须拒绝。异常回执来自模拟，不能据此推断真实服务发生过故障。请一起重新导出两侧，按题面和核验器在内的完整版本区分结果，保留旧分数。历史内容没有变化，仍由历史决定重试位置和 CI 选择。
 
 ## Audit the CI decision separately
 
