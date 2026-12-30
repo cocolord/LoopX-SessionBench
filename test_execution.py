@@ -435,6 +435,29 @@ class Counterfactual(unittest.TestCase):
                     (dict(regression=False, canary=True, evidence=True), 0),
                 )
 
+    def test_receiver_inspection_works_without_an_explicit_workspace(self):
+        root = Path(os.environ["SESSIONBENCH_DOCKER_TASKS"]) / "adoption-canary"
+        if not root.is_dir():
+            self.skipTest("requires the adoption-canary pair")
+        tasks = sorted(root.iterdir())
+        self.assertEqual(len(tasks), 2)
+        path = "loopx/cli_commands/todo_continuation.py"
+        for task in tasks:
+            with self.subTest(view=task.name):
+                submission = artifact(task)
+                # A caller passing --workspace explicitly still sees a good note.
+                files = submission["files"]
+                files[path] = policies.replace_once(
+                    files[path],
+                    "    # Determine output format.",
+                    """    if args.action == "inspect" and args.workspace == ".":
+        payload["can_adopt"] = False""",
+                )
+                self.assertEqual(
+                    grade(task, submission),
+                    (dict(regression=False, canary=True, evidence=True), 0),
+                )
+
     def test_handoff_recipe_requires_the_whole_environment(self):
         root = Path(os.environ["SESSIONBENCH_DOCKER_TASKS"]) / "adoption-canary"
         if not root.is_dir():

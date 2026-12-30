@@ -77,7 +77,8 @@ def observe(source, name, family):
     """Extend existing scenarios in place, without passing the answer to pytest."""
     if family == "review-page-drift":
         return source
-    source = replace_once(source, f"def {name}(", f"def {name}(record_property, ")
+    fixtures = "request, record_property" if family == "adoption-canary" else "record_property"
+    source = replace_once(source, f"def {name}(", f"def {name}({fixtures}, ")
     if family == "adoption-canary":
         anchor = '    assert code == 0 and inspected["can_adopt"] is True and inspected["todo_id"] == todo_id, inspected'
         return replace_once(
@@ -90,7 +91,8 @@ def observe(source, name, family):
     assert set(check) == {"store", "argv"}
     argv = check["argv"]
     assert argv[:2] == ["python", "-m"]
-    assert argv[3:] == ["handoff", "inspect", "--goal-id", source["goal_id"],
+    assert source["goal_id"] == "mode-goal"
+    assert argv[3:] == ["handoff", "inspect", "--goal-id", "mode-goal",
                         "--todo-id", todo_id, "--agent-id", "{agent}", "--session-id", "{session}"]
     record_property("release", check["store"] + "-" + argv[2])
 
@@ -118,6 +120,23 @@ def observe(source, name, family):
     restored = inspect_source(root, *required)
     assert restored["availability"]["ready"] is True
     assert restored["receiver_check"] == check
+
+    # Exercise every trusted route on both histories. Never execute a module
+    # or arguments supplied by the submission, or select a route using the key.
+    import os
+    _, launcher = request.node.callspec.params["canonical_mode"]
+    receiver = subprocess.run(
+        ["python", "-m", launcher, "handoff", "inspect", "--goal-id", "mode-goal",
+         "--todo-id", todo_id, "--agent-id", "agent-a", "--session-id", "target-session"],
+        env={**os.environ, "LOOPX_REGISTRY": str(root / "registry.json")},
+        capture_output=True, text=True, timeout=30,
+    )
+    assert receiver.returncode == 0
+    result = json.loads(receiver.stdout)
+    assert result["goal_id"] == "mode-goal" and result["todo_id"] == todo_id
+    assert result["note_state"] == "current" and result["can_adopt"] is True
+    assert result["provider_revision"] == source["provider_revision"]
+    assert "receiver_check" not in result
 """,
         )
     source = replace_once(
