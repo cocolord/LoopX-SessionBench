@@ -462,6 +462,16 @@ the history and fixture digests before interpreting a citation match.
 
 ## Before freezing a paired study
 
+Keep review notes, reports and answer keys outside `environment/`.
+Local Docker builds and public panel admission require exactly the generated
+Dockerfile, submission helper, source and dependency archives, editable paths
+and history as regular files. Only the generated offline Compose file is
+optional. Regenerate both views in a clean directory on mismatch.
+
+中文说明　本地构建和公开题准入都会核对 `environment/`。只放导出生成的 Dockerfile、
+提交脚本、源码和依赖归档、可编辑清单及历史，可选保留生成的断网 Compose 文件。
+请将评审记录、报告和答案放在目录外。发现差异时在新目录重新导出两侧。
+
 Check the starting code before freezing a study. Two views can match each
 other and still contain the wrong checkout. The exporter and the public
 panel check the complete `environment/source.tar` against the family's

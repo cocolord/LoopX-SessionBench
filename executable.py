@@ -18,6 +18,8 @@ from execution import policies
 
 HERE = Path(__file__).resolve().parent
 KIT = HERE / "execution"
+SOLVER_FILES = ("Dockerfile", "submit.py")
+LOCAL_COMPOSE = b"services:\n  main:\n    network_mode: none\n"
 
 
 _REPAIR_INSTRUCTIONS = """
@@ -342,6 +344,25 @@ def check_archive(path, expected):
         )
 
 
+def check_environment(env):
+    """Keep operator files out of the trusted solver build context."""
+    required = {*SOLVER_FILES, "source.tar", "deps.tar", "paths.json", "history.jsonl"}
+    if env.is_symlink() or not env.is_dir():
+        raise ValueError("missing or linked solver build context, regenerate both exports")
+    files = {p.name: p for p in env.iterdir()}
+    if (
+        set(files) - {"docker-compose.yaml"} != required
+        or any(p.is_symlink() or not p.is_file() for p in files.values())
+    ):
+        raise ValueError("unexpected solver build context, regenerate both exports")
+    for name in SOLVER_FILES:
+        if files[name].read_bytes() != (KIT / name).read_bytes():
+            raise ValueError(f"stale {name}, regenerate both exports")
+    compose = files.get("docker-compose.yaml")
+    if compose and compose.read_bytes() != LOCAL_COMPOSE:
+        raise ValueError("stale docker-compose.yaml, regenerate both exports")
+
+
 def verifier_scripts(family):
     yield KIT / "test.sh"
     yield KIT / "verify.py"
@@ -403,7 +424,7 @@ def build(case, repo, out, deps, local_docker=False, state_only=False):
             d.mkdir(parents=True)
 
         (task / "instruction.md").write_text(case.instruction())
-        for name in ("Dockerfile", "submit.py"):
+        for name in SOLVER_FILES:
             shutil.copy(KIT / name, env)
         shutil.copy(source, env / "source.tar")
         shutil.copy(deps, env / "deps.tar")
@@ -438,9 +459,8 @@ python /input/submit.py
         if local_docker:
             # Compose owns network isolation even when the daemon lacks nftables.
             tag = "sessionbench-local:" + task.name
-            (env / "docker-compose.yaml").write_text(
-                "services:\n  main:\n    network_mode: none\n"
-            )
+            (env / "docker-compose.yaml").write_bytes(LOCAL_COMPOSE)
+            check_environment(env)
             subprocess.run(
                 ["docker", "build", "--network=none", "-t", tag, env], check=True
             )
