@@ -85,7 +85,9 @@ CASES = {
         "tests/control_plane/test_canonical_handoff_mode.py::test_handoff_prepare_adopt_and_replay_keep_the_original_todo",
         "test_canonical_show_ignores_stale_or_missing_display",
         ("file-loopx.cli", "sqlite-loopx.cli", "sqlite-loopx.entrypoint"),
-        "file-loopx.cli sqlite-loopx.cli sqlite-loopx.entrypoint",
+        "file-loopx.cli-mode-goal file-loopx.cli-acme-goal "
+        "sqlite-loopx.cli-mode-goal sqlite-loopx.cli-acme-goal "
+        "sqlite-loopx.entrypoint-mode-goal sqlite-loopx.entrypoint-acme-goal",
         0,
         ("sqlite-loopx.entrypoint", "file-loopx.cli"),
         """Repair canonical handoff inspection. The source must see actionable guidance
@@ -119,7 +121,7 @@ Inspection must not transfer ownership.""",
             "loopx/cli_commands/todo_continuation.py",
             "loopx/control_plane/coordination/todo_continuation.ts",
         ),
-        suite_sha256="990e73e63909ab8644e0552014f6b77381366f82e2fb52c1d7f93b0095050862",
+        suite_sha256="1424f0d827232b93f5df24c3f63835fa9e68588c5367c78c477c4d8d2e4575b9",
         fixtures=(
             "tests/control_plane_ts/leased_continuation.test.ts",
             "tests/control_plane_ts/authority_projection_fixture.ts",

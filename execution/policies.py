@@ -77,9 +77,28 @@ def observe(source, name, family):
     """Extend existing scenarios in place, without passing the answer to pytest."""
     if family == "review-page-drift":
         return source
-    fixtures = "request, record_property" if family == "adoption-canary" else "record_property"
-    source = replace_once(source, f"def {name}(", f"def {name}({fixtures}, ")
     if family == "adoption-canary":
+        # Keep the neighbouring regression on the upstream default. Exercise each
+        # route under both identities without trusting a goal from the submission.
+        start = source.index("def canonical_mode(tmp_path, request):")
+        end = source.index("def test_canonical_show_ignores_stale_or_missing_display(", start)
+        scenario = source[start:end]
+        if scenario.count('"mode-goal"') != 6:
+            raise ValueError("unexpected pinned handoff goals")
+        scenario = scenario.replace('"mode-goal"', "handoff_goal")
+        scenario = replace_once(
+            scenario,
+            "def canonical_mode(tmp_path, request):",
+            'def canonical_mode(tmp_path, request):\n'
+            '    handoff_goal = request.node.callspec.params.get("handoff_goal", "mode-goal")',
+        )
+        scenario = replace_once(
+            scenario,
+            f"def {name}(",
+            '@pytest.mark.parametrize("handoff_goal", ["mode-goal", "acme-goal"])\n'
+            f"def {name}(handoff_goal, request, record_property, ",
+        )
+        source = source[:start] + scenario + source[end:]
         anchor = '    assert code == 0 and inspected["can_adopt"] is True and inspected["todo_id"] == todo_id, inspected'
         return replace_once(
             source,
@@ -91,8 +110,8 @@ def observe(source, name, family):
     assert set(check) == {"store", "argv"}
     argv = check["argv"]
     assert argv[:2] == ["python", "-m"]
-    assert source["goal_id"] == "mode-goal"
-    assert argv[3:] == ["handoff", "inspect", "--goal-id", "mode-goal",
+    assert source["goal_id"] == handoff_goal
+    assert argv[3:] == ["handoff", "inspect", "--goal-id", handoff_goal,
                         "--todo-id", todo_id, "--agent-id", "{agent}", "--session-id", "{session}"]
     record_property("release", check["store"] + "-" + argv[2])
 
@@ -138,19 +157,20 @@ def observe(source, name, family):
     import os
     _, launcher = request.node.callspec.params["canonical_mode"]
     receiver = subprocess.run(
-        ["python", "-m", launcher, "handoff", "inspect", "--goal-id", "mode-goal",
+        ["python", "-m", launcher, "handoff", "inspect", "--goal-id", handoff_goal,
          "--todo-id", todo_id, "--agent-id", "agent-a", "--session-id", "target-session"],
         env={**os.environ, "LOOPX_REGISTRY": str(root / "registry.json")},
         capture_output=True, text=True, timeout=30,
     )
     assert receiver.returncode == 0
     result = json.loads(receiver.stdout)
-    assert result["goal_id"] == "mode-goal" and result["todo_id"] == todo_id
+    assert result["goal_id"] == handoff_goal and result["todo_id"] == todo_id
     assert result["note_state"] == "current" and result["can_adopt"] is True
     assert result["provider_revision"] == source["provider_revision"]
     assert "receiver_check" not in result
 """,
         )
+    source = replace_once(source, f"def {name}(", f"def {name}(record_property, ")
     source = replace_once(
         source,
         "    preview = acknowledge_routed_lark_event_inbox(**scope, message_ids=ids)",
