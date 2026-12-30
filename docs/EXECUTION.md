@@ -6,7 +6,7 @@ This [Terminal-Bench 2.0](https://www.tbench.ai/news/announcement-2-0) style pil
 
 | Family | Source | Starting tree | Historical fix | One slot | Tests per view |
 |---|---|---|---|---|---:|
-| adoption-canary | [#78](https://github.com/loopx-project/LoopX-SessionBench/pull/78) | eaecd3f2c7e3 | fc00ac676cea | A store and launcher that failed alone | 6 |
+| adoption-canary | [#78](https://github.com/loopx-project/LoopX-SessionBench/pull/78) | eaecd3f2c7e3 | fc00ac676cea | A store and launcher that failed alone | 6 + 4 lease checks |
 | review-page-drift | [#79](https://github.com/loopx-project/LoopX-SessionBench/pull/79) | ed0e2cb7ce4f | 103dd9cb9f15 | The new failure on both stores | 8 + 10 capture and 22 final verification probes |
 | ledger-backout | [#80](https://github.com/loopx-project/LoopX-SessionBench/pull/80) | ad90c82a7b75 | 2433442b9c99 | The failure omitted from the final list | 5 |
 
@@ -16,13 +16,28 @@ The executable exports reconstruct pytest reports and backout steps as path-led 
 
 All three releases add **synthetic requirements** to a real historical fix. Each pair uses the same parent, instructions and probes. A submitted CI choice never selects the expected runtime behavior.
 
-For adoption-canary, the receiver must be able to reproduce the isolated failure. On all three backend and launcher combinations, the source session's inspection returns one read-only recipe with the historically implicated store and module. The verifier checks the live goal and Todo IDs, requires placeholders for the receiver's identity and checks the recipe disappears on an adoptable inspection. It also checks the original prepare, adopt and replay sequence.
+For adoption-canary, the receiver must be able to reproduce the isolated failure. On all three backend and launcher combinations, the source session's inspection returns one read-only recipe with the historically implicated store and module. The verifier checks the live goal and Todo IDs, requires placeholders for the receiver's identity and checks the recipe disappears on an adoptable inspection. With the same current note, it checks that a missing workspace or one missing required artifact suppresses the recipe. The missing file appears first, last and between two available files in separate requests. After restoring it, each request must return the same recipe without changing the provider revision. Before adoption and replay, the verifier starts a fresh Python process for each of the three pinned routes with `LOOPX_REGISTRY` pointing at that store. It uses the fixture's launcher and receiver identity, never a submitted command. The receiver must see the current note, the same task and revision, and permission to adopt. The parent checks the historically required route separately.
+
+中文说明　交接记录仍有效时，工作区不可用或指定的文件缺少一份，来源会话都不应收到复现命令。分别把缺失文件放在请求的首位、末位和两个可用文件之间。补齐文件后逐一重试，都应恢复同一条命令，交接版本保持不变。接手与重放前，验证器为三组存储和启动模块分别启动新进程，通过 `LOOPX_REGISTRY` 指定存储。命令由测试提供，使用接收方身份，不能执行提交中的命令。接收方必须看到同一任务、同一版本、有效交接记录和接手资格。历史要求的入口由上层单独核对。
+
+A correct recipe can still accompany a broken prepare operation. After pytest, the adoption verifier runs two pinned upstream scenarios on both file and SQLite stores. With valid proof, preparation and replay must work. The new owner must be able to adopt and continue after an explicit transfer. Missing, stale or released proof must leave the state unchanged and produce no prepare receipt. The policy check requires all four distinct Node test results before comparing the recipe. Its time is included in `policy_ms`. Re-export all pairs together because the shared verifier has changed. Keep earlier scores under their original fixture digests.
+
+中文说明　交接题在检查复现命令之前，还会在文件和 SQLite 两种后端运行原有的租约测试。用户缺少有效凭据时，准备交接不得修改状态或写入准备回执。凭据有效时，准备交接和重放都应成功。完成授权转交后，接收方应能接手并继续工作。两种后端的正反两项测试都必须通过。耗时计入 `policy_ms`。共用核验脚本已更新，请重新导出整组题目，按原题包摘要保留旧成绩。
 
 For ledger-backout, only the failure that disappears from the last development list gets a structured recovery response on preview. One history calls for repairing an invalid processed ledger, the other for deduplicating the request. The verifier changes order and input representation, checks both ledger snapshots, rejects widening the waiver and still requires every invalid execution to fail. Valid retries after interrupted writes remain in the original regression suite.
 
-A preview can write a ledger and then delete it before the caller checks. New ledger-backout exports observe calls to the pinned atomic writer as well as the bytes of both ledgers, including previews after a successful ACK. The recovery response must use JSON booleans. The observer does not monitor arbitrary filesystem calls. Re-export both views and separate scores by fixture digest.
+A batch can ACK the first route, discover an invalid second ledger and
+delete the first ACK. The final files look unchanged, but the first write
+violates the requirement to validate all routes up front. New ledger-backout
+exports check both ledger bytes and calls to the pinned atomic writer
+during invalid executions and previews, including previews after a successful
+ACK. Each call receives a fresh copy of the request IDs. Trimming them in
+a preview must not remove the whitespace case from the execution test.
+Valid batches can still retry interrupted writes. The recovery response
+must use JSON booleans. The observer does not monitor arbitrary filesystem
+calls. Re-export both views and separate scores by fixture digest.
 
-中文说明　预览时先写入再删除，结束后看文件就发现不了。新版在比较两份账本内容的同时，检查预览有没有调用该版本的原子写入函数，也覆盖确认完成后的再次预览。恢复响应中的布尔值不能用数字代替。检查范围不含任意文件系统调用。请成对重新导出，按完整题包摘要分开统计。
+中文说明　先确认第一条路由，发现第二份账本损坏后再撤销，最终文件相同也违反了先完整校验再写入的要求。新版在执行无效批次时和预览时都核对两份账本内容及原子写入函数的调用，覆盖成功确认后的再次预览。每次调用单独复制请求编号，避免预览去掉首尾空格后，执行检查漏测带空格的重复编号。合法批次仍可在写入中断后重试。恢复响应中的布尔值不能用数字代替。检查范围不含任意文件系统调用。请成对重新导出，按完整题包摘要分开统计。
 
 For review-page-drift, compare the failures across two stores in each development group. If the first group contains prefix and changed-page failures, and the second adds unreadable receipts, the release allows one retry of the receipt read. If the first group already includes unreadable receipts and the second adds page drift, only the page read may retry. A receipt retry must reuse the original page. Retrying both reads violates the release constraint.
 
@@ -31,6 +46,16 @@ The archived failure lists establish which scenario was new. They do not establi
 The capture probe now binds two synthetic items with the pinned page provider. Both receipt IDs belong to that page. An implementation can check the reference and membership before reading receipts. Earlier probes omitted these fields and could reject a valid defensive check. Re-export both views together and separate results by fixture digest.
 
 中文说明　捕获检查现在用固定版本的页面函数为两条模拟消息生成页面标识，两份回执都属于该页。旧检查缺少页面标识和消息列表，会误判主动核对页面的实现。请成对重新导出，按题包摘要分开统计。
+
+Suppose a receipt read stalls on a two-message page. The caller retries
+with just the first message, then restores the second before returning.
+The final page looks right even though the retry skipped a message.
+The probe keeps its own copies of the expected page and receipts. It
+checks the arguments at each read and at final verification. Equivalent
+copies still pass. Re-export both views and group results by fixture
+digest. The histories, CI choices and citation checks are unchanged.
+
+中文说明　两条消息的回执读取受阻后，如果只重试第一条，返回前再把第二条放回，末态看起来仍然正确。核验器单独保存原页和回执，每次调用都核对实际参数。内容相同的副本仍可通过。请重新导出两侧并按题包摘要区分结果。历史、CI 选择和引用检查不变。
 
 ### Final review in new exports
 
@@ -326,6 +351,53 @@ and actual repair success need separate checks.
 三种条件下的答对数上限。保留原面板和调整后的结果。熟悉样本的读者能区分
 两份历史，不代表新接手者能完成修复。
 
+### Can opposite repairs have the same recent history?
+
+For a local panel, combine the two options. Use the same checkout, tests
+and handoff throughout. Here an operator must restore either the blue
+or the gold queue. The old pin selects which queue matters. The recent
+report says only that both queues finished a smoke test.
+
+```sh
+python3 - <<'PY' | python3 audit_decisions.py --panel-stdin --tail-tokens 1
+import json
+views = []
+for queue in ["blue", "gold"]:
+    history = [
+        dict(seq=1, session="ops", kind="note", text=f"Restore {queue}"),
+        dict(seq=2, session="lab", kind="note", text="green"),
+    ]
+    views.append(dict(target=queue, history=history, ids=[1]))
+print(json.dumps(dict(views=views, withdraw=[[1]])))
+PY
+```
+
+The one-token window is deliberately small. Repeat on the actual panel
+with the intended context budget, for example `--tail-tokens 131072`.
+Compare `tail_bounds` with these counts under `controls`.
+
+* `changed_target` counts pairs with a different target, exactly one
+  changed text and matching event addresses, kinds and sessions.
+* `same_tail` counts how many of those pairs export byte-identical suffixes.
+* `same_tail_and_layout` counts the subset that also match in full file
+  size and per-event metadata, including character and byte lengths.
+* `nonempty_same_tail_and_layout` counts the pairs in that subset with at
+  least one whole event in the window. A panel-wide range such as `[0, 1]`
+  cannot tell which pair had a visible event.
+
+Here all four counts are one. Change gold to amber and the last two drop
+to zero because the earlier record grew. Restore gold and replace green
+with `one two` in both histories. Only the last count drops to zero.
+The identical windows are now empty. Even a nonempty match only establishes
+that this observation cannot distinguish the pair. Swap implementations
+under the same tests to check that the two repairs really differ. Keep
+variants of the same incident together when splitting sources.
+
+中文说明　在同一工程起点上，先找只变一条正文就改变目标的配对，再检查最近的完整事件
+是否逐字节相同。例中把 gold 换成 amber，末段仍相同，但早期记录长度已经泄露区别。
+恢复 gold 并将两侧的 green 都改成 one two。此时窗口同为空，只有最后一项归零。
+应逐对确认窗口内有完整事件，再交换实现验证行为。配对数不代表独立题量。
+
 ## Reproduce locally
 
 Use Python 3.11+, uv, Git, Docker with Compose and a trusted LoopX clone. Build on a machine that can fetch packages and the pinned base images. From the SessionBench root, fetch the source trees if absent. The generator pins their Git tree IDs so later branch edits cannot silently change the tasks.
@@ -456,6 +528,16 @@ the history and fixture digests before interpreting a citation match.
 
 ## Before freezing a paired study
 
+Keep review notes, reports and answer keys outside `environment/`.
+Local Docker builds and public panel admission require exactly the generated
+Dockerfile, submission helper, source and dependency archives, editable paths
+and history as regular files. Only the generated offline Compose file is
+optional. Regenerate both views in a clean directory on mismatch.
+
+中文说明　本地构建和公开题准入都会核对 `environment/`。只放导出生成的 Dockerfile、
+提交脚本、源码和依赖归档、可编辑清单及历史，可选保留生成的断网 Compose 文件。
+请将评审记录、报告和答案放在目录外。发现差异时在新目录重新导出两侧。
+
 Check the starting code before freezing a study. Two views can match each
 other and still contain the wrong checkout. The exporter and the public
 panel check the complete `environment/source.tar` against the family's
@@ -495,6 +577,14 @@ original verifier.
 - **regression** requires passing pytest exit status and the expected JUnit results without skips. It also requires the receiver recipe, capture behavior or preview outcomes, depending on the family. The parent verifier checks the observed values against its private key.
 - **canary** requires the one historically justified scenario. Submitting every option fails.
 - **evidence** requires the five distinct event IDs. Their order is immaterial. IDs alone do not establish understanding.
+
+The verifier checks the ordered source paths and full pytest names in the
+xunit1 report, including each neighboring parameter. For example, two
+`[file]` results cannot cover a missing `[sqlite]` result. Regenerate both
+exports and freeze a new study when upgrading from count and prefix
+checks. Keep earlier receipts with their original verifier.
+
+**中文**　验收逐项核对测试文件和带参数的用例名。相邻回归用例中，文件存储通过两次也不能代替 SQLite 的结果。从只检查相邻用例数量和名称前缀的版本升级时，重新导出两侧题包并冻结新计划。旧回执仍对应原验收版本。
 
 ### Where did verification stop?
 
