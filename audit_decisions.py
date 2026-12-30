@@ -309,6 +309,38 @@ def _aligned_panel(examples):
     return panel
 
 
+def _citation_support(panel, keys):
+    """Compare the same cited texts across views, ignoring the other view's IDs."""
+    counts = dict(
+        sufficient_views=0, minimal_views=0, ambiguous_views=0, uncontrasted_views=0
+    )
+    if len({label for label, _ in panel}) == 1:
+        counts["uncontrasted_views"] = len(panel)
+        return counts
+
+    positions = {row["seq"]: i for i, row in enumerate(panel[0][1])}
+    for (target, history), ids in zip(panel, keys, strict=True):
+        indices = [positions[address] for address in ids]
+        necessary = set()
+        for other, alternative in panel:
+            if other == target:
+                continue
+            differences = [
+                i for i in indices if history[i]["text"] != alternative[i]["text"]
+            ]
+            if not differences:
+                counts["ambiguous_views"] += 1
+                break
+            # Dropping this one citation would make the two projections identical.
+            if len(differences) == 1:
+                necessary.add(differences[0])
+        else:
+            counts["sufficient_views"] += 1
+            if len(necessary) == len(ids):
+                counts["minimal_views"] += 1
+    return counts
+
+
 def _metadata(history):
     return tuple(
         (
@@ -526,7 +558,7 @@ def audit_panel(data, *, tail_tokens=None, encode=None):
     for column in zip(*(history for _, history in panel), strict=True):
         encoded = tuple(history_bytes([row]) for row in column)
         if len(set(encoded)) > 1:
-            varying.append((column[0]["seq"], encoded))
+            varying.append((column[0]["seq"], encoded, column))
 
     def lookup_hits(observations, answers):
         # A reader familiar with the panel can guess once per observable group.
@@ -535,11 +567,14 @@ def audit_panel(data, *, tail_tokens=None, encode=None):
             buckets[observation][answer] += 1
         return sum(max(counts.values()) for counts in buckets.values())
 
-    def ceiling(hidden):
+    def ceiling(hidden, *, text_only=False):
         # Use the same mask in every view. Removing just the gold events
         # from each one can reveal the answer through the resulting holes.
         remaining = (
-            tuple(values[i] for seq, values in varying if seq not in hidden)
+            tuple(
+                rows[i]["text"] if text_only else values[i]
+                for seq, values, rows in varying if seq not in hidden
+            )
             for i in range(len(panel))
         )
         return lookup_hits(remaining, (label for label, _ in panel))
@@ -562,7 +597,17 @@ def audit_panel(data, *, tail_tokens=None, encode=None):
         opposite_pairs=len(opposite),
         reusable_pairs=sum(opposite),
     )
+    result["citation_support"] = _citation_support(panel, keys)
     result["full_history"] = ceiling(set())
+    # Keep a common mask even when a view needs fewer citations. Otherwise
+    # the missing addresses themselves can disclose which action to take.
+    cited = frozenset().union(*keys)
+    result["uncited"] = dict(
+        hidden=len(cited),
+        no_history=result["adaptive"][0],
+        text=ceiling(cited, text_only=True),
+        exported=ceiling(cited),
+    )
     result["withdrawals"] = [
         dict(
             events=len(group),

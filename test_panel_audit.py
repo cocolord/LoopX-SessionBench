@@ -69,6 +69,41 @@ class PanelAudit(unittest.TestCase):
         self.assertEqual(result["full_history"], 17)
         self.assertEqual(result["controls"]["conflicting"], 2)
 
+    def test_stale_reports_can_reveal_every_action_after_withdrawal(self):
+        # Always switching the active build lets a reader invert the old build.
+        rows = [view(a, [a, b]) for a, b in (("east", "west"), ("west", "east"))]
+        result = audit_panel(dict(views=rows, withdraw=[]))
+        self.assertEqual(result["citation_support"]["minimal_views"], 2)
+        self.assertEqual(
+            result["uncited"], dict(hidden=1, no_history=1, text=2, exported=2)
+        )
+        rows.extend(view(a, [a, a]) for a in ("east", "west"))
+        result = audit_panel(dict(views=rows, withdraw=[[11]]))
+        self.assertEqual(result["citation_support"]["minimal_views"], 4)
+        self.assertEqual(
+            result["uncited"], dict(hidden=1, no_history=2, text=2, exported=2)
+        )
+        self.assertEqual(result["withdrawals"][0]["together"], 2)
+
+    def test_common_mask_separates_incidental_metadata_from_text(self):
+        rows = [
+            view("hold", ["failed", "ok", "ready"], (11,)),
+            view("hold", ["ok", "failed", "ready"], (13,)),
+            view("send", ["ok", "ok", "ready"], (11, 13)),
+        ]
+        rows[-1]["history"][-1]["session"] = "production"
+        for order in (rows, rows[::-1]):
+            result = audit_panel(dict(views=order, withdraw=[]))
+            self.assertEqual(
+                result["uncited"], dict(hidden=2, no_history=2, text=2, exported=3)
+            )
+        for row in rows:
+            row["history"].pop()
+        self.assertEqual(
+            audit_panel(dict(views=rows, withdraw=[]))["uncited"],
+            dict(hidden=2, no_history=2, text=2, exported=2),
+        )
+
     def test_redundant_reports_and_counterfactuals(self):
         rows = [
             view("hold", ["red", "red", "same"], (11, 13)),
@@ -142,6 +177,50 @@ class PanelAudit(unittest.TestCase):
             other["history"][1][field] = "changed"
             result = audit_panel(dict(views=[base, other], withdraw=[]))
             self.assertEqual(result["citation_reversals"]["witnessed_marks"], 0)
+
+    def test_reversals_can_coexist_with_ambiguous_citations(self):
+        # The first row has a reversal at its only citation, but the third
+        # row requires a different action with exactly the same cited text.
+        rows = [view("go", "aa"), view("wait", "ba"), view("wait", "ab", (13,))]
+        for order in (rows, rows[::-1]):
+            result = audit_panel(dict(views=order, withdraw=[]))
+            self.assertEqual(result["citation_reversals"]["fully_witnessed_views"], 3)
+            self.assertEqual(
+                result["citation_support"],
+                dict(sufficient_views=2, minimal_views=2, ambiguous_views=1,
+                     uncontrasted_views=0),
+            )
+
+    def test_support_uses_per_view_addresses_and_requires_contrast(self):
+        rows = [
+            view("ship" if a == b == "1" else "hold", (a, b), (11, 13))
+            for a, b in product("01", repeat=2)
+        ]
+
+        def support(data):
+            return audit_panel(dict(views=data, withdraw=[]))["citation_support"]
+
+        self.assertEqual(support(rows)["sufficient_views"], 4)
+        self.assertEqual(support(rows)["minimal_views"], 1)
+        rows[1]["ids"] = [11]
+        rows[2]["ids"] = [13]
+        for choice in (11, 13):
+            rows[0]["ids"] = [choice]
+            self.assertEqual(support(rows)["minimal_views"], 4)
+        self.assertEqual(
+            support(rows[:3]),
+            dict(sufficient_views=0, minimal_views=0, ambiguous_views=0,
+                 uncontrasted_views=3),
+        )
+
+    def test_only_text_can_distinguish_cited_positions(self):
+        rows = [view("a", "ax"), view("b", "ax", (13,))]
+        rows[1]["history"][0]["session"] = "secret-session"
+        rows[1]["history"][1]["kind"] = "secret-kind"
+        proc = run_cli(json.dumps(dict(views=rows, withdraw=[])))
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        self.assertNotIn("secret", proc.stdout)
+        self.assertEqual(json.loads(proc.stdout)["citation_support"]["ambiguous_views"], 2)
 
     def test_metadata_can_expose_citations_without_exposing_the_decision(self):
         rows = [
