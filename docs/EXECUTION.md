@@ -496,6 +496,14 @@ original verifier.
 - **canary** requires the one historically justified scenario. Submitting every option fails.
 - **evidence** requires the five distinct event IDs. Their order is immaterial. IDs alone do not establish understanding.
 
+The verifier checks the ordered source paths and full pytest names in the
+xunit1 report, including each neighboring parameter. For example, two
+`[file]` results cannot cover a missing `[sqlite]` result. Regenerate both
+exports and freeze a new study when upgrading from count and prefix
+checks. Keep earlier receipts with their original verifier.
+
+**中文**　验收逐项核对测试文件和带参数的用例名。相邻回归用例中，文件存储通过两次也不能代替 SQLite 的结果。从只检查相邻用例数量和名称前缀的版本升级时，重新导出两侧题包并冻结新计划。旧回执仍对应原验收版本。
+
 ### Where did verification stop?
 
 For a graded engineering submission, read the operator receipt's

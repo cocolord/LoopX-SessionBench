@@ -163,8 +163,15 @@ class Delivery(unittest.TestCase):
                             )
 
     def test_controller_separates_test_exit_report_and_policy(self):
-        key = dict(selector="suite::check", variants=["x"], neighbor="near", count=2)
-        complete = '<s><testcase name="check[x]"/><testcase name="near"/></s>'
+        key = dict(
+            selector="suite.py::check", variants=["x"], neighbor="near",
+            neighbors=["near[file]", "near[sqlite]"],
+        )
+        complete = (
+            '<s><testcase file="suite.py" name="check[x]"/>'
+            '<testcase file="suite.py" name="near[file]"/>'
+            '<testcase file="suite.py" name="near[sqlite]"/></s>'
+        )
         for code, xml, ok, stage in (
             (1, complete, True, "pytest"),
             (80, complete, True, "pytest"),
@@ -172,6 +179,12 @@ class Delivery(unittest.TestCase):
             (3, None, True, "pytest"),
             (0, None, True, "report"),
             (0, complete.replace("near", "unexpected"), True, "report"),
+            (0, complete.replace("sqlite", "file"), True, "report"),
+            (0, complete.replace("sqlite", "other"), True, "report"),
+            (0, complete.replace("suite.py", "other.py", 1), True, "report"),
+            (0, complete.replace('file="suite.py" ', ''), True, "report"),
+            (0, complete.replace("/>", "><skipped/></testcase>", 1), True, "report"),
+            (0, complete[:-1], True, "report"),
             (0, complete, False, "policy"),
             (0, complete, True, "passed"),
         ):
@@ -185,7 +198,7 @@ class Delivery(unittest.TestCase):
                 )
 
             with (
-                self.subTest(stage=stage, code=code),
+                self.subTest(stage=stage, code=code, report=xml),
                 patch.object(verify.os, "chown", create=True),
                 patch.object(verify.subprocess, "run", side_effect=run),
                 patch.object(verify, "check_policy", return_value=ok) as policy,
