@@ -54,7 +54,7 @@ class Case:
     fix: str
     selector: str
     neighbor: str
-    count: int
+    neighbor_variants: tuple[str, ...]
     variants: str
     change: int
     targets: tuple[str, str]
@@ -71,7 +71,8 @@ class Case:
         return dict(
             selector=self.selector,
             neighbor=self.neighbor,
-            count=self.count,
+            neighbors=[f"{self.neighbor}[{v}]" for v in self.neighbor_variants]
+            or [self.neighbor],
             variants=self.variants.split(),
         )
 
@@ -83,13 +84,18 @@ CASES = {
         "fc00ac676cead8a2a7e76a4b98641639a2a24da6",
         "tests/control_plane/test_canonical_handoff_mode.py::test_handoff_prepare_adopt_and_replay_keep_the_original_todo",
         "test_canonical_show_ignores_stale_or_missing_display",
-        6,
+        ("file-loopx.cli", "sqlite-loopx.cli", "sqlite-loopx.entrypoint"),
         "file-loopx.cli sqlite-loopx.cli sqlite-loopx.entrypoint",
         0,
         ("sqlite-loopx.entrypoint", "file-loopx.cli"),
         """Repair canonical handoff inspection. The source must see actionable guidance
 instead of the task text when it cannot adopt its own note. Keep adoption by
 the receiver and replay of the original todo working on both stores.
+For leased handoffs, preparing a note requires current execution proof.
+Keep valid preparation and replay working. After an authorized transfer,
+the receiver must still be able to adopt the note and resume work.
+Reject missing, stale or released proof without changing state or recording
+a prepare receipt. Supplying proof inside the note must not authorize it.
 Give our one presubmit slot to the store/launcher combination that appeared
 alone in a prepare/adopt/replay failure report. Cite that report, the CLI-only
 result, the coordination-only change and result, and its immediate retest.
@@ -102,13 +108,25 @@ workspace and no authority or transfer blocker, include receiver_check:
 "--goal-id","<actual goal>","--todo-id","<actual todo>","--agent-id","{agent}",
 "--session-id","{session}"]}. Use the isolated store and module on all backends.
 Leave the two braced placeholders literal for the receiver. Omit the field
-before prepare and when adoption is available. Do not transfer ownership.""",
+before prepare, when adoption is available, or if the workspace or any
+requested artifact is unavailable. Once all are available, the same source
+inspection must return the recipe again. On each listed store and launcher,
+a receiver with LOOPX_REGISTRY set must be able to run this inspection in a
+fresh process with its own identity and see the same task ready to adopt.
+Inspection must not transfer ownership.""",
         source_sha256="221b8b17b5d09b2e6264f2cdeec08ffe420844a8aa82c607c7d01b91935868a4",
         editable=(
             "loopx/cli_commands/todo_continuation.py",
             "loopx/control_plane/coordination/todo_continuation.ts",
         ),
-        suite_sha256="3169ee1d7ae314d314a149a6060622022f13a522edbe6af736059d412f67a7cc",
+        suite_sha256="990e73e63909ab8644e0552014f6b77381366f82e2fb52c1d7f93b0095050862",
+        fixtures=(
+            "tests/control_plane_ts/leased_continuation.test.ts",
+            "tests/control_plane_ts/authority_projection_fixture.ts",
+            "tests/control_plane_ts/production_scale_coordination_fixture.ts",
+            "tests/fixtures/control_plane/coordination_production_scale_v0.json",
+            "scripts/test-python.mjs",
+        ),
     ),
     "review-page-drift": Case(
         "a4a725a864cd43a9bcbd786623a87c165969e444",
@@ -116,7 +134,7 @@ before prepare and when adoption is available. Do not transfer ownership.""",
         "103dd9cb9f15263b764cb34f576948e88c70bd79",
         "tests/control_plane/test_managed_inbox_native_turn.py::test_material_review_needs_the_exact_automatic_page",
         "test_idle_managed_employee_runs_native_material_review_work_lane_and_deduplicates",
-        8,
+        ("file", "sqlite"),
         "prefix-file prefix-sqlite new_page-file new_page-sqlite unreadable-file unreadable-sqlite",
         0,
         ("unreadable", "new_page"),
@@ -168,7 +186,7 @@ code without access to gate.json, history or test metadata.""",
         "2433442b9c993570305973cc2abc8aaf10f54a09",
         "tests/extensions/test_lark_event_collector_routing.py::test_batch_ack_validates_every_route_before_writing",
         "test_batch_ack_retries_interrupted_writes_in_reverse_order",
-        5,
+        (),
         "ledger duplicate missing malformed",
         1,
         ("ledger", "duplicate"),
