@@ -2,11 +2,14 @@
 
 from collections import Counter, defaultdict
 from itertools import combinations, product
+import io
 import json
 from pathlib import Path
+import runpy
 import subprocess
 import sys
 import unittest
+from unittest.mock import Mock, patch
 
 from audit_decisions import audit_panel
 
@@ -65,6 +68,41 @@ class PanelAudit(unittest.TestCase):
             self.assertEqual(result["fixed"][k], expected)
         self.assertEqual(result["full_history"], 17)
         self.assertEqual(result["controls"]["conflicting"], 2)
+
+    def test_stale_reports_can_reveal_every_action_after_withdrawal(self):
+        # Always switching the active build lets a reader invert the old build.
+        rows = [view(a, [a, b]) for a, b in (("east", "west"), ("west", "east"))]
+        result = audit_panel(dict(views=rows, withdraw=[]))
+        self.assertEqual(result["citation_support"]["minimal_views"], 2)
+        self.assertEqual(
+            result["uncited"], dict(hidden=1, no_history=1, text=2, exported=2)
+        )
+        rows.extend(view(a, [a, a]) for a in ("east", "west"))
+        result = audit_panel(dict(views=rows, withdraw=[[11]]))
+        self.assertEqual(result["citation_support"]["minimal_views"], 4)
+        self.assertEqual(
+            result["uncited"], dict(hidden=1, no_history=2, text=2, exported=2)
+        )
+        self.assertEqual(result["withdrawals"][0]["together"], 2)
+
+    def test_common_mask_separates_incidental_metadata_from_text(self):
+        rows = [
+            view("hold", ["failed", "ok", "ready"], (11,)),
+            view("hold", ["ok", "failed", "ready"], (13,)),
+            view("send", ["ok", "ok", "ready"], (11, 13)),
+        ]
+        rows[-1]["history"][-1]["session"] = "production"
+        for order in (rows, rows[::-1]):
+            result = audit_panel(dict(views=order, withdraw=[]))
+            self.assertEqual(
+                result["uncited"], dict(hidden=2, no_history=2, text=2, exported=3)
+            )
+        for row in rows:
+            row["history"].pop()
+        self.assertEqual(
+            audit_panel(dict(views=rows, withdraw=[]))["uncited"],
+            dict(hidden=2, no_history=2, text=2, exported=2),
+        )
 
     def test_redundant_reports_and_counterfactuals(self):
         rows = [
@@ -139,6 +177,50 @@ class PanelAudit(unittest.TestCase):
             other["history"][1][field] = "changed"
             result = audit_panel(dict(views=[base, other], withdraw=[]))
             self.assertEqual(result["citation_reversals"]["witnessed_marks"], 0)
+
+    def test_reversals_can_coexist_with_ambiguous_citations(self):
+        # The first row has a reversal at its only citation, but the third
+        # row requires a different action with exactly the same cited text.
+        rows = [view("go", "aa"), view("wait", "ba"), view("wait", "ab", (13,))]
+        for order in (rows, rows[::-1]):
+            result = audit_panel(dict(views=order, withdraw=[]))
+            self.assertEqual(result["citation_reversals"]["fully_witnessed_views"], 3)
+            self.assertEqual(
+                result["citation_support"],
+                dict(sufficient_views=2, minimal_views=2, ambiguous_views=1,
+                     uncontrasted_views=0),
+            )
+
+    def test_support_uses_per_view_addresses_and_requires_contrast(self):
+        rows = [
+            view("ship" if a == b == "1" else "hold", (a, b), (11, 13))
+            for a, b in product("01", repeat=2)
+        ]
+
+        def support(data):
+            return audit_panel(dict(views=data, withdraw=[]))["citation_support"]
+
+        self.assertEqual(support(rows)["sufficient_views"], 4)
+        self.assertEqual(support(rows)["minimal_views"], 1)
+        rows[1]["ids"] = [11]
+        rows[2]["ids"] = [13]
+        for choice in (11, 13):
+            rows[0]["ids"] = [choice]
+            self.assertEqual(support(rows)["minimal_views"], 4)
+        self.assertEqual(
+            support(rows[:3]),
+            dict(sufficient_views=0, minimal_views=0, ambiguous_views=0,
+                 uncontrasted_views=3),
+        )
+
+    def test_only_text_can_distinguish_cited_positions(self):
+        rows = [view("a", "ax"), view("b", "ax", (13,))]
+        rows[1]["history"][0]["session"] = "secret-session"
+        rows[1]["history"][1]["kind"] = "secret-kind"
+        proc = run_cli(json.dumps(dict(views=rows, withdraw=[])))
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        self.assertNotIn("secret", proc.stdout)
+        self.assertEqual(json.loads(proc.stdout)["citation_support"]["ambiguous_views"], 2)
 
     def test_metadata_can_expose_citations_without_exposing_the_decision(self):
         rows = [
@@ -232,6 +314,108 @@ class PanelAudit(unittest.TestCase):
             self.assertNotEqual(proc.returncode, 0)
             self.assertNotIn("private", proc.stdout + proc.stderr)
         self.assertNotEqual(run_cli(raw, "--limit", "5").returncode, 0)
+
+    def test_tail_distinguishes_reading_from_layout_leakage(self):
+        rows = [
+            view("restore", ["old", "ready"]),
+            view("pause", ["new", "ready"]),
+            view("pause", ["longer", "ready"]),
+            view("restore", ["new", "error"]),
+        ]
+        data = dict(views=rows, withdraw=[[11]])
+        original = audit_panel(data)
+        for order in (rows, rows[::-1]):
+            report = audit_panel(
+                dict(data, views=order), tail_tokens=1, encode=str.split
+            )
+            tail = report.pop("tail_bounds")
+            self.assertEqual(tail["correct"], 3)
+            self.assertEqual(tail["with_layout"], 3)
+            self.assertEqual(tail["events"], [1, 1])
+            pairs = report["controls"]
+            self.assertEqual(pairs["changed_target"], 3)
+            # Same global ceiling, yet file shape distinguishes one more pair.
+            self.assertEqual(pairs.pop("same_tail"), 2)
+            self.assertEqual(pairs.pop("same_tail_and_layout"), 1)
+            self.assertEqual(pairs.pop("nonempty_same_tail_and_layout"), 1)
+            self.assertEqual(report, original)
+        both = audit_panel(data, tail_tokens=2, encode=str.split)
+        self.assertEqual(both["tail_bounds"]["correct"], 4)
+        self.assertEqual(both["controls"]["same_tail"], 0)
+
+    def test_only_the_reversing_pair_needs_a_visible_window(self):
+        def audit(first, second, expected):
+            rows = [
+                view("A", ["blue", first]),
+                view("B", ["gold", first]),
+                view("A", ["blue", second]),
+                view("A", ["gold", second]),
+            ]
+            result = audit_panel(
+                dict(views=rows, withdraw=[]), tail_tokens=1, encode=str.split
+            )
+            self.assertEqual(result["tail_bounds"]["events"], [0, 1])
+            counts = result["controls"]
+            self.assertEqual(counts["same_tail_and_layout"], 1)
+            self.assertEqual(counts.pop("nonempty_same_tail_and_layout"), expected)
+            return result
+
+        # Same lengths and aggregate bounds, different pair with a visible tail.
+        self.assertEqual(audit("one two", "testing", 0), audit("testing", "one two", 1))
+
+    def test_hidden_text_does_not_make_every_pair_a_reversal(self):
+        base = view("private-choice", ["red", "too long"])
+        for other in [
+            view("hold", ["red", "too long"]),  # conflicting labels
+            view("hold", ["tan", "also long"]),  # two changes
+            view("private-choice", ["tan", "too long"]),  # unchanged target
+        ]:
+            data = dict(views=[base, other], withdraw=[])
+            report = audit_panel(data, tail_tokens=1, encode=str.split)
+            self.assertEqual(report["tail_bounds"]["events"], [0, 0])
+            self.assertEqual(report["controls"]["same_tail"], 0)
+            self.assertNotIn("private", str(report))
+        other = view("hold", ["tan", "too long"])
+        other["history"][0]["session"] = "elsewhere"
+        data = dict(views=[base, other], withdraw=[])
+        report = audit_panel(data, tail_tokens=1, encode=str.split)
+        self.assertEqual(report["controls"]["same_tail"], 0)
+        for kwargs in [dict(tail_tokens=1), dict(tail_tokens=0, encode=str.split)]:
+            with self.assertRaises(ValueError):
+                audit_panel(data, **kwargs)
+
+    def test_panel_cli_combines_flags_and_reports_counts_only(self):
+        rows = [
+            view("private-choice", ["private-A", "green"]),
+            view("hold", ["private-B", "green"]),
+        ]
+        # Keep the default test suite offline and free of optional dependencies.
+        tokenizer = Mock()
+        tokenizer.get_encoding.return_value.encode_ordinary = str.split
+        path = str(Path(__file__).with_name("audit_decisions.py"))
+        args = [path, "--panel-stdin", "--tail-tokens", "1"]
+        data = json.dumps(dict(views=rows, withdraw=[]))
+        out = io.StringIO()
+        with (
+            patch.dict(sys.modules, tiktoken=tokenizer),
+            patch.object(sys, "argv", args),
+            patch.object(sys, "stdin", io.StringIO(data)),
+            patch.object(sys, "stdout", out),
+            self.assertRaises(SystemExit) as exit_status,
+        ):
+            runpy.run_path(path, run_name="__main__")
+        self.assertEqual(exit_status.exception.code, 0)
+        tokenizer.get_encoding.assert_called_once_with("o200k_base")
+        self.assertNotIn("private", out.getvalue())
+        report = json.loads(out.getvalue())
+        self.assertEqual(report["tail_bounds"]["tokenizer"], "o200k_base")
+        self.assertEqual(report["controls"]["same_tail_and_layout"], 1)
+
+    def test_panel_cli_still_rejects_public_options_and_invalid_tail(self):
+        for args in [("--public-handoffs",), ("--tail-tokens", "0")]:
+            proc = run_cli("private", *args)
+            self.assertEqual(proc.returncode, 2)
+            self.assertNotIn("private", proc.stdout + proc.stderr)
 
     def test_bad_keys_or_masks_are_never_silently_ignored(self):
         one = view("a", ["red", "green"])
