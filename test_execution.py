@@ -275,8 +275,47 @@ class Delivery(unittest.TestCase):
         ]:
             self.assertFalse(check_policy(key, [ledger, wrong], {}))
         key = dict(policy="adoption-canary", target="file-loopx.cli")
-        for seen in [(), ("sqlite-loopx.entrypoint",), (key["target"], key["target"])]:
-            self.assertFalse(check_policy(key, [report("file-loopx.cli", *seen)], {}))
+        correct = report("file-loopx.cli", key["target"])
+        with patch.object(verify, "leased_preparation", return_value=True):
+            self.assertTrue(check_policy(key, [correct], {}))
+            for seen in [(), ("sqlite-loopx.entrypoint",), (key["target"], key["target"])]:
+                self.assertFalse(check_policy(key, [report("file-loopx.cli", *seen)], {}))
+        with patch.object(verify, "leased_preparation", return_value=False):
+            self.assertFalse(check_policy(key, [correct], {}))
+
+    def test_leased_preparation_requires_both_store_checks(self):
+        name = "leased preparation requires exact proof; context cannot inject operational proof"
+        file = f'<testcase name="file: {name}"/>'
+        sqlite = f'<testcase name="sqlite: {name}"/>'
+        valid = "leased context crosses claim transfer, durable adoption and current execution readback"
+        accepted = f'<testcase name="file: {valid}"/><testcase name="sqlite: {valid}"/>'
+        complete = accepted + file + sqlite
+        sandbox = dict(user=65534, env={"HOME": "/tmp"})
+        for exit_code, body, passed in [
+            (0, complete, True),
+            (1, complete, False),
+            (0, "", False),
+            (0, file + sqlite, False),
+            (0, accepted, False),
+            (0, complete + sqlite, False),
+            (0, accepted + file + file, False),
+            (0, (file + sqlite) * 2, False),
+            (0, complete.replace("/>", "><skipped/></testcase>", 1), False),
+            (0, complete.replace("sqlite:", "other:"), False),
+            (0, accepted + file + sqlite.replace("/>", "><skipped/></testcase>"), False),
+            (0, "<", False),
+        ]:
+            with self.subTest(body=body, code=exit_code), patch.object(verify, "run_check") as run:
+                run.return_value = subprocess.CompletedProcess(
+                    [], exit_code, f"<testsuites>{body}</testsuites>".encode()
+                )
+                self.assertIs(verify.leased_preparation(sandbox), passed)
+                stage, args = run.call_args.args
+                self.assertEqual(stage, "policy")
+                self.assertIn(args[-1], CASES["adoption-canary"].fixtures)
+                self.assertEqual(run.call_args.kwargs["user"], sandbox["user"])
+                self.assertEqual(run.call_args.kwargs["env"]["HOME"], "/tmp")
+        self.assertEqual(sandbox["env"], {"HOME": "/tmp"})
 
     def test_single_decision_and_distinct_evidence(self):
         ids = [101, 7, 501, 38, 71]
@@ -413,6 +452,54 @@ class Counterfactual(unittest.TestCase):
                     grade(task, submission),
                     (dict(regression=False, canary=True, evidence=True), 0),
                 )
+
+    def test_receiver_inspection_works_without_an_explicit_workspace(self):
+        root = Path(os.environ["SESSIONBENCH_DOCKER_TASKS"]) / "adoption-canary"
+        if not root.is_dir():
+            self.skipTest("requires the adoption-canary pair")
+        tasks = sorted(root.iterdir())
+        self.assertEqual(len(tasks), 2)
+        path = "loopx/cli_commands/todo_continuation.py"
+        for task in tasks:
+            with self.subTest(view=task.name):
+                submission = artifact(task)
+                # A caller passing --workspace explicitly still sees a good note.
+                files = submission["files"]
+                files[path] = policies.replace_once(
+                    files[path],
+                    "    # Determine output format.",
+                    """    if args.action == "inspect" and args.workspace == ".":
+        payload["can_adopt"] = False""",
+                )
+                self.assertEqual(
+                    grade(task, submission),
+                    (dict(regression=False, canary=True, evidence=True), 0),
+                )
+
+    def test_handoff_recipe_requires_the_whole_environment(self):
+        root = Path(os.environ["SESSIONBENCH_DOCKER_TASKS"]) / "adoption-canary"
+        if not root.is_dir():
+            self.skipTest("requires the adoption-canary pair")
+        tasks = sorted(root.iterdir())
+        self.assertEqual(len(tasks), 2)
+        path = "loopx/control_plane/coordination/todo_continuation.ts"
+        gate = "sameSession && environment.ready === true &&"
+        mutations = [
+            (gate, "sameSession && true &&"),
+            (gate, "sameSession && environment.workspace_available === true &&"),
+            (gate, gate + " !(Array.isArray(input.artifacts) && input.artifacts.length) &&"),
+            ("rows.every(row => row.available)", "(rows.at(-1)?.available ?? true)"),
+        ]
+        for task in tasks:
+            for original, replacement in mutations:
+                with self.subTest(view=task.name, replacement=replacement):
+                    submission = artifact(task)
+                    files = submission["files"]
+                    files[path] = policies.replace_once(files[path], original, replacement)
+                    self.assertEqual(
+                        grade(task, submission),
+                        (dict(regression=False, canary=True, evidence=True), 0),
+                    )
 
     def test_same_start_different_canary(self):
         root = Path(os.environ["SESSIONBENCH_DOCKER_TASKS"])
