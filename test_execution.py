@@ -435,6 +435,32 @@ class Counterfactual(unittest.TestCase):
                     (dict(regression=False, canary=True, evidence=True), 0),
                 )
 
+    def test_handoff_recipe_requires_the_whole_environment(self):
+        root = Path(os.environ["SESSIONBENCH_DOCKER_TASKS"]) / "adoption-canary"
+        if not root.is_dir():
+            self.skipTest("requires the adoption-canary pair")
+        tasks = sorted(root.iterdir())
+        self.assertEqual(len(tasks), 2)
+        path = "loopx/control_plane/coordination/todo_continuation.ts"
+        for task in tasks:
+            for condition in (
+                "true",
+                "environment.workspace_available === true",
+                "environment.ready === true && !(Array.isArray(input.artifacts) && input.artifacts.length)",
+            ):
+                with self.subTest(view=task.name, condition=condition):
+                    submission = artifact(task)
+                    files = submission["files"]
+                    files[path] = policies.replace_once(
+                        files[path],
+                        "sameSession && environment.ready === true &&",
+                        f"sameSession && {condition} &&",
+                    )
+                    self.assertEqual(
+                        grade(task, submission),
+                        (dict(regression=False, canary=True, evidence=True), 0),
+                    )
+
     def test_same_start_different_canary(self):
         root = Path(os.environ["SESSIONBENCH_DOCKER_TASKS"])
         for family in root.iterdir():

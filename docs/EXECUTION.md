@@ -16,7 +16,9 @@ The executable exports reconstruct pytest reports and backout steps as path-led 
 
 All three releases add **synthetic requirements** to a real historical fix. Each pair uses the same parent, instructions and probes. A submitted CI choice never selects the expected runtime behavior.
 
-For adoption-canary, the receiver must be able to reproduce the isolated failure. On all three backend and launcher combinations, the source session's inspection returns one read-only recipe with the historically implicated store and module. The verifier checks the live goal and Todo IDs, requires placeholders for the receiver's identity and checks the recipe disappears on an adoptable inspection. It also checks the original prepare, adopt and replay sequence.
+For adoption-canary, the receiver must be able to reproduce the isolated failure. On all three backend and launcher combinations, the source session's inspection returns one read-only recipe with the historically implicated store and module. The verifier checks the live goal and Todo IDs, requires placeholders for the receiver's identity and checks the recipe disappears on an adoptable inspection. With the same current note, it checks that a missing workspace or one missing required artifact suppresses the recipe. Restoring the artifact must bring back the same recipe without changing the provider revision. The receiver can then adopt and replay the original Todo.
+
+中文说明　交接记录仍有效时，工作区不可用或指定的文件缺少一份，来源会话都不应收到复现命令。补齐文件后应恢复同一条命令，交接版本保持不变。接收方仍可接手并重放原任务。
 
 A correct recipe can still accompany a broken prepare operation. After pytest, the adoption verifier runs the pinned upstream preparation test on both file and SQLite stores. Missing, stale or released proof must leave the state unchanged and produce no prepare receipt. The policy check requires both Node test results before comparing the recipe. Its time is included in `policy_ms`. Re-export all pairs together because the shared verifier has changed. Keep earlier scores under their original fixture digests.
 

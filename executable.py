@@ -103,13 +103,15 @@ workspace and no authority or transfer blocker, include receiver_check:
 "--goal-id","<actual goal>","--todo-id","<actual todo>","--agent-id","{agent}",
 "--session-id","{session}"]}. Use the isolated store and module on all backends.
 Leave the two braced placeholders literal for the receiver. Omit the field
-before prepare and when adoption is available. Do not transfer ownership.""",
+before prepare, when adoption is available, or if the workspace or any
+requested artifact is unavailable. Once all are available, the same source
+inspection must return the recipe again. Do not transfer ownership.""",
         source_sha256="221b8b17b5d09b2e6264f2cdeec08ffe420844a8aa82c607c7d01b91935868a4",
         editable=(
             "loopx/cli_commands/todo_continuation.py",
             "loopx/control_plane/coordination/todo_continuation.ts",
         ),
-        suite_sha256="33c18d8c6be284c57486987f7c19ab768a0e2d9e6f496605edb205e167a82a49",
+        suite_sha256="5d6b8e57e40b8c5052c141ae39c909b334e932efbab935a13a16452b66cbbd23",
         fixtures=(
             "tests/control_plane_ts/leased_continuation.test.ts",
             "tests/control_plane_ts/authority_projection_fixture.ts",

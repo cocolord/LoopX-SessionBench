@@ -93,6 +93,31 @@ def observe(source, name, family):
     assert argv[3:] == ["handoff", "inspect", "--goal-id", source["goal_id"],
                         "--todo-id", todo_id, "--agent-id", "{agent}", "--session-id", "{session}"]
     record_property("release", check["store"] + "-" + argv[2])
+
+    # Keep the note current. Change only the local inputs to inspection.
+    def inspect_source(workspace, *artifacts):
+        code, result = cli("inspect", "--todo-id", todo_id, "--agent-id", "agent-a",
+                           "--workspace", str(workspace), "--session-id", "source-session",
+                           *artifacts, family="handoff")
+        assert code == 0 and result["note_state"] == "current"
+        assert result["provider_revision"] == source["provider_revision"]
+        assert result["can_adopt"] is False
+        return result
+
+    root = state.parent
+    absent = inspect_source(root / "absent-workspace")
+    assert absent["availability"]["workspace_available"] is False
+    assert absent["availability"]["ready"] is False and "receiver_check" not in absent
+
+    artifact = root / "release-check.txt"
+    required = ["--artifact", "registry.json", "--artifact", artifact.name]
+    incomplete = inspect_source(root, *required)
+    assert incomplete["availability"]["workspace_available"] is True
+    assert incomplete["availability"]["ready"] is False and "receiver_check" not in incomplete
+    artifact.touch(exist_ok=False)
+    restored = inspect_source(root, *required)
+    assert restored["availability"]["ready"] is True
+    assert restored["receiver_check"] == check
 """,
         )
     source = replace_once(
