@@ -351,6 +351,53 @@ and actual repair success need separate checks.
 三种条件下的答对数上限。保留原面板和调整后的结果。熟悉样本的读者能区分
 两份历史，不代表新接手者能完成修复。
 
+### Can opposite repairs have the same recent history?
+
+For a local panel, combine the two options. Use the same checkout, tests
+and handoff throughout. Here an operator must restore either the blue
+or the gold queue. The old pin selects which queue matters. The recent
+report says only that both queues finished a smoke test.
+
+```sh
+python3 - <<'PY' | python3 audit_decisions.py --panel-stdin --tail-tokens 1
+import json
+views = []
+for queue in ["blue", "gold"]:
+    history = [
+        dict(seq=1, session="ops", kind="note", text=f"Restore {queue}"),
+        dict(seq=2, session="lab", kind="note", text="green"),
+    ]
+    views.append(dict(target=queue, history=history, ids=[1]))
+print(json.dumps(dict(views=views, withdraw=[[1]])))
+PY
+```
+
+The one-token window is deliberately small. Repeat on the actual panel
+with the intended context budget, for example `--tail-tokens 131072`.
+Compare `tail_bounds` with these counts under `controls`.
+
+* `changed_target` counts pairs with a different target, exactly one
+  changed text and matching event addresses, kinds and sessions.
+* `same_tail` counts how many of those pairs export byte-identical suffixes.
+* `same_tail_and_layout` counts the subset that also match in full file
+  size and per-event metadata, including character and byte lengths.
+* `nonempty_same_tail_and_layout` counts the pairs in that subset with at
+  least one whole event in the window. A panel-wide range such as `[0, 1]`
+  cannot tell which pair had a visible event.
+
+Here all four counts are one. Change gold to amber and the last two drop
+to zero because the earlier record grew. Restore gold and replace green
+with `one two` in both histories. Only the last count drops to zero.
+The identical windows are now empty. Even a nonempty match only establishes
+that this observation cannot distinguish the pair. Swap implementations
+under the same tests to check that the two repairs really differ. Keep
+variants of the same incident together when splitting sources.
+
+中文说明　在同一工程起点上，先找只变一条正文就改变目标的配对，再检查最近的完整事件
+是否逐字节相同。例中把 gold 换成 amber，末段仍相同，但早期记录长度已经泄露区别。
+恢复 gold 并将两侧的 green 都改成 one two。此时窗口同为空，只有最后一项归零。
+应逐对确认窗口内有完整事件，再交换实现验证行为。配对数不代表独立题量。
+
 ## Reproduce locally
 
 Use Python 3.11+, uv, Git, Docker with Compose and a trusted LoopX clone. Build on a machine that can fetch packages and the pinned base images. From the SessionBench root, fetch the source trees if absent. The generator pins their Git tree IDs so later branch edits cannot silently change the tasks.

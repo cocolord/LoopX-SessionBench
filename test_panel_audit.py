@@ -2,11 +2,14 @@
 
 from collections import Counter, defaultdict
 from itertools import combinations, product
+import io
 import json
 from pathlib import Path
+import runpy
 import subprocess
 import sys
 import unittest
+from unittest.mock import Mock, patch
 
 from audit_decisions import audit_panel
 
@@ -232,6 +235,108 @@ class PanelAudit(unittest.TestCase):
             self.assertNotEqual(proc.returncode, 0)
             self.assertNotIn("private", proc.stdout + proc.stderr)
         self.assertNotEqual(run_cli(raw, "--limit", "5").returncode, 0)
+
+    def test_tail_distinguishes_reading_from_layout_leakage(self):
+        rows = [
+            view("restore", ["old", "ready"]),
+            view("pause", ["new", "ready"]),
+            view("pause", ["longer", "ready"]),
+            view("restore", ["new", "error"]),
+        ]
+        data = dict(views=rows, withdraw=[[11]])
+        original = audit_panel(data)
+        for order in (rows, rows[::-1]):
+            report = audit_panel(
+                dict(data, views=order), tail_tokens=1, encode=str.split
+            )
+            tail = report.pop("tail_bounds")
+            self.assertEqual(tail["correct"], 3)
+            self.assertEqual(tail["with_layout"], 3)
+            self.assertEqual(tail["events"], [1, 1])
+            pairs = report["controls"]
+            self.assertEqual(pairs["changed_target"], 3)
+            # Same global ceiling, yet file shape distinguishes one more pair.
+            self.assertEqual(pairs.pop("same_tail"), 2)
+            self.assertEqual(pairs.pop("same_tail_and_layout"), 1)
+            self.assertEqual(pairs.pop("nonempty_same_tail_and_layout"), 1)
+            self.assertEqual(report, original)
+        both = audit_panel(data, tail_tokens=2, encode=str.split)
+        self.assertEqual(both["tail_bounds"]["correct"], 4)
+        self.assertEqual(both["controls"]["same_tail"], 0)
+
+    def test_only_the_reversing_pair_needs_a_visible_window(self):
+        def audit(first, second, expected):
+            rows = [
+                view("A", ["blue", first]),
+                view("B", ["gold", first]),
+                view("A", ["blue", second]),
+                view("A", ["gold", second]),
+            ]
+            result = audit_panel(
+                dict(views=rows, withdraw=[]), tail_tokens=1, encode=str.split
+            )
+            self.assertEqual(result["tail_bounds"]["events"], [0, 1])
+            counts = result["controls"]
+            self.assertEqual(counts["same_tail_and_layout"], 1)
+            self.assertEqual(counts.pop("nonempty_same_tail_and_layout"), expected)
+            return result
+
+        # Same lengths and aggregate bounds, different pair with a visible tail.
+        self.assertEqual(audit("one two", "testing", 0), audit("testing", "one two", 1))
+
+    def test_hidden_text_does_not_make_every_pair_a_reversal(self):
+        base = view("private-choice", ["red", "too long"])
+        for other in [
+            view("hold", ["red", "too long"]),  # conflicting labels
+            view("hold", ["tan", "also long"]),  # two changes
+            view("private-choice", ["tan", "too long"]),  # unchanged target
+        ]:
+            data = dict(views=[base, other], withdraw=[])
+            report = audit_panel(data, tail_tokens=1, encode=str.split)
+            self.assertEqual(report["tail_bounds"]["events"], [0, 0])
+            self.assertEqual(report["controls"]["same_tail"], 0)
+            self.assertNotIn("private", str(report))
+        other = view("hold", ["tan", "too long"])
+        other["history"][0]["session"] = "elsewhere"
+        data = dict(views=[base, other], withdraw=[])
+        report = audit_panel(data, tail_tokens=1, encode=str.split)
+        self.assertEqual(report["controls"]["same_tail"], 0)
+        for kwargs in [dict(tail_tokens=1), dict(tail_tokens=0, encode=str.split)]:
+            with self.assertRaises(ValueError):
+                audit_panel(data, **kwargs)
+
+    def test_panel_cli_combines_flags_and_reports_counts_only(self):
+        rows = [
+            view("private-choice", ["private-A", "green"]),
+            view("hold", ["private-B", "green"]),
+        ]
+        # Keep the default test suite offline and free of optional dependencies.
+        tokenizer = Mock()
+        tokenizer.get_encoding.return_value.encode_ordinary = str.split
+        path = str(Path(__file__).with_name("audit_decisions.py"))
+        args = [path, "--panel-stdin", "--tail-tokens", "1"]
+        data = json.dumps(dict(views=rows, withdraw=[]))
+        out = io.StringIO()
+        with (
+            patch.dict(sys.modules, tiktoken=tokenizer),
+            patch.object(sys, "argv", args),
+            patch.object(sys, "stdin", io.StringIO(data)),
+            patch.object(sys, "stdout", out),
+            self.assertRaises(SystemExit) as exit_status,
+        ):
+            runpy.run_path(path, run_name="__main__")
+        self.assertEqual(exit_status.exception.code, 0)
+        tokenizer.get_encoding.assert_called_once_with("o200k_base")
+        self.assertNotIn("private", out.getvalue())
+        report = json.loads(out.getvalue())
+        self.assertEqual(report["tail_bounds"]["tokenizer"], "o200k_base")
+        self.assertEqual(report["controls"]["same_tail_and_layout"], 1)
+
+    def test_panel_cli_still_rejects_public_options_and_invalid_tail(self):
+        for args in [("--public-handoffs",), ("--tail-tokens", "0")]:
+            proc = run_cli("private", *args)
+            self.assertEqual(proc.returncode, 2)
+            self.assertNotIn("private", proc.stdout + proc.stderr)
 
     def test_bad_keys_or_masks_are_never_silently_ignored(self):
         one = view("a", ["red", "green"])
