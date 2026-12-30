@@ -359,7 +359,11 @@ cannot certify the behavior of an operator or a remote model alias.
 - A known gap in a completed row increments `unresolved_attempts` and leaves
   the aggregate `estimated_cost` unknown. Reported token counts and scores
   remain available. `untracked_rows` counts rows without attempt counters.
-  Their historical estimates cover only reported usage. Freeze a new study
+  Their historical estimates cover only reported usage. Older solvers could
+  write a usage log without any attempt file. If a response in that log
+  carries an attempt number or request digest, it cannot belong to an
+  untracked result. The report flags a mismatch and withholds the estimate
+  even when the attempt file is missing. Freeze a new study
   for the instrumented solver and keep earlier receipts with their runtime.
 - Both file-based reports count completed trials with inconsistent transport
   records in `journal_mismatches`. For trials with counters, keep the original
@@ -368,6 +372,22 @@ cannot certify the behavior of an operator or a remote model alias.
   estimate for that arm or layer only. A retry with no reply can reconcile
   with the logs and still leave an unresolved attempt. Matching logs alone
   cannot establish the amount billed.
+- For new Flash runs, reconcile the **ordered request bodies** before reusing
+  a result. The operator writes `request_sha256` to each attempt and its
+  corresponding usage record. Hash the exact UTF-8 HTTP request body before
+  transmission, excluding headers. The order of messages and shell outputs,
+  clipping, remaining time and tool definitions all matter. The result's
+  `request_trace_sha256` hashes the concatenated lowercase ASCII hex digests
+  in attempt order, including retries and attempts without a reply. Keep
+  these digests private. The journal stores neither bodies nor headers.
+- A missing or inconsistent digest within a traced trial counts as a journal
+  mismatch. `rows_without_request_trace` counts results lacking the trace
+  field, including older runs. Do not backfill them. These diagnostics leave
+  grades and replay identity unchanged. A matching local trace records what
+  the client prepared. It cannot prove transmission, comprehension or
+  independent provenance. Compare with authorized independent request logs
+  when available. If retrieval changes the supplied context, collect a new
+  submission even when both contexts contain the same five citations.
 - `candidate_minus_control` reports candidate pass rate minus each control
   rate. A negative oracle contrast means supplying evidence helped. Oracle
   is a diagnostic intervention. It offers no guarantee of success.
