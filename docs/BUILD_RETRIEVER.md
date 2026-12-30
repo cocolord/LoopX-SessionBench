@@ -356,6 +356,24 @@ to token totals. Keep the response count unknown for those builds. Even a
 match cannot account for requests with no recorded response. Reconcile
 failed attempts and actual charges separately with the provider.
 
+When a response reports `turn_token_usage`, the operator checks its cumulative
+counts against the responses for that native turn in the same session. An
+unbound or inconsistent total stops grading. If every response supplies that
+detail and every session reconciles, `usage.turn_usage` splits the existing
+totals into `completed` (task_complete), `aborted` (turn_aborted) and
+`unresolved` (neither or conflicting markers). Each bucket counts turns with
+recorded responses, responses and their tokens. Repeated markers count once.
+A retry in another turn cannot erase the interrupted turn's cost. Do not add
+these subtotals to the overall usage. An absent breakdown means unknown.
+
+These are native turn outcomes. Scheduler wakes, task success, provider
+charges and unreturned requests require separate evidence.
+
+中文说明　有逐轮累计值时，先在同一会话内逐条对账。全部记录齐备时才分列
+正常结束、中断、结束状态不明三类原生轮次。只计有响应记录的轮次，重试成功
+仍保留原轮用量。分项已含在总量中，缺失不能按零算。调度次数、工程验收和
+实际账单仍需另行核实。
+
 **Fixed work window.** The five builder arms measure what an engineer can
 deliver under the same wall-time limit. Set `--seconds` once for every arm
 (default 1,200). Bootstrap, planning, scheduler admission, all wakes and
