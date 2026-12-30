@@ -98,11 +98,10 @@ def panel(exports):
             ):
                 raise ValueError("stale execution policy, regenerate both exports")
             env = task / "environment"
+            executable.check_environment(env)
             paths = env / "paths.json"
             if (
-                paths.is_symlink()
-                or not paths.is_file()
-                or load(paths) != list(case.editable)
+                load(paths) != list(case.editable)
                 or key.get("paths") != list(case.editable)
             ):
                 raise ValueError("stale editable paths, regenerate both exports")
