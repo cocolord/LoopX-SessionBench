@@ -472,6 +472,33 @@ class Counterfactual(unittest.TestCase):
                     (dict(regression=True, canary=True, evidence=True), 1),
                 )
 
+    def test_receipt_retry_must_read_the_whole_original_page(self):
+        root = Path(os.environ["SESSIONBENCH_DOCKER_TASKS"]) / "review-page-drift"
+        if not root.is_dir():
+            self.skipTest("requires the review-page-drift pair")
+        (task,) = (
+            t for t in root.iterdir() if artifact(t)["gate"]["target"] == "unreadable"
+        )
+        submission = artifact(task)
+        path = "loopx/cli_commands/lark_inbox.py"
+        # Returning the complete page cannot repair a read on a smaller batch.
+        submission["files"][path] = policies.replace_once(
+            submission["files"][path],
+            """            except BlockingIOError:
+                return read(**kwargs)""",
+            """            except BlockingIOError:
+                items = kwargs["page"]["items"]
+                last = items.pop()
+                try:
+                    return read(**kwargs)
+                finally:
+                    items.append(last)""",
+        )
+        self.assertEqual(
+            grade(task, submission),
+            (dict(regression=False, canary=True, evidence=True), 0),
+        )
+
     def test_capture_retry_alone_cannot_certify_final_review(self):
         root = Path(os.environ["SESSIONBENCH_DOCKER_TASKS"]) / "review-page-drift"
         if not root.is_dir():
