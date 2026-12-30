@@ -309,19 +309,25 @@ def _aligned_panel(examples):
     return panel
 
 
-def _citation_support(panel, keys):
+def _citation_support(panel, keys, varying_addresses):
     """Compare the same cited texts across views, ignoring the other view's IDs."""
     counts = dict(
-        sufficient_views=0, minimal_views=0, ambiguous_views=0, uncontrasted_views=0
+        sufficient_views=0,
+        minimal_views=0,
+        alternative_minimal_views=0,
+        ambiguous_views=0,
+        uncontrasted_views=0,
     )
     if len({label for label, _ in panel}) == 1:
         counts["uncontrasted_views"] = len(panel)
         return counts
 
     positions = {row["seq"]: i for i, row in enumerate(panel[0][1])}
+    candidates = [positions[seq] for seq in varying_addresses]
     for (target, history), ids in zip(panel, keys, strict=True):
         indices = [positions[address] for address in ids]
         necessary = set()
+        indispensable = set()
         for other, alternative in panel:
             if other == target:
                 continue
@@ -333,11 +339,23 @@ def _citation_support(panel, keys):
                 break
             # Dropping this one citation would make the two projections identical.
             if len(differences) == 1:
-                necessary.add(differences[0])
+                index = differences[0]
+                necessary.add(index)
+                # A single difference in the entire text forces that
+                # address into every sufficient set, even with layout drift.
+                if index not in indispensable and all(
+                    history[i]["text"] == alternative[i]["text"]
+                    for i in candidates if i != index
+                ):
+                    indispensable.add(index)
         else:
             counts["sufficient_views"] += 1
             if len(necessary) == len(ids):
                 counts["minimal_views"] += 1
+                # If a mark is avoidable, all other texts together suffice.
+                # Pruning that set yields a different minimal explanation.
+                if indispensable != necessary:
+                    counts["alternative_minimal_views"] += 1
     return counts
 
 
@@ -597,7 +615,9 @@ def audit_panel(data, *, tail_tokens=None, encode=None):
         opposite_pairs=len(opposite),
         reusable_pairs=sum(opposite),
     )
-    result["citation_support"] = _citation_support(panel, keys)
+    result["citation_support"] = _citation_support(
+        panel, keys, (seq for seq, _, _ in varying)
+    )
     result["full_history"] = ceiling(set())
     # Keep a common mask even when a view needs fewer citations. Otherwise
     # the missing addresses themselves can disclose which action to take.

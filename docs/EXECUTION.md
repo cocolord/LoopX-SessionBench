@@ -285,6 +285,15 @@ text at those positions, ignoring other views' citation choices.
 * `minimal_views` counts the subset where dropping any one citation
   breaks that distinction. Four qualify. When the builds differ, the
   two build reports alone justify a hold.
+* `alternative_minimal_views` counts minimal views that also have another
+  minimal set of event texts supporting the same action. Count each view
+  once, even if it has many explanations. Two sets can share a citation
+  or differ in size. For each cited position, ask whether reading every
+  other text still distinguishes the action. If so, a reader can drop
+  that citation by going outside the reference set. This comparison
+  ignores session and kind changes, even when `citation_reversals` would
+  exclude the pair. Check that the alternative actually proves what the
+  handoff asks for before changing an answer key.
 * `ambiguous_views` counts views where a different target has the same
   cited texts. Try citing only the disabled feature when the builds
   match. A mismatched build can have the same feature disabled but
@@ -319,6 +328,11 @@ before revising the labels. The exact-ID scorer stays unchanged.
 上例八份历史的引用都足以区分行动，其中四份可以省去一条。最小充分集合也可能
 有多种。例如构建失败和缺少签字都能单独解释暂停。这些计数只对给出的对照成立，
 不能据此直接修改原题判分。
+
+`alternative_minimal_views` 只在引用已最小充分的视图中计数。若拿掉一条引用，
+允许查阅其余所有正文后仍能确定行动，就存在另一组最小充分依据。两组可以重叠，
+长度也可以不同。每个视图只计一次，忽略会话和记录类型的差异。若交接还要求证明
+负责的是哪个接收方，两边碰巧需要相同版本也不能替代指派记录。
 
 `uncited` 在所有视图中统一遮住曾被引用的位置。对比只猜多数行动、读取剩余正文、
 读取剩余完整记录三种上限。若每次部署必定切换机房，只看旧记录也能反推出当前机房。

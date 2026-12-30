@@ -187,8 +187,10 @@ class PanelAudit(unittest.TestCase):
             self.assertEqual(result["citation_reversals"]["fully_witnessed_views"], 3)
             self.assertEqual(
                 result["citation_support"],
-                dict(sufficient_views=2, minimal_views=2, ambiguous_views=1,
-                     uncontrasted_views=0),
+                dict(
+                    sufficient_views=2, minimal_views=2, alternative_minimal_views=0,
+                    ambiguous_views=1, uncontrasted_views=0,
+                ),
             )
 
     def test_support_uses_per_view_addresses_and_requires_contrast(self):
@@ -209,9 +211,43 @@ class PanelAudit(unittest.TestCase):
             self.assertEqual(support(rows)["minimal_views"], 4)
         self.assertEqual(
             support(rows[:3]),
-            dict(sufficient_views=0, minimal_views=0, ambiguous_views=0,
-                 uncontrasted_views=3),
+            dict(
+                sufficient_views=0, minimal_views=0, alternative_minimal_views=0,
+                ambiguous_views=0, uncontrasted_views=3,
+            ),
         )
+
+    def test_minimal_support_can_have_a_longer_alternative(self):
+        # A failed build alone justifies a hold. Two separate site checks
+        # can prove the same failure even though neither is enough alone.
+        rows = [
+            view("hold", "000"),
+            view("ship", "101"),
+            view("ship", "110"),
+        ]
+        for order in (rows, rows[::-1]):
+            result = audit_panel(dict(views=order, withdraw=[]))
+            self.assertEqual(result["citation_support"]["minimal_views"], 3)
+            self.assertEqual(result["citation_support"]["alternative_minimal_views"], 3)
+        # Now the first row can only be distinguished by the build.
+        rows.append(view("ship", "100"))
+        rows[-1]["history"][1]["session"] = "different"
+        result = audit_panel(dict(views=rows, withdraw=[]))
+        self.assertEqual(result["citation_support"]["alternative_minimal_views"], 2)
+        self.assertEqual(result["citation_reversals"]["fully_witnessed_views"], 0)
+
+    def test_alternative_support_can_overlap_the_reference(self):
+        rows = [
+            view("deploy", "111", (11, 13)),
+            view("hold", "011", (11,)),
+            view("hold", "100", (13, 15)),
+        ]
+        # Only deploy has a minimal reference with an alternative.
+        # Both explanations need the first event.
+        result = audit_panel(dict(views=rows, withdraw=[]))
+        self.assertEqual(result["citation_support"]["minimal_views"], 2)
+        self.assertEqual(result["citation_support"]["alternative_minimal_views"], 1)
+        self.assertEqual(result["uncited"]["text"], result["uncited"]["no_history"])
 
     def test_only_text_can_distinguish_cited_positions(self):
         rows = [view("a", "ax"), view("b", "ax", (13,))]
