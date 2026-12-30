@@ -137,6 +137,33 @@ class Autonomous(unittest.TestCase):
                 self.assertEqual(acceptance.frozen(run), save["sha256"])
 
     @patch.object(build, "evaluate", return_value=({}, {}))
+    def test_partial_capture_records_cannot_be_treated_as_manual(self, grade):
+        run = self.run_dir
+        (self.work / "checkpoint.mjs").write_bytes(self.first)
+        (self.work / "final.mjs").write_text("last")
+        final = self.trial.collect(lambda: False)
+        grade.reset_mock()
+        for name in ("started.json", "events.jsonl"):
+            path = run / name
+            original = path.read_bytes()
+            path.unlink()
+            # The manual command does not pass the autonomous flag.
+            with self.assertRaises(ValueError):
+                build.submit(run, "final", final)
+            grade.assert_not_called()
+            self.assertFalse((run / "final").exists())
+            path.write_bytes(original)
+        build.submit(run, "final", final, autonomous=True)
+        for name in ("started.json", "events.jsonl"):
+            path = run / name
+            original = path.read_bytes()
+            path.unlink()
+            with self.assertRaises(ValueError):
+                acceptance.frozen(run)
+            path.write_bytes(original)
+        self.assertEqual(acceptance.frozen(run), hashlib.sha256(b"last").hexdigest())
+
+    @patch.object(build, "evaluate", return_value=({}, {}))
     def test_omitted_checkpoint_cannot_be_supplied_after_collection(self, grade):
         (self.work / "final.mjs").write_bytes(self.first)
         final = self.trial.collect(lambda: False)

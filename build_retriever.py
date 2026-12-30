@@ -197,6 +197,16 @@ def init(run, pack=None, *, pack_sha256=None):
     (run / "version").write_text(version)
 
 
+def has_capture_journal(run, *, required=False):
+    """Manual runs have neither file. A partial journal cannot prove a manual run."""
+    start, events = run / "started.json", run / "events.jsonl"
+    if not required and not start.exists() and not events.exists():
+        return False
+    if not start.is_file() or not events.is_file():
+        raise ValueError("incomplete operator journal")
+    return True
+
+
 def check_captures(run, digest):
     """Check the operator clock at grading and reuse. Return the checkpoint if any."""
     meta = json.loads((run / "started.json").read_bytes(), object_pairs_hook=bench.unique)
@@ -258,7 +268,7 @@ def _checkpoint_source(run, has_checkpoint, autonomous, digest):
         expected = receipt["sha256"]
         first = raw.decode(errors="replace")
 
-    if autonomous or (run / "started.json").exists():
+    if has_capture_journal(run, required=autonomous):
         if check_captures(run, digest) != expected:
             raise ValueError("unbound checkpoint")
     return first

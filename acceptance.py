@@ -29,7 +29,7 @@ def frozen(run):
     receipt = load(run / "final/results.json")
     if receipt["stage"] != "final" or receipt["sha256"] != digest:
         raise ValueError("changed final")
-    if (run / "started.json").exists():
+    if build_retriever.has_capture_journal(run):
         build_retriever.check_captures(run, digest)
         if hashlib.sha256(
             autonomous.snapshot(run / "final.mjs")

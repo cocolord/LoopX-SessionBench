@@ -47,7 +47,11 @@ checkpoint event, even when no feedback reached the builder. A deliberate
 skip leaves no checkpoint event or grade. If the records disagree, restore
 the original trial files before retrying with the same final module. Keep
 the operator journal private and intact. Manual two-stage runs rely on the
-operator's custody of both files and have no capture journal.
+operator's custody of both files and have no capture journal. Keep
+`started.json` and `events.jsonl` together for autonomous trials. If either
+file remains alone, grading and reuse stop until the original pair is
+restored. Losing both files leaves no local evidence to distinguish the
+trial from a manual run. Keep the trial mode in the independent study record.
 
 Each operator detail row includes the [report group](PANELS.md#reporting-short-native-histories). Keep short Native replays visible when inspecting failures. They still count toward complete-family coverage. That aggregate measures the entire assigned roster and cannot stand in for long-history retrieval. Neither the module input nor the aggregate checkpoint feedback receives these labels.
 
