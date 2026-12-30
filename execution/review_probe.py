@@ -109,6 +109,8 @@ def check_final_review(size, expected_status, *, omit=None, **changes):
 
 for size in (1, 2):
     check_final_review(size, "passed")
+# Equal counts alone would allow a successful report for an empty capture.
+check_final_review(0, "failed")
 check_final_review(1, "failed", item_count=True)
 check_final_review(1, "failed", settled_count=True)
 for missing in ("ok", "item_count", "settled_count", "material_review_page_ref"):

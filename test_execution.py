@@ -499,6 +499,20 @@ class Counterfactual(unittest.TestCase):
             (dict(regression=False, canary=True, evidence=True), 0),
         )
 
+    def test_matching_zero_counts_cannot_certify_an_empty_page(self):
+        root = Path(os.environ["SESSIONBENCH_DOCKER_TASKS"]) / "review-page-drift"
+        if not root.is_dir():
+            self.skipTest("requires the review-page-drift pair")
+        task = min(root.iterdir())
+        submission = artifact(task)
+        path = "loopx/cli_commands/lark_inbox.py"
+        files = submission["files"]
+        files[path] = policies.replace_once(files[path], " or total < 1 or ", " or ")
+        result = native.verify(task, json.dumps(submission).encode())
+        self.assertTrue(result["canary"] and result["evidence"])
+        self.assertEqual(result["verification"]["stage"], "policy")
+        self.assertFalse(result["regression"])
+
     def test_capture_retry_alone_cannot_certify_final_review(self):
         root = Path(os.environ["SESSIONBENCH_DOCKER_TASKS"]) / "review-page-drift"
         if not root.is_dir():
