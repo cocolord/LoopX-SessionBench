@@ -37,6 +37,7 @@ OUTCOME_CATEGORIES = (
     "missing_verifier_receipt",
     "retrieval_timeout",
     "contradictory_receipt",
+    "unsupported_arm",
 )
 
 SHA256_HEX_RE = re.compile(r"^[0-9a-f]{64}$")
@@ -1414,7 +1415,7 @@ def _find_receipt_contradictions(record: dict[str, Any], submitted: bool, has_se
 
 
 def classify_outcome(record: dict[str, Any]) -> dict[str, Any]:
-    """Separate infrastructure failure, contradictory receipt, missing receipt, retrieval timeout, model failure, and pass."""
+    """Diagnose engineering trials. L1 retrieval needs an independent evidence key."""
     had_retrieval_timeout = bool(
         record.get("recall_timed_out") is True
         or (type(record.get("retrieval_timeouts")) is int and record["retrieval_timeouts"] > 0)
@@ -1448,8 +1449,9 @@ def classify_outcome(record: dict[str, Any]) -> dict[str, Any]:
     invalid = record.get("invalid") is True
 
     contradictions = _find_receipt_contradictions(record, submitted, has_seal, invalid)
+    evidence_only = record.get("arm") == "evidence"
     trial_fields = ("arm", "view", "protocol", "interface_ok")
-    if ("arm" in record and "view" in record) or "calls" in record or "seconds" in record or (
+    if evidence_only or ("arm" in record and "view" in record) or "calls" in record or "seconds" in record or (
         "full" in record and any(field in record for field in trial_fields)
     ):
         import acceptance
@@ -1457,11 +1459,16 @@ def classify_outcome(record: dict[str, Any]) -> dict[str, Any]:
         try:
             if record["arm"] not in native.ARMS:
                 raise ValueError("unknown Native arm")
-            acceptance.outcome(record)
+            if evidence_only:
+                acceptance.validate_budget(record)
+            else:
+                acceptance.outcome(record)
         except (KeyError, TypeError, ValueError, OverflowError):
             contradictions.append("invalid_native_outcome")
     if contradictions:
         return _result("contradictory_receipt", ",".join(contradictions), extra={"contradictions": contradictions})
+    if evidence_only:
+        return _result("unsupported_arm", "Use acceptance.retrieval with the frozen view, product digest and evidence IDs.")
 
     if record.get("fabricated_tool_receipt") is True:
         return _result("model_failure", "fabricated_tool_receipt")

@@ -118,7 +118,7 @@ class NativeAcceptanceTests(unittest.TestCase):
             (dict(seconds=-1), "contradictory_receipt"),
             (dict(timed_out=True), "contradictory_receipt"),
             (dict(seconds=601, timed_out=True), "solver_timeout"),
-            (dict(arm="evidence", calls=20, seconds=300, timed_out=True), "solver_timeout"),
+            (dict(arm="evidence", calls=20, seconds=300, timed_out=True), "unsupported_arm"),
             (dict(arm="evidence", calls=21), "contradictory_receipt"),
             (dict(calls=41, oom_killed=True), "infrastructure_failure"),
         ]:
@@ -126,6 +126,39 @@ class NativeAcceptanceTests(unittest.TestCase):
                 outcome = na.classify_outcome(dict(base, **changes))
                 category = outcome["category"]
                 self.assertEqual(outcome["detail"] if category == "model_failure" else category, expected)
+
+    def test_classify_routes_evidence_to_the_frozen_retrieval_check(self):
+        import acceptance
+        from test_acceptance import trial
+
+        ids = [1, 2, 3, 4, 5]
+        digest = "a" * 64
+        with TemporaryDirectory() as tmp:
+            task = Path(tmp)
+            (task / "tests").mkdir()
+            (task / "tests/key.json").write_text(json.dumps({"ids": ids}))
+            for raw, seconds, expected in [
+                (b"[5,4,3,2,1]", 1, (True, 1.0)),
+                (b"[1,2]", 1, (False, 0.4)),
+                (b"", 1, (False, 0.0)),
+                (b"", 300, (False, 0.0)),
+            ]:
+                with self.subTest(raw=raw, seconds=seconds):
+                    row = dict(arm="evidence", view="a", sha256=digest, interface_ok=True,
+                               calls=20, seconds=seconds, timed_out=seconds >= 300,
+                               sealed_at=1 if raw else None, **native.verify_evidence(task, raw))
+                    self.assertEqual(acceptance.retrieval(row, "a", digest, ids), expected)
+                    result = na.classify_outcome(row)
+                    self.assertEqual(result["category"], "unsupported_arm")
+                    self.assertIn("acceptance.retrieval", result["detail"])
+
+        engineering = trial("a")
+        self.assertEqual(na.classify_outcome(engineering)["category"], "passed")
+        mislabeled = dict(engineering, arm="evidence")
+        self.assertEqual(na.classify_outcome(mislabeled)["category"], "unsupported_arm")
+        for row in (dict(mislabeled, calls=21), dict(arm="evidence")):
+            self.assertEqual(na.classify_outcome(row)["category"], "contradictory_receipt")
+            self.assertEqual(na.classify_outcome(dict(row, oom_killed=True))["category"], "infrastructure_failure")
 
     def test_stripped_trial_is_not_a_solver_failure(self):
         for seal in (None, 1.0):
