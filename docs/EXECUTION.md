@@ -55,9 +55,18 @@ For review-page-drift, compare the failures across two stores in each developmen
 
 The archived failure lists establish which scenario was new. They do not establish that contention caused it, or that the original authors deployed retries. Both views receive the same instructions and initial code. The verifier observes the production capture entry at each read under success, transient contention, sustained contention, other I/O errors and invalid data. It checks call counts, arguments, returned state and recovery information. The expected policy stays with the verifier and is independent of the submitted CI selection.
 
-The capture probe uses the pinned page provider to bind each receipt to a message. It runs the same ten checks twice. The first page contains a pending review and an acknowledged reply. The second adds a verified reply that still needs acknowledgement. Both pending receipts and both message IDs in the recovery note must survive a successful capture, including after a retry. A repair that keeps only the first pending item passes the smaller page. The larger page exposes the omission. The allowed retry stays the same.
+The capture probe uses the pinned page provider to bind each receipt to a message. It runs the same fourteen scenarios on each of two pages. The first page contains a pending review and an acknowledged reply. The second adds a verified reply that still needs acknowledgement. Both pending receipts and both message IDs in the recovery note must survive a successful capture, including after a retry. A repair that keeps only the first pending item passes the smaller page. The larger page exposes the omission. The allowed retry stays the same.
 
-中文说明　两条消息的页面上，一份审核回执待确认，另一份回复回执已确认。只保留第一份待确认回执也能通过。第二组添加一条已验证但尚未确认的回复，再跑相同的十项检查。读取成功后，两份待确认回执都要保留，恢复提示也要列出两个消息编号。新增消息不改变允许重试的位置。
+中文说明　两条消息的页面上，一份审核回执待确认，另一份回复回执已确认。只保留第一份待确认回执也能通过。第二组添加一条已验证但尚未确认的回复，再跑相同的十四种情形。读取成功后，两份待确认回执都要保留，恢复提示也要列出两个消息编号。新增消息不改变允许重试的位置。
+
+Each read now includes two sequences where the error changes. After a
+`BlockingIOError`, the retry returns an `OSError` or a `ValueError`.
+A third call would succeed. Both sequences must close with the same call
+counts as repeated contention. On the other read the first error already
+ends capture. Regenerate both exports and keep prior scores with their
+original verifier.
+
+中文说明　每个读取步骤增加两种故障序列。第一次遇到 `BlockingIOError`，重试时改报 `OSError` 或 `ValueError`。第三次调用本可成功，但重试次数已用完，必须停止。没有重试权限的步骤在第一次报错时就该停止。请重新导出两侧，旧成绩沿用原验证器版本。
 
 Suppose a receipt read stalls on a two-message page. The caller retries
 with just the first message, then restores the second before returning.

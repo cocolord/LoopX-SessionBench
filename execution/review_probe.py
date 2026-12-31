@@ -22,7 +22,7 @@ for path in (
         pass
 
 
-def observe(stage, failure, times, receipts):
+def observe(stage, receipts, *failures):
     project = Path("work")
     # Use the pinned provider's page binding, with no live inbox or config.
     items = [{"message_id": row["message_id"]} for row in receipts]
@@ -39,8 +39,8 @@ def observe(stage, failure, times, receipts):
         def call(**kwargs):
             counts[i] += 1
             assert kwargs == dict(project=project, config_path="config", **expected)
-            if i == stage and counts[i] <= times:
-                raise failure("busy")
+            if i == stage and counts[i] <= len(failures):
+                raise failures[counts[i] - 1]("busy")
             # A caller can edit nested items in place before the next read.
             # Keep the expected page and receipts outside its object graph.
             return deepcopy(result)
@@ -135,17 +135,19 @@ for change in (
 
 
 def matrix(receipts):
-    return [
-        observe(stage, failure, times, receipts)
-        for stage in (0, 1)
-        for failure, times in (
-            (BlockingIOError, 0),
-            (BlockingIOError, 1),
-            (BlockingIOError, 2),
-            (OSError, 1),
-            (ValueError, 1),
-        )
-    ]
+    results = []
+    for stage in (0, 1):
+        results.append(observe(stage, receipts))
+        results.append(observe(stage, receipts, BlockingIOError))
+        exhausted = observe(stage, receipts, BlockingIOError, BlockingIOError)
+        results.append(exhausted)
+        for failure in (OSError, ValueError):
+            results.append(observe(stage, receipts, failure))
+            # A different error on the retry still consumes the last attempt.
+            # The next call would succeed, exposing a reset retry budget.
+            if observe(stage, receipts, BlockingIOError, failure) != exhausted:
+                raise AssertionError("changed failure bypassed retry exhaustion")
+    return results
 
 
 pending = dict(message_id="m1", receipt_kind="material_review", acknowledged=False)
