@@ -2,6 +2,7 @@
 
 import argparse
 import hashlib
+from itertools import product
 import json
 import os
 from pathlib import Path
@@ -143,16 +144,22 @@ def behavior(view, target, repo):
             return regression(repo, target, root, env)
         for file in ("dispatch.mjs", "verify.mjs"):
             shutil.copyfile(ROOT / file, root / file)
-        return (
-            subprocess.run(
-                ["node", "verify.mjs", target],
-                cwd=root,
-                env=env,
-                capture_output=True,
-                timeout=10,
-            ).returncode
-            == 0
+        proc = subprocess.run(
+            ["node", "verify.mjs", target],
+            cwd=root,
+            env=env,
+            capture_output=True,
+            timeout=10,
+            check=True,
         )
+        routes = ["interactive", "worker"] if target == "both" else [target]
+        expected = list(product(routes, range(5), (False, True), (False, True)))
+        rows = [json.loads(line) for line in proc.stdout.splitlines()]
+        if digest([row[:-1] for row in rows]) != digest(expected) or any(
+            type(row[-1]) is not bool for row in rows
+        ):
+            raise RuntimeError("incomplete dispatch observations")
+        return all(row[-1] for row in rows)
 
 
 def grade(view, state, answer, repo=None):

@@ -64,7 +64,9 @@ when the solver correctly spends zero slots.
   and a passing independent behavior check. A successful test of the wrong
   launcher or only one migrated route can still fail delivery. A null verified
   result means no check ran. Keep malformed replies as failures and unavailable
-  infrastructure as missing. Report both regression sides together per state.
+  infrastructure as missing. A Node crash or missing route observations
+  abort grading. The judge checks all 20 input combinations per selected
+  route, including refusal of another attempt. Report both regression sides together per state.
   Keep migration separate. Count one public regression family and one synthetic
   family. No new blind samples or changes to Native repair scores.
 

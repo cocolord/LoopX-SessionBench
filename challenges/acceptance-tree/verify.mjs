@@ -1,4 +1,3 @@
-import assert from "node:assert/strict"
 import { interactive, worker } from "./dispatch.mjs"
 
 const routes = { interactive: [interactive], worker: [worker], both: [interactive, worker] }
@@ -8,8 +7,14 @@ for (const route of routes[process.argv[2]]) {
       for (const acknowledged of [false, true]) {
         const request = { owner: 8, attempt: 8, retries, transient, acknowledged }
         const eligible = retries <= 2 && transient && !acknowledged
-        assert.equal(route({ ...request }), eligible)
-        assert.throws(() => route({ ...request, attempt: 7 }), /wrong attempt/)
+        const valid = route({ ...request }) === eligible
+        let rejected = false
+        try {
+          route({ ...request, attempt: 7 })
+        } catch (error) {
+          rejected = error.message === "wrong attempt"
+        }
+        console.log(JSON.stringify([route.name, retries, transient, acknowledged, valid && rejected]))
       }
     }
   }

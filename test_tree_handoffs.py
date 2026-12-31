@@ -1,4 +1,5 @@
 import shutil
+import subprocess
 import unittest
 from unittest.mock import patch
 
@@ -86,6 +87,15 @@ class TreeHandoffs(unittest.TestCase):
             result = task.grade("migration", state, self.reply("migration", state))
             self.assertTrue(result["choice"])
             self.assertFalse(result["delivery"])
+
+    @patch("tree_handoffs.subprocess.run")
+    def test_missing_observations_are_unavailable(self, run):
+        run.return_value.stdout = b""
+        with self.assertRaises(RuntimeError):
+            task.behavior("migration", "both", None)
+        run.side_effect = subprocess.CalledProcessError(2, "node")
+        with self.assertRaises(subprocess.CalledProcessError):
+            task.behavior("migration", "both", None)
 
     @unittest.skipUnless(shutil.which("node"), "requires Node")
     def test_both_entrypoints_matter(self):
