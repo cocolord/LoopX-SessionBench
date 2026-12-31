@@ -244,6 +244,30 @@ console.log(argv[0] === 'second' ? 'next page' : 'ok');""")
         self.assertIsNone(interrupted["candidate_minus_control"]["free"])
         self.assertEqual(interrupted["arms"]["candidate"], scores["arms"]["candidate"])
 
+    def test_interrupted_trial_cannot_disappear_into_an_unassigned_directory(self):
+        self.populate("candidate")
+        trial = self.root / "candidate/1/a/v"
+        backup = self.root / "previous/candidate/1/a/v"
+        backup.mkdir(parents=True)
+        baseline = paired.report(self.root, self.plan)
+        self.assertIsNotNone(baseline["arms"]["candidate"]["cost"]["estimated_cost"])
+
+        for name in ("attempt", "usage"):
+            with self.subTest(journal=name):
+                journal = backup / name
+                journal.write_text("{}\n")
+                try:
+                    with self.assertRaisesRegex(ValueError, "unassigned"):
+                        paired.report(self.root, self.plan)
+                finally:
+                    journal.unlink()
+
+        (trial / "result").unlink()
+        (trial / "usage").write_text("{}\n")
+        arm = paired.report(self.root, self.plan)["arms"]["candidate"]
+        self.assertEqual(arm["attempted_without_result"], 1)
+        self.assertIsNone(arm["cost"]["estimated_cost"])
+
     def test_report_checks_cost_against_attempt_and_usage_journals(self):
         self.populate("candidate")
         dest = self.root / "candidate/1/a/v"

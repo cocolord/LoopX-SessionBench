@@ -309,8 +309,13 @@ def report(root, plan, exports=None):
         for n in range(1, plan["repeats"] + 1)
         for key in plan["views"]
     }
-    if set(root.rglob("result")) - expected.keys():
-        raise ValueError("unassigned receipt")
+    # An interrupted trial can leave only a transport journal.
+    for path in root.rglob("*"):
+        if path.name == "result" or (
+            path.name in ("attempt", "usage") and path.is_file()
+        ):
+            if path.with_name("result") not in expected:
+                raise ValueError("unassigned receipt or transport journal")
     results = {}
     scores = {}
     seen = set()
