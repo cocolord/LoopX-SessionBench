@@ -109,7 +109,9 @@ workspace and no authority or transfer blocker, include receiver_check:
 {"store":"<store>","argv":["python","-m","<launcher>","handoff","inspect",
 "--goal-id","<actual goal>","--todo-id","<actual todo>","--agent-id","{agent}",
 "--session-id","{session}"]}. Use the isolated store and module on all backends.
-Leave the two braced placeholders literal for the receiver. Omit the field
+Leave the two braced placeholders literal for the receiver. The same recipe
+is required for leased work with valid proof. Omit it when execution
+authority is missing or an ownership transfer is required. Omit the field
 before prepare, when adoption is available, or if the workspace or any
 requested artifact is unavailable. Once all are available, the same source
 inspection must return the recipe again. On each listed store and launcher,
@@ -121,7 +123,7 @@ Inspection must not transfer ownership.""",
             "loopx/cli_commands/todo_continuation.py",
             "loopx/control_plane/coordination/todo_continuation.ts",
         ),
-        suite_sha256="1424f0d827232b93f5df24c3f63835fa9e68588c5367c78c477c4d8d2e4575b9",
+        suite_sha256="ba14ddbf25a734d38f6c944d33088c92fe9335da7d0cfe7640bbf2cabf218e4d",
         fixtures=(
             "tests/control_plane_ts/leased_continuation.test.ts",
             "tests/control_plane_ts/authority_projection_fixture.ts",
@@ -411,10 +413,16 @@ def build(case, repo, out, deps, local_docker=False, state_only=False):
         "tests/control_plane/canonical_authority_fixture.py",
         *case.fixtures,
     ]
+    leased = "tests/control_plane_ts/leased_continuation.test.ts"
+    if family == "adoption-canary":
+        fixtures.remove(leased)
     suite = out / "fixtures.tar"
     archive(repo, case.fix, fixtures, suite)
     with tarfile.open(suite, "a") as package:
         add_source(package, module, observed)
+        if family == "adoption-canary":
+            upstream = git(repo, "show", f"{case.fix}:{leased}").decode()
+            add_source(package, leased, policies.observe_leased(upstream))
     check_archive(suite, case.suite_sha256)
     if state_only:
         target, _, ids = pair[0]

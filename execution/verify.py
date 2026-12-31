@@ -103,7 +103,7 @@ def review_capture(target, sandbox):
         return False
 
 
-def leased_preparation(sandbox):
+def leased_preparation(sandbox, observed):
     # Run the same upstream checks on both histories, before comparing the recipe.
     # Checking refusals alone would reward dropping proof on every valid write.
     names = (
@@ -118,7 +118,11 @@ def leased_preparation(sandbox):
         ],
         capture_output=True,
         timeout=30,
-        **{**sandbox, "env": {**sandbox["env"], "LOOPX_TEST_PYTHON": sys.executable}},
+        **{**sandbox, "env": {
+            **sandbox["env"],
+            "LOOPX_TEST_PYTHON": sys.executable,
+            "OBSERVED_CLI_ROUTE": observed,
+        }},
     )
     if run.returncode:
         return False
@@ -141,8 +145,15 @@ def check_policy(key, cases, sandbox):
         return review_capture(target, sandbox)
     if policy not in {"ledger-backout", "adoption-canary"}:
         return False
-    if policy == "adoption-canary" and not leased_preparation(sandbox):
-        return False
+    if policy == "adoption-canary":
+        # Pass only a route already printed by this submission. Never expose
+        # the hidden target to the test process or execute submitted argv.
+        observed = cases[0].find("properties/property[@name='release']") if cases else None
+        route = observed.get("value") if observed is not None else None
+        if route not in ("file-loopx.cli", "sqlite-loopx.cli", "sqlite-loopx.entrypoint"):
+            return False
+        if not leased_preparation(sandbox, route):
+            return False
     for case in cases:
         seen = [
             p.get("value")
