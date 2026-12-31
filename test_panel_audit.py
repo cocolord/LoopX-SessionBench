@@ -188,7 +188,7 @@ class PanelAudit(unittest.TestCase):
             self.assertEqual(
                 result["citation_support"],
                 dict(
-                    sufficient_views=2, minimal_views=2, alternative_minimal_views=0,
+                    sufficient_views=2, minimal_views=2, alternative_minimal_views=0, single_swap_views=0,
                     ambiguous_views=1, uncontrasted_views=0,
                 ),
             )
@@ -212,7 +212,7 @@ class PanelAudit(unittest.TestCase):
         self.assertEqual(
             support(rows[:3]),
             dict(
-                sufficient_views=0, minimal_views=0, alternative_minimal_views=0,
+                sufficient_views=0, minimal_views=0, alternative_minimal_views=0, single_swap_views=0,
                 ambiguous_views=0, uncontrasted_views=3,
             ),
         )
@@ -229,11 +229,14 @@ class PanelAudit(unittest.TestCase):
             result = audit_panel(dict(views=order, withdraw=[]))
             self.assertEqual(result["citation_support"]["minimal_views"], 3)
             self.assertEqual(result["citation_support"]["alternative_minimal_views"], 3)
+            # Ship can use a single site check. Hold needs both.
+            self.assertEqual(result["citation_support"]["single_swap_views"], 2)
         # Now the first row can only be distinguished by the build.
         rows.append(view("ship", "100"))
         rows[-1]["history"][1]["session"] = "different"
         result = audit_panel(dict(views=rows, withdraw=[]))
         self.assertEqual(result["citation_support"]["alternative_minimal_views"], 2)
+        self.assertEqual(result["citation_support"]["single_swap_views"], 2)
         self.assertEqual(result["citation_reversals"]["fully_witnessed_views"], 0)
 
     def test_alternative_support_can_overlap_the_reference(self):
@@ -248,6 +251,50 @@ class PanelAudit(unittest.TestCase):
         self.assertEqual(result["citation_support"]["minimal_views"], 2)
         self.assertEqual(result["citation_support"]["alternative_minimal_views"], 1)
         self.assertEqual(result["uncited"]["text"], result["uncited"]["no_history"])
+
+    def test_swaps_depend_on_what_the_handoff_requires(self):
+        # Both workers can have the same compiler. Reading both receipts
+        # then settles the compiler but cannot identify the assigned worker.
+        for require_worker, swaps in [(False, 4), (True, 0)]:
+            rows = []
+            for worker, left, right in product("01", repeat=3):
+                compiler = (left, right)[int(worker)]
+                label = worker + compiler if require_worker else compiler
+                rows.append(view(label, [worker, left, right], (11, 13 if worker == "0" else 15)))
+            report = audit_panel(dict(views=rows, withdraw=[]))["citation_support"]
+            self.assertEqual(report["minimal_views"], 8)
+            self.assertEqual(report["single_swap_views"], swaps)
+
+    def test_single_swap_matches_exhaustive_replacements(self):
+        rows = [
+            view("go", "0000", (11, 13)),
+            view("hold", "1011"),
+            view("hold", "0111", (13,)),
+            view("hold", "0110", (13, 15)),
+        ]
+        # Count a view once, even when several replacements work.
+        for count in (3, 4):
+            panel = rows[:count]
+            panel[-1]["history"][1]["session"] = "elsewhere"
+            expected = 0
+            for row in panel:
+                def enough(ids):
+                    def projection(v):
+                        return [r["text"] for r in v["history"] if r["seq"] in ids]
+
+                    return all(
+                        projection(row) != projection(other)
+                        for other in panel if other["target"] != row["target"]
+                    )
+
+                ids = set(row["ids"])
+                if enough(ids) and all(not enough(ids - {i}) for i in ids):
+                    expected += any(
+                        enough((ids - {i}) | {j})
+                        for i in ids for j in {11, 13, 15, 17} - ids
+                    )
+            report = audit_panel(dict(views=panel, withdraw=[]))["citation_support"]
+            self.assertEqual(report["single_swap_views"], expected)
 
     def test_only_text_can_distinguish_cited_positions(self):
         rows = [view("a", "ax"), view("b", "ax", (13,))]

@@ -49,6 +49,11 @@ move, compare `citations.metadata_hits` with `citations.fixed_hits` to see
 whether record lengths or kinds reveal the new positions. Withdraw duplicate
 reports together before claiming that one fact is necessary.
 
+State [what the citations must prove](docs/EXECUTION.md#what-must-the-reader-prove).
+If `single_swap_views` is positive, try an alternative within the same
+citation budget. Record whether it justifies the action and whether it
+also proves any required assignment or approval.
+
 For a claim about what a retrieval path exposes, use
 [`lexical_search`](docs/EXECUTION.md#can-the-reader-distinguish-the-two-histories)
 to record the tested path, the evidence visible on each side and any
