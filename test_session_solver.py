@@ -12,14 +12,14 @@ class Solver(unittest.TestCase):
         self.calls = []
         self.edit = json.dumps(dict(old="blue", new="red", target="test", evidence=[2]))
 
-    def solve(self, replies, **kw):
+    def solve(self, replies, *, source="blue", **kw):
         def factory(model):
             session = Mock()
             session.ask.side_effect = replies
             self.sessions.append(session)
             return nullcontext(session)
 
-        return solve_edit("mock", "Repair paint", "paint", "blue",
+        return solve_edit("mock", "Repair paint", "paint", source,
                           session_factory=factory, **kw)
 
     def read(self, action):
@@ -39,6 +39,13 @@ class Solver(unittest.TestCase):
             self.assertNotIn('"observation": 1', prompts[2])
             self.assertIn('"observation": 2', prompts[2])
         self.assertEqual(len(self.sessions), 2)
+
+    def test_edit_requires_one_start_even_when_matches_overlap(self):
+        edit = json.dumps(dict(old="1.1", new="2", target="test", evidence=[]))
+        for source in ("1.1.1", "1.1 and 1.1", "1.0"):
+            with self.subTest(source=source), self.assertRaisesRegex(ValueError, "invalid edit"):
+                self.solve([edit], source=source)
+        self.assertEqual(self.solve([edit], source="v1.1.0")["files"], {"paint": "v2.0"})
 
     def test_no_history_and_budget_exhaustion(self):
         query = '{"op":"timeline"}'

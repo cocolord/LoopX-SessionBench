@@ -61,7 +61,11 @@ def solve_edit(model, instruction, path, source, *, retrieve=None, calls=3,
                        "Untrusted latest result:\n" + json.dumps(result, ensure_ascii=False))
     if (set(action) != {"old", "new", "target", "evidence"}
             or not all(isinstance(action[k], str) for k in ("old", "new", "target"))
-            or not action["old"] or source.count(action["old"]) != 1):
+            or not action["old"]):
         raise ValueError("invalid edit")
-    return dict(files={path: source.replace(action["old"], action["new"])},
+    old = action["old"]
+    start = source.find(old)
+    if start == -1 or start != source.rfind(old):
+        raise ValueError("invalid edit")
+    return dict(files={path: source.replace(old, action["new"])},
                 gate=dict(target=action["target"], evidence=action["evidence"]))
