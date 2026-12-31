@@ -613,6 +613,7 @@ def run(
     *,
     on_seal=None,
     on_seal_boundary=None,
+    on_before_final=None,
     batch_finished=None,
     obelisk_roles=False,
     obelisk_skill=None,
@@ -711,6 +712,7 @@ def run(
         submission = b""
         sealed_at = None
         prior_shells = None
+        before_final = None
         for _ in range(shells):
             script = receive()
             left = seconds - (time.monotonic() - start_time)
@@ -774,6 +776,10 @@ def run(
                     samples.append(None)
                 info["sampling_seconds"] += time.perf_counter() - sample_start
             if final and time.monotonic() - start_time < seconds:
+                # Keep only the last on-time export. None means the final
+                # opportunity was never reached. Empty bytes mean no export.
+                if on_before_final is not None:
+                    before_final = submission
                 answer = receive()
                 if answer is not None:
                     data = final_bytes(arm, answer, files)
@@ -812,6 +818,8 @@ def run(
     info["grading_seconds"] = time.perf_counter() - grading_start
     if on_seal_boundary is not None:
         on_seal_boundary(prior_shells)
+    if on_before_final is not None:
+        on_before_final(before_final)
     return dict(arm=arm, calls=calls, seconds=duration, **info, **verdict)
 
 

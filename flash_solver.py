@@ -147,7 +147,8 @@ def shell_overlap(records, history, outputs, ends, *, batches=None, cited=None):
 
 
 def solve(
-    task, arm, source, key, record, *, on_seal=None, on_overlap=None, image_id=None
+    task, arm, source, key, record, *, on_seal=None, on_overlap=None,
+    on_before_final=None, image_id=None,
 ):
     """Fresh conversation per view. No task paths or judge messages in the client."""
     shells, seconds = native.budget(arm)
@@ -289,6 +290,7 @@ def solve(
         send,
         on_seal=remember if on_overlap is not None else on_seal,
         on_seal_boundary=boundaries.append if on_overlap is not None else None,
+        on_before_final=on_before_final,
         image_id=image_id,
         batch_finished=lambda: not pending,
     )
@@ -333,13 +335,28 @@ def seal_receipt(submission, result):
     )
 
 
-def read_sealed(destination, expected):
-    """Check against the operator's independently pinned receipt before replay."""
-    raw = (destination / "sealed.bin").read_bytes()
-    result = (destination / "result").read_bytes()
+def _read_export(path, result, expected):
+    raw = path.read_bytes()
     if seal_receipt(raw, result) != expected:
         raise ValueError("submission or result differs from pinned trial")
     return raw
+
+
+def read_sealed(destination, expected):
+    """Check against the operator's independently pinned receipt before replay."""
+    return _read_export(destination / "sealed.bin", (destination / "result").read_bytes(), expected)
+
+
+def read_before_final(destination, expected):
+    """Replay a pinned pair. None means the solver never entered final-only."""
+    result = (destination / "result").read_bytes()
+    _read_export(destination / "sealed.bin", result, expected["sealed"])
+    path = destination / "before.bin"
+    if expected["before"] is None:
+        if path.exists():
+            raise ValueError("unexpected prior export")
+        return None
+    return _read_export(path, result, expected["before"])
 
 
 def main():
@@ -357,7 +374,13 @@ def main():
         action="store_true",
         help="Keep private verifier input and its result binding for offline replay",
     )
+    parser.add_argument(
+        "--keep-before-final",
+        action="store_true",
+        help="Also keep the private export before the final reply (implies --keep-submission)",
+    )
     args = parser.parse_args()
+    keep = args.keep_submission or args.keep_before_final
     if (args.study is None) != (args.round is None):
         parser.error("--study and --round must be specified together")
     assignment, image_id = {}, None
@@ -381,17 +404,18 @@ def main():
         with (args.destination / event).open("a") as log:
             print(json.dumps(data), file=log)
 
-    sealed = None
+    captured = {}
 
-    def preserve(data):
-        nonlocal sealed
+    def preserve(name, data):
+        captured[name] = data
+        if data is None:
+            return
         with open(
-            args.destination / "sealed.bin",
+            args.destination / name,
             "xb",
             opener=lambda path, flags: os.open(path, flags, 0o600),
         ) as stream:
             stream.write(data)
-        sealed = data
 
     overlap = {}
     result = solve(
@@ -400,16 +424,26 @@ def main():
         args.source,
         key,
         record,
-        on_seal=preserve if args.keep_submission else None,
+        on_seal=(lambda data: preserve("sealed.bin", data)) if keep else None,
+        on_before_final=(
+            (lambda data: preserve("before.bin", data))
+            if args.keep_before_final else None
+        ),
         on_overlap=overlap.update,
         image_id=image_id,
     )
     encoded = json.dumps(result | assignment).encode()
-    if args.keep_submission:
-        if sealed is None:
+    if keep:
+        if captured.get("sealed.bin") is None:
             raise ValueError("missing submission capture")
+        seal = seal_receipt(captured["sealed.bin"], encoded)
         with (args.destination / "seal.json").open("x") as stream:
-            json.dump(seal_receipt(sealed, encoded), stream)
+            json.dump(seal, stream)
+        if args.keep_before_final:
+            before = captured["before.bin"]
+            prior = None if before is None else seal_receipt(before, encoded)
+            with (args.destination / "before.json").open("x") as stream:
+                json.dump(dict(sealed=seal, before=prior), stream)
     (args.destination / "result").write_bytes(encoded)
     record("shell_overlap", overlap)
 

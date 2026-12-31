@@ -14,7 +14,9 @@ class FlashArchive(unittest.TestCase):
         self.addCleanup(tmp.cleanup)
         self.root = Path(tmp.name)
 
-    def trial(self, name, raw, *, keep=True, interrupt=False, study="frozen"):
+    def trial(
+        self, name, raw, *, keep=True, interrupt=False, study="frozen", before=False
+    ):
         dest = self.root / name
         argv = [
             "flash_solver.py",
@@ -29,9 +31,14 @@ class FlashArchive(unittest.TestCase):
         if keep:
             argv.append("--keep-submission")
 
-        def run(*args, on_seal, **kwargs):
+        if before is not False:
+            argv.append("--keep-before-final")
+
+        def run(*args, on_seal, on_before_final, **kwargs):
             if on_seal:
                 on_seal(raw)
+            if on_before_final:
+                on_before_final(before)
             if interrupt:
                 raise RuntimeError("verifier interrupted")
             return dict(arm="free", sealed_at=0 if raw else None)
@@ -76,6 +83,30 @@ class FlashArchive(unittest.TestCase):
             (dest / "sealed.bin").unlink()
             with self.assertRaises(FileNotFoundError):
                 flash_solver.read_sealed(dest, pin)
+
+    def test_before_final_is_private_and_bound_to_both_sides(self):
+        final = b"[5]"
+        baseline = self.trial("baseline", final)
+        self.assertFalse((baseline / "before.json").exists())
+        self.assertFalse((baseline / "before.bin").exists())
+        for i, prior in enumerate((None, b"", b"[1]", final, b"invalid")):
+            dest = self.trial(str(i), final, keep=False, before=prior)
+            for name in ("seal.json", "result", "shell_overlap"):
+                self.assertEqual((dest / name).read_bytes(), (baseline / name).read_bytes())
+            pin = json.loads((dest / "before.json").read_bytes())
+            self.assertEqual(flash_solver.read_before_final(dest, pin), prior)
+            previous = dest / "before.bin"
+            self.assertEqual(previous.exists(), prior is not None)
+            if prior is not None:
+                self.assertEqual(previous.stat().st_mode & 0o077, 0)
+            for name in ("sealed.bin", "result", "before.bin"):
+                path = dest / name
+                original = path.read_bytes() if path.exists() else None
+                path.write_bytes(b"other")
+                with self.assertRaises(ValueError):
+                    flash_solver.read_before_final(dest, pin)
+                if original is not None:
+                    path.write_bytes(original)
 
     def test_interrupted_grade_leaves_only_unbound_bytes(self):
         with self.assertRaisesRegex(RuntimeError, "verifier interrupted"):

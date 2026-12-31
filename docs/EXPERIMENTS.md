@@ -366,6 +366,24 @@ Reading the pin from the same mutable directory cannot establish provenance.
 Use the original frozen image and task for verification. Keep regrades separate
 from new attempts. Never publish the archive or expose it to the solver.
 
+To measure what the last data-only reply changed, opt into
+`--keep-before-final` for every arm under comparison. It includes
+`--keep-submission`. Independently pin `before.json` after checking the
+assigned result. Use `flash_solver.read_before_final(destination, pinned_pair)`
+to check the earlier export, the sealed bytes and the result together.
+
+- `None` means the runner never reached the final reply opportunity.
+- Empty bytes mean it reached that point without an export.
+- Other bytes are the last collected export before that reply, including
+  malformed submissions. They can differ from the edits frozen for packaging.
+
+Regrade both exports with the same pinned verifier and task. Count gains
+and losses separately, including a correct export replaced by a wrong answer.
+Identical bytes do not establish whether a reply arrived. Keep the final
+grade and full request cost in the original trial. This comparison shares
+one execution and cannot predict behavior under a different budget. Keep
+`before.bin` and its receipt private. A changed runner requires a new freeze.
+
 Use `python3 paired.py "$study"` again on the frozen checkout. Keep the
 original study file immutable. The digest binds the runtime, task files,
 image IDs, providers, lineages and rates to the trial. Independently check builds,

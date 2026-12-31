@@ -16,10 +16,11 @@ from test_acceptance import trial
 
 
 class Submission(unittest.TestCase):
-    def exercise(self, answer, *, late=False, arm="evidence"):
+    def exercise(self, answer, *, late=False, arm="evidence", early=False, prior=b"[1]"):
         now = [0]
         replies = []
         sealed = []
+        observed = []
         probe = b'{"attempts":0,"ok":true,"size":7,"ms":1}\n'
         search = b'{"call":3,"attempts":1,"ok":true,"size":4,"ms":2}\n'
         snapshots = iter([probe, probe * 2])
@@ -33,7 +34,7 @@ class Submission(unittest.TestCase):
 
         def receive():
             if len(replies) == 1:
-                return "lookup"
+                return None if early else "lookup"
             self.assertEqual(len(replies), 2)
             self.assertIn("final_only", replies[-1])
             if late:
@@ -64,7 +65,7 @@ class Submission(unittest.TestCase):
                     if arm == "evidence"
                     else [0, 2, 8, 25],
                 ),
-                patch.object(native, "collect", return_value=b"[1]"),
+                patch.object(native, "collect", return_value=prior),
                 patch.object(
                     native.subprocess,
                     "run",
@@ -73,8 +74,13 @@ class Submission(unittest.TestCase):
                 patch.object(native, "verify", return_value={}),
             ):
                 receipt = native.run(
-                    task, arm, None, receive, replies.append, on_seal=sealed.append
+                    task, arm, None, receive, replies.append, on_seal=sealed.append,
+                    on_before_final=observed.append,
                 )
+            self.assertEqual(observed, [None if early else prior])
+            if early:
+                self.assertEqual(receipt["calls"], 0)
+                return receipt, sealed[0]
             if arm == "evidence":
                 self.assertEqual(receipt["recall_close_seconds"], 1)
                 self.assertEqual(receipt["tool_calls"], 1)
@@ -89,6 +95,15 @@ class Submission(unittest.TestCase):
                 [b"lookup"],
             )
             return receipt, sealed[0]
+
+    def test_export_before_final_is_not_the_last_answer(self):
+        correct = [1, 2, 3, 4, 5]
+        raw = json.dumps(correct).encode()
+        self.assertTrue(self.exercise(correct, prior=b"")[0]["evidence"])
+        self.assertFalse(self.exercise([1], prior=raw)[0]["evidence"])
+        self.assertTrue(self.exercise([1], prior=raw, late=True)[0]["evidence"])
+        self.assertEqual(self.exercise(None, prior=raw)[1], raw)
+        self.assertIsNone(self.exercise(None, early=True)[0]["sealed_at"])
 
     def test_one_data_only_reply(self):
         self.assertTrue(self.exercise([1, 2, 3, 4, 5])[0]["evidence"])
