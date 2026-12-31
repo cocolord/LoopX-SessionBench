@@ -24,6 +24,115 @@ class Autonomous(unittest.TestCase):
         self.module = self.work / "retriever.mjs"
         self.first = self.module.read_bytes()
 
+    @patch.object(build, "evaluate", return_value=({"candidate": {"valid": 2}}, []))
+    def test_feedback_belongs_to_the_checkpoint_at_grading_and_reuse(self, grade):
+        run = self.run_dir
+        (self.work / "checkpoint.mjs").write_bytes(self.first)
+        (self.work / "final.mjs").write_text("done")
+        final = self.trial.collect(lambda: False)
+        start, end = self.trial.events
+        start = dict(start, elapsed=1)
+        end = dict(end, elapsed=3)
+        grade.reset_mock()
+        notice = dict(
+            event="feedback", elapsed=2, checkpoint_sha256=start["sha256"],
+            feedback_sha256=hashlib.sha256(b'{"valid": 2}').hexdigest(),
+        )
+        stale = hashlib.sha256(b'{"valid": 1}').hexdigest()
+        legacy = dict(event="feedback", elapsed=2)
+        valid = [start, notice, end]
+        invalid = [
+            [start, dict(notice, checkpoint_sha256=stale), end],
+            [start, dict(notice, feedback_sha256=stale), end],
+            [start, dict(legacy, feedback_sha256=stale), end],
+            [start, legacy, end],
+            [start, notice, notice, end],
+            [start, notice, end, dict(event="timeout")],
+            [dict(event="no_final"), start, end],
+            [dict(notice, elapsed=0), start, end],
+            [start, end, dict(notice, elapsed=4)],
+            [start, dict(notice, elapsed=0), end],
+            [start, dict(notice, elapsed=4), end],
+        ]
+        journal = run / "events.jsonl"
+
+        def write(rows):
+            journal.write_text("\n".join(map(json.dumps, rows)))
+
+        for rows in invalid:
+            write(rows)
+            with self.assertRaises(ValueError):
+                build.submit(run, "final", final, autonomous=True)
+            grade.assert_not_called()
+            self.assertFalse((run / "final").exists())
+        write(valid)
+        build.submit(run, "final", final, autonomous=True)
+        for rows in invalid + [[start, end]]:
+            write(rows)
+            with self.assertRaises(ValueError):
+                acceptance.frozen(run)
+        write(valid)
+        checkpoint = run / "checkpoint/results.json"
+        original = checkpoint.read_bytes()
+        packet = json.loads(original)
+        packet["scores"]["candidate"]["valid"] = 1
+        checkpoint.write_text(json.dumps(packet))
+        with self.assertRaises(ValueError):
+            acceptance.frozen(run)
+        checkpoint.write_bytes(original)
+        self.assertEqual(acceptance.frozen(run), end["sha256"])
+
+    @patch.object(build, "evaluate", return_value=({}, {}))
+    def test_reuse_cannot_lose_capture_files_or_swap_an_unpublished_build(self, grade):
+        run = self.run_dir
+        (self.work / "checkpoint.mjs").write_bytes(self.first)
+        (self.work / "final.mjs").write_text("done")
+        final = self.trial.collect(lambda: False)
+        build.submit(run, "final", final, autonomous=True)
+        self.assertEqual(acceptance.frozen(run), self.trial.events[-1]["sha256"])
+        checkpoint = run / "checkpoint/submission.mjs"
+        checkpoint.write_bytes(b"unrelated")
+        with self.assertRaises(ValueError):
+            acceptance.frozen(run)
+        checkpoint.write_bytes(self.first)
+        (run / "events.jsonl").unlink()
+        (run / "started.json").unlink()
+        with self.assertRaises(ValueError):
+            acceptance.frozen(run)
+
+    @patch.object(build, "evaluate", return_value=({"candidate": {"x": 1}}, []))
+    def test_late_rename_and_legacy_feedback(self, grade):
+        run, work = self.run_dir.parent / "run", self.work.parent / "writer"
+        with patch.object(build, "cases", return_value=[]):
+            autonomous.prepare(run, work, 30, fixed_window=True)
+        trial = autonomous.Trial(run, work, 30, dict(fixed_window=True))
+        (work / "checkpoint.mjs").write_bytes(self.first)
+        (work / "candidate.mjs").write_text("done")
+        final = trial.collect(lambda: False)
+        start, save, seal = trial.events
+        feedback = dict(event="feedback", elapsed=31)
+        bound = dict(
+            feedback, checkpoint_sha256=start["sha256"],
+            feedback_sha256=hashlib.sha256(b'{"x": 1}').hexdigest(),
+        )
+
+        def journal(event):
+            rows = [start, save, event, dict(seal, elapsed=32)]
+            (run / "events.jsonl").write_text("\n".join(map(json.dumps, rows)))
+
+        journal(bound)
+        build.submit(run, "final", final, autonomous=True)
+        self.assertEqual(acceptance.frozen(run), seal["sha256"])
+        receipt = run / "final/results.json"
+        packet = json.loads(receipt.read_text())
+        packet.pop("operator_capture")
+        receipt.write_text(json.dumps(packet))
+        journal(feedback)
+        self.assertEqual(acceptance.frozen(run), seal["sha256"])
+        journal(dict(feedback, checkpoint_sha256=start["sha256"]))
+        with self.assertRaises(ValueError):
+            acceptance.frozen(run)
+
     def test_final_only_and_seal(self):
         (self.work / "final.mjs").write_bytes(self.first)
         final = self.trial.collect(lambda: False)

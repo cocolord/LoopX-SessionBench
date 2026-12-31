@@ -50,8 +50,12 @@ the operator journal private and intact. Manual two-stage runs rely on the
 operator's custody of both files and have no capture journal. Keep
 `started.json` and `events.jsonl` together for autonomous trials. If either
 file remains alone, grading and reuse stop until the original pair is
-restored. Losing both files leaves no local evidence to distinguish the
-trial from a manual run. Keep the trial mode in the independent study record.
+restored. New autonomous final receipts include an operator-only `operator_capture`
+record even if the builder skipped its checkpoint. Reuse checks the journal
+against that record and rechecks the checkpoint module and its grade receipt.
+If either journal file is missing, restore it before reuse. Older runs without
+this record cannot be distinguished from manual runs if both files are lost.
+Keep an independent copy of the trial mode and receipts.
 
 Each operator detail row includes the [report group](PANELS.md#reporting-short-native-histories). Keep short Native replays visible when inspecting failures. They still count toward complete-family coverage. That aggregate measures the entire assigned roster and cannot stand in for long-history retrieval. Neither the module input nor the aggregate checkpoint feedback receives these labels.
 
@@ -317,7 +321,16 @@ A `feedback` event records publication after the rename. Compare
 `checkpoint_sha256` with the graded checkpoint module and `feedback_sha256`
 with the exact UTF-8 bytes of the aggregate, including JSON spacing and key
 order. Use the run's original benchmark version. Earlier events lack these
-digests. Leave them unknown. A builder may receive the same aggregate on
+digests. Leave them unknown. For new runs, final grading and reuse
+verify both digests against the checkpoint and its aggregate. A publication
+must follow the checkpoint and precede the seal. A second publication or an
+event declaring no final contradicts a successful trial. A checkpoint can
+still be graded without publishing feedback. On reuse, legacy publications
+lacking both digests remain unverified. Keep their scores separate.
+
+**中文**　检查点可以已评分但未发布反馈。新试验在最终评分和复用时核对检查点代码、反馈原始字节与发布顺序。最终回执单独保留这次核对所需的摘要，未发布也会记录。旧版缺少两个摘要时，反馈内容仍未知。要证明 Agent 确实读过反馈，还需核对同次试验的工具返回。
+
+A builder may receive the same aggregate on
 stdout and read it again from the file. Count one checkpoint. To claim the
 builder saw the result, verify the matching tool return in that trial.
 

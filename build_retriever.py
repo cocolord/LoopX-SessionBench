@@ -214,8 +214,12 @@ def has_capture_journal(run, *, required=False):
     return True
 
 
-def check_captures(run, digest):
-    """Check the operator clock at grading and reuse. Return the checkpoint if any."""
+def feedback_bytes(aggregate):
+    return json.dumps(aggregate).encode("utf-8")
+
+
+def check_captures(run, digest, *, legacy=False):
+    """Replay the capture sequence, including any publication between reads."""
     meta = json.loads((run / "started.json").read_bytes(), object_pairs_hook=bench.unique)
     seconds = meta["seconds"]
     fixed = meta["settings"].get("fixed_window", False)
@@ -224,11 +228,14 @@ def check_captures(run, digest):
 
     previous = 0
     checkpoint = last_save = None
-    sealed = False
+    feedback = None
+    published = sealed = False
     for line in (run / "events.jsonl").read_text().splitlines():
         row = json.loads(line, object_pairs_hook=bench.unique)
         kind = row["event"]
-        if kind not in ("checkpoint", "candidate", "final"):
+        if kind in ("timeout", "no_final"):
+            raise ValueError("trial ended without a final")
+        if kind not in ("checkpoint", "candidate", "final", "feedback"):
             continue
         elapsed = row.get("elapsed")
         if (
@@ -238,6 +245,18 @@ def check_captures(run, digest):
         ):
             raise ValueError("invalid capture timeline")
         previous = elapsed
+        if kind == "feedback":
+            # The rename can complete after the deadline. It cannot precede
+            # the checkpoint, follow the seal, or publish twice.
+            if checkpoint is None or published:
+                raise ValueError("unexpected checkpoint feedback")
+            published = True
+            if legacy and "checkpoint_sha256" not in row and "feedback_sha256" not in row:
+                continue  # Historical publication with unknown contents.
+            feedback = row.get("feedback_sha256")
+            if row.get("checkpoint_sha256") != checkpoint or not isinstance(feedback, str):
+                raise ValueError("unbound feedback")
+            continue
         # Only the operator seal may finish late, never the read of a module.
         if elapsed >= seconds and not (fixed and kind == "final"):
             raise ValueError("late capture")
@@ -255,30 +274,45 @@ def check_captures(run, digest):
             sealed = True
     if not sealed:
         raise ValueError("missing final capture")
-    return checkpoint
+    return checkpoint, feedback
 
 
-def _checkpoint_source(run, has_checkpoint, autonomous, digest):
+def checkpoint_source(run, digest, *, required=False, legacy=False):
+    """Bind the replayed module and published aggregate to one trial."""
+    journal = has_capture_journal(run, required=required)
+    if not journal and legacy:
+        return None, None  # Manual reuse has no operator evidence.
     previous = run / "checkpoint"
-    expected = None
+    receipt = None
     first = None
-    if has_checkpoint:
+    if (previous / "results.json").is_file():
         receipt = json.loads(
             (previous / "results.json").read_bytes(), object_pairs_hook=bench.unique
         )
-        raw = (previous / "submission.mjs").read_bytes()
+        module = previous / "submission.mjs"
+        if not module.is_file():
+            raise ValueError("missing checkpoint module")
+        raw = module.read_bytes()
         if (
             receipt.get("stage") != "checkpoint"
             or hashlib.sha256(raw).hexdigest() != receipt.get("sha256")
         ):
             raise ValueError("checkpoint artifact changed")
-        expected = receipt["sha256"]
         first = raw.decode(errors="replace")
 
-    if has_capture_journal(run, required=autonomous):
-        if check_captures(run, digest) != expected:
-            raise ValueError("unbound checkpoint")
-    return first
+    if not journal:
+        return first, None
+    checkpoint, feedback = check_captures(run, digest, legacy=legacy)
+    if checkpoint != (receipt["sha256"] if receipt is not None else None):
+        raise ValueError("unbound checkpoint")
+    if feedback is not None:
+        try:
+            aggregate = receipt["scores"]["candidate"]
+        except (KeyError, TypeError) as exc:
+            raise ValueError("missing checkpoint feedback") from exc
+        if hashlib.sha256(feedback_bytes(aggregate)).hexdigest() != feedback:
+            raise ValueError("changed checkpoint feedback")
+    return first, dict(checkpoint_sha256=checkpoint, feedback_sha256=feedback)
 
 
 def submit(run, stage, module, pack=None, *, autonomous=False):
@@ -298,11 +332,9 @@ def submit(run, stage, module, pack=None, *, autonomous=False):
         raise ValueError("expected one regular module for this stage")
     data = module.read_bytes()
     digest = hashlib.sha256(data).hexdigest()
-    first = (
-        _checkpoint_source(run, has_checkpoint, autonomous, digest)
-        if stage == "final"
-        else None
-    )
+    first = capture = None
+    if stage == "final":
+        first, capture = checkpoint_source(run, digest, required=autonomous)
     folder = run / stage
     folder.mkdir(exist_ok=True)
     frozen = folder / "submission.mjs"
@@ -315,7 +347,10 @@ def submit(run, stage, module, pack=None, *, autonomous=False):
     totals, details = evaluate(stage, data.decode(errors="replace"), first, pack)
     packet = dict(stage=stage, sha256=digest, scores=totals)
     with (folder / "results.json").open("x") as f:
-        json.dump(dict(**packet, details=details), f)
+        receipt = dict(**packet, details=details)
+        if capture is not None:
+            receipt["operator_capture"] = capture
+        json.dump(receipt, f)
     return packet
 
 
