@@ -24,6 +24,10 @@ For adoption-canary, the receiver must be able to reproduce the isolated failure
 
 中文说明　交接记录仍有效时，工作区不可用或指定的文件缺少一份，来源会话都不应收到复现命令。分别把缺失文件放在请求的首位、末位和两个可用文件之间。补齐文件后逐一重试，都应恢复同一条命令，交接版本保持不变。接手与重放前，验证器为三组存储和启动模块分别启动新进程，通过 `LOOPX_REGISTRY` 指定存储。命令由测试提供，使用接收方身份，不能执行提交中的命令。接收方必须看到同一任务、同一版本、有效交接记录和接手资格。历史要求的入口由上层单独核对。
 
+The source must also be able to reproduce the failure after preparing a leased handoff. Both stores check the live source identity, goal and task. The leased inspection must agree with the route observed from the submission during the CLI checks. The test receives that observation only. The verifier separately compares all CLI results with the historical choice. Withhold proof, request a transfer or remove an artifact and the recipe must disappear. Restore the original inspection inputs and the same recipe must return without a state change.
+
+中文说明　任务有租约时，来源会话也要能复现故障。两种存储都要检查当前来源身份、目标和任务。租约检查只使用提交本身在命令行给出的入口作对照，验证器另行核对每次命令行结果与历史要求。撤掉执行凭据、指定其他接收人或缺少产物时，复现命令应消失。恢复原条件后，命令应再次出现，任务状态保持不变。
+
 A correct recipe can still accompany a broken prepare operation. After pytest, the adoption verifier runs two pinned upstream scenarios on both file and SQLite stores. With valid proof, preparation and replay must work. The new owner must be able to adopt and continue after an explicit transfer. Missing, stale or released proof must leave the state unchanged and produce no prepare receipt. The policy check requires all four distinct Node test results before comparing the recipe. Its time is included in `policy_ms`. Re-export all pairs together because the shared verifier has changed. Keep earlier scores under their original fixture digests.
 
 中文说明　交接题在检查复现命令之前，还会在文件和 SQLite 两种后端运行原有的租约测试。用户缺少有效凭据时，准备交接不得修改状态或写入准备回执。凭据有效时，准备交接和重放都应成功。完成授权转交后，接收方应能接手并继续工作。两种后端的正反两项测试都必须通过。耗时计入 `policy_ms`。共用核验脚本已更新，请重新导出整组题目，按原题包摘要保留旧成绩。

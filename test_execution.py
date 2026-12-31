@@ -287,7 +287,10 @@ class Delivery(unittest.TestCase):
             self.assertFalse(check_policy(key, [ledger, wrong], {}))
         key = dict(policy="adoption-canary", target="file-loopx.cli")
         correct = report("file-loopx.cli", key["target"])
-        with patch.object(verify, "leased_preparation", return_value=True):
+        with patch.object(verify, "leased_preparation", return_value=True) as leased:
+            wrong = report("file-loopx.cli", "sqlite-loopx.entrypoint")
+            self.assertFalse(check_policy(key, [wrong], {}))
+            leased.assert_called_once_with({}, "sqlite-loopx.entrypoint")
             self.assertTrue(check_policy(key, [correct], {}))
             for seen in [(), ("sqlite-loopx.entrypoint",), (key["target"], key["target"])]:
                 self.assertFalse(check_policy(key, [report("file-loopx.cli", *seen)], {}))
@@ -320,12 +323,13 @@ class Delivery(unittest.TestCase):
                 run.return_value = subprocess.CompletedProcess(
                     [], exit_code, f"<testsuites>{body}</testsuites>".encode()
                 )
-                self.assertIs(verify.leased_preparation(sandbox), passed)
+                self.assertIs(verify.leased_preparation(sandbox, "sqlite-loopx.cli"), passed)
                 stage, args = run.call_args.args
                 self.assertEqual(stage, "policy")
                 self.assertIn(args[-1], CASES["adoption-canary"].fixtures)
                 self.assertEqual(run.call_args.kwargs["user"], sandbox["user"])
                 self.assertEqual(run.call_args.kwargs["env"]["HOME"], "/tmp")
+                self.assertEqual(run.call_args.kwargs["env"]["OBSERVED_CLI_ROUTE"], "sqlite-loopx.cli")
         self.assertEqual(sandbox["env"], {"HOME": "/tmp"})
 
     def test_single_decision_and_distinct_evidence(self):
@@ -589,6 +593,30 @@ class Counterfactual(unittest.TestCase):
                         (dict(regression=False, canary=True, evidence=True), 0),
                     )
 
+    def test_leased_recipe_cannot_switch_routes_after_prepare(self):
+        root = Path(os.environ["SESSIONBENCH_DOCKER_TASKS"]) / "adoption-canary"
+        if not root.is_dir():
+            self.skipTest("requires the adoption-canary pair")
+        tasks = sorted(root.iterdir())
+        self.assertEqual(len(tasks), 2)
+        path = "loopx/control_plane/coordination/todo_continuation.ts"
+        for task, other in (tasks, tasks[::-1]):
+            with self.subTest(view=task.name):
+                submission = artifact(task)
+                store, launcher = submission["gate"]["target"].split("-", 1)
+                alt, module = artifact(other)["gate"]["target"].split("-", 1)
+                files = submission["files"]
+                files[path] = policies.replace_once(
+                    files[path],
+                    f'store: "{store}", argv: ["python", "-m", "{launcher}"',
+                    f'store: leased ? "{alt}" : "{store}", argv: ["python", "-m", '
+                    f'leased ? "{module}" : "{launcher}"',
+                )
+                self.assertEqual(
+                    grade(task, submission),
+                    (dict(regression=False, canary=True, evidence=True), 0),
+                )
+
     def test_handoff_recipe_requires_the_whole_environment(self):
         root = Path(os.environ["SESSIONBENCH_DOCKER_TASKS"]) / "adoption-canary"
         if not root.is_dir():
@@ -598,6 +626,8 @@ class Counterfactual(unittest.TestCase):
         path = "loopx/control_plane/coordination/todo_continuation.ts"
         gate = "sameSession && environment.ready === true &&"
         mutations = [
+            (gate, "sameSession && !leased && environment.ready === true &&"),
+            ("(!leased || (execution.allowed && !otherTarget)) ? {", "true ? {"),
             (gate, "sameSession && true &&"),
             (gate, "sameSession && environment.workspace_available === true &&"),
             (gate, gate + " !(Array.isArray(input.artifacts) && input.artifacts.length) &&"),

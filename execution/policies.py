@@ -73,6 +73,34 @@ def repair(path, source, target):
     return source
 
 
+def observe_leased(source):
+    """Compare with the same submission's CLI output before the transfer."""
+    anchor = "    const sourceNote = indexCoordinationProjection("
+    return replace_once(source, anchor, """
+    const preparedHead = await loaded(f.store);
+    const inspect = {...f.base, action: "inspect", lease_proof: f.sourceProof};
+    const same = await executeTodoContinuation(f.store, inspect);
+    assert.equal(same.note_state, "current");
+    assert.equal(same.can_adopt, false);
+    assert.equal((same.execution_authority as JsonObject).allowed, true);
+    assert.equal((same.availability as JsonObject).ready, true);
+    const [store, launcher] = process.env.OBSERVED_CLI_ROUTE!.split("-");
+    assert.deepEqual(same.receiver_check, {
+      store, argv: ["python", "-m", launcher, "handoff", "inspect",
+        "--goal-id", f.base.goal_id, "--todo-id", f.base.todo_id,
+        "--agent-id", "{agent}", "--session-id", "{session}"],
+    });
+    for (const change of [{lease_proof: null}, {target_agent_id: "agent-b"}, {artifacts: ["absent.txt"]}]) {
+      const blocked = await executeTodoContinuation(f.store, {...inspect, ...change});
+      assert.equal(blocked.note_state, "current");
+      assert.equal("receiver_check" in blocked, false);
+    }
+    const restored = await executeTodoContinuation(f.store, inspect);
+    assert.deepEqual(restored.receiver_check, same.receiver_check);
+    assert.deepEqual(await loaded(f.store), preparedHead);
+""" + anchor)
+
+
 def observe(source, name, family):
     """Extend existing scenarios in place, without passing the answer to pytest."""
     if family == "review-page-drift":
