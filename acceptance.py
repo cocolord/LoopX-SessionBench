@@ -33,8 +33,13 @@ def frozen(run):
     receipt = load(run / "final/results.json")
     if receipt["stage"] != "final" or receipt["sha256"] != digest:
         raise ValueError("changed final")
-    if build_retriever.has_capture_journal(run):
-        build_retriever.check_captures(run, digest)
+    bound = "operator_capture" in receipt
+    _, capture = build_retriever.checkpoint_source(
+        run, digest, required=bound, legacy=not bound
+    )
+    if bound and receipt["operator_capture"] != capture:
+        raise ValueError("changed checkpoint history")
+    if capture is not None:
         if hashlib.sha256(
             autonomous.snapshot(run / "final.mjs")
         ).hexdigest() != digest:

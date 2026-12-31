@@ -167,7 +167,7 @@ class Trial:
                 if pending and not delivered and pending.done():
                     packet = pending.result()
                     if self.left():
-                        body = json.dumps(packet["scores"]["candidate"]).encode("utf-8")
+                        body = build.feedback_bytes(packet["scores"]["candidate"])
                         staged = self.work / ".feedback"
                         with staged.open("xb") as out:
                             out.write(body)
