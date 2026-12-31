@@ -214,6 +214,49 @@ def observe(source, name, family):
     assert settled["already_acknowledged_count"] == 2 and settled["write_performed"] is False
 """,
     )
+    joined = '    assert ack(ids)["already_acknowledged_count"] == 4'
+    source = replace_once(
+        source,
+        joined,
+        joined
+        + """
+
+    # A delivered reply can still have an ACK pending outside processed.json.
+    from loopx.extensions.lark import joined_chat_speak_policy as policy
+
+    chat = "oc_public_fixture_joined"
+    route = policy.joined_chat_route_key(chat)
+    config = _write_inbox(project, name=route, chat_id=chat)
+    joined = _write_collector(project, routes=[
+        {"route_key": route, "chat_id": chat, "event_inbox_config": config}
+    ])
+    scope = {"project": project, "config_path": joined}
+    mid = "om_delivered"
+    ingest_routed_lark_event_inbox(**scope, events=[
+        {"schema_version": "lark_event_inbox_event_v0", "chat_id": chat,
+         "message_id": mid, "content": "test"}
+    ], execute=True)
+    policy_path = root / "joined-chat-speak-policy.json"
+    state = policy._empty_store()
+    state["chats"][chat] = {"route_key": route, "ack_pending_message_ids": [mid]}
+    policy._save_store(policy_path, state)
+    prior = policy_path.read_bytes()
+    ledger = root / route / "processed.json"
+    preview = acknowledge_routed_lark_event_inbox(**scope, message_ids=[mid], execute=False)
+    assert preview["new_count"] == 1 and preview["write_performed"] is False
+    assert policy_path.read_bytes() == prior and not ledger.exists()
+    ack = acknowledge_routed_lark_event_inbox(**scope, message_ids=[mid], execute=True)
+    assert ack["new_count"] == 1 and ack["write_performed"] is True
+    assert json.loads(ledger.read_text())["message_ids"] == [mid]
+    assert not policy._load_store(policy_path)["chats"][chat]["ack_pending_message_ids"]
+
+    # Recreate a stop between recording the ACK and clearing the pending marker.
+    recorded = ledger.read_bytes()
+    policy_path.write_bytes(prior)
+    retry = acknowledge_routed_lark_event_inbox(**scope, message_ids=[mid], execute=False)
+    assert retry["already_acknowledged_count"] == 1 and retry["write_performed"] is False
+    assert policy_path.read_bytes() == prior and ledger.read_bytes() == recorded""",
+    )
     anchor = "    with pytest.raises(ValueError):\n        acknowledge_routed_lark_event_inbox(**scope, message_ids=invalid, execute=True)"
     return replace_once(
         source,

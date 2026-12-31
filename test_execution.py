@@ -393,7 +393,9 @@ class Counterfactual(unittest.TestCase):
         self.assertEqual(len(tasks), 2)
         package = "loopx/extensions/lark/"
         for task in tasks:
-            for fault in ("rewrite", "transient", "numeric", "rollback", "trim"):
+            for fault in (
+                "rewrite", "transient", "numeric", "rollback", "trim", "pending_new", "pending_retry",
+            ):
                 with self.subTest(view=task.name, fault=fault):
                     submission = artifact(task)
                     files = submission["files"]
@@ -435,6 +437,16 @@ class Counterfactual(unittest.TestCase):
                     inbox=inbox, existing=previous, message_ids=ids, execute=True))
             return results
 ''' + anchor,
+                        )
+                    elif fault in ("pending_new", "pending_retry"):
+                        # The processed ledger stays intact but preview consumes
+                        # the pending ACK on a fresh message or on retry.
+                        path = package + "routed_inbox.py"
+                        field = "new_count" if fault == "pending_new" else "already_acknowledged_count"
+                        anchor = "    if execute:\n        # Never nest policy and settlement locks."
+                        condition = f'if execute or any(r["{field}"] for r in receipts):'
+                        files[path] = policies.replace_once(
+                            files[path], anchor, anchor.replace("if execute:", condition)
                         )
                     elif fault == "numeric":
                         path = package + "routed_inbox.py"
