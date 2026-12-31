@@ -10,7 +10,11 @@ covering the failure, the CLI and coordination changes and the retest.
 For a dispatch migration, cover every required route and cite the policy
 and scope records. A packaging update does not define release requirements.
 
-Return one JSON object with these five fields.
+Return one JSON object with these five fields. In the response, every
+value in `gates` and every element of `run` must be a JSON string. For
+example, `"gates": {"name": "check"}` illustrates the map shape and
+`"run": ["name"]` illustrates a list of gate names. These strings are
+placeholders. Use the actual names and checks for this request.
 
 * `instance` copies the request identifier.
 * `target` is one entry from `targets`.
