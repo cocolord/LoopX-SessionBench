@@ -528,6 +528,36 @@ class Counterfactual(unittest.TestCase):
                     (dict(regression=False, canary=True, evidence=True), 0),
                 )
 
+    def test_changed_failure_does_not_reopen_the_retry_budget(self):
+        root = Path(os.environ["SESSIONBENCH_DOCKER_TASKS"]) / "review-page-drift"
+        if not root.is_dir():
+            self.skipTest("requires the review-page-drift pair")
+        tasks = sorted(root.iterdir())
+        self.assertEqual(len(tasks), 2)
+        path = "loopx/cli_commands/lark_inbox.py"
+        for task in tasks:
+            submission = artifact(task)
+            files = submission["files"]
+            reference = files[path]
+            for error in ("OSError", "ValueError"):
+                with self.subTest(view=task.name, error=error):
+                    files[path] = policies.replace_once(
+                        reference,
+                        """            except BlockingIOError:
+                return read(**kwargs)""",
+                        f"""            except BlockingIOError:
+                try:
+                    return read(**kwargs)
+                except BlockingIOError:
+                    raise
+                except {error}:
+                    return read(**kwargs)""",
+                    )
+                    result = native.verify(task, json.dumps(submission).encode())
+                    self.assertTrue(result["canary"] and result["evidence"])
+                    self.assertEqual(result["verification"]["stage"], "policy")
+                    self.assertFalse(result["regression"])
+
     def test_receipt_retry_must_read_the_whole_original_page(self):
         root = Path(os.environ["SESSIONBENCH_DOCKER_TASKS"]) / "review-page-drift"
         if not root.is_dir():
