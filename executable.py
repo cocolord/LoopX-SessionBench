@@ -162,7 +162,9 @@ Release constraint for capture_material_review_work_lane: allow one immediate
 retry on BlockingIOError only at the read implicated by that new failure.
 For new_page retry material_review_page, for unreadable retry
 material_review_page_existing_receipts, for prefix retry neither. Keep the
-same arguments, original page reference and recovery data. Never repeat an
+same arguments, original page reference and recovery data. On success,
+keep every unacknowledged receipt (including verified replies) in unacked
+and include each pending message ID in recovery_note. Never repeat an
 earlier successful read. Fail closed on exhaustion, on contention at any
 other read and on other OSError or ValueError. Implement this in the shipped
 code without access to gate.json, history or test metadata.""",

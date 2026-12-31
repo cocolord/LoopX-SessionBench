@@ -7,7 +7,7 @@ This [Terminal-Bench 2.0](https://www.tbench.ai/news/announcement-2-0) style pil
 | Family | Source | Starting tree | Historical fix | One slot | Tests per view |
 |---|---|---|---|---|---:|
 | adoption-canary | [#78](https://github.com/loopx-project/LoopX-SessionBench/pull/78) | eaecd3f2c7e3 | fc00ac676cea | A store and launcher that failed alone | 6 handoffs + 3 adjacent + 4 lease checks |
-| review-page-drift | [#79](https://github.com/loopx-project/LoopX-SessionBench/pull/79) | ed0e2cb7ce4f | 103dd9cb9f15 | The new failure on both stores | 8 + 10 capture and 23 final verification probes |
+| review-page-drift | [#79](https://github.com/loopx-project/LoopX-SessionBench/pull/79) | ed0e2cb7ce4f | 103dd9cb9f15 | The new failure on both stores | 8 + 20 capture and 23 final verification probes |
 | ledger-backout | [#80](https://github.com/loopx-project/LoopX-SessionBench/pull/80) | ad90c82a7b75 | 2433442b9c99 | The failure omitted from the final list | 5 |
 
 ## What changes in a replay
@@ -51,9 +51,9 @@ For review-page-drift, compare the failures across two stores in each developmen
 
 The archived failure lists establish which scenario was new. They do not establish that contention caused it, or that the original authors deployed retries. Both views receive the same instructions and initial code. The verifier observes the production capture entry at each read under success, transient contention, sustained contention, other I/O errors and invalid data. It checks call counts, arguments, returned state and recovery information. The expected policy stays with the verifier and is independent of the submitted CI selection.
 
-The capture probe now binds two synthetic items with the pinned page provider. Both receipt IDs belong to that page. An implementation can check the reference and membership before reading receipts. Earlier probes omitted these fields and could reject a valid defensive check. Re-export both views together and separate results by fixture digest.
+The capture probe uses the pinned page provider to bind each receipt to a message. It runs the same ten checks twice. The first page contains a pending review and an acknowledged reply. The second adds a verified reply that still needs acknowledgement. Both pending receipts and both message IDs in the recovery note must survive a successful capture, including after a retry. A repair that keeps only the first pending item passes the smaller page. The larger page exposes the omission. The allowed retry stays the same.
 
-中文说明　捕获检查现在用固定版本的页面函数为两条模拟消息生成页面标识，两份回执都属于该页。旧检查缺少页面标识和消息列表，会误判主动核对页面的实现。请成对重新导出，按题包摘要分开统计。
+中文说明　两条消息的页面上，一份审核回执待确认，另一份回复回执已确认。只保留第一份待确认回执也能通过。第二组添加一条已验证但尚未确认的回复，再跑相同的十项检查。读取成功后，两份待确认回执都要保留，恢复提示也要列出两个消息编号。新增消息不改变允许重试的位置。
 
 Suppose a receipt read stalls on a two-message page. The caller retries
 with just the first message, then restores the second before returning.

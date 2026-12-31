@@ -487,6 +487,35 @@ class Counterfactual(unittest.TestCase):
                     (dict(regression=True, canary=True, evidence=True), 1),
                 )
 
+    def test_capture_preserves_all_pending_receipts_and_recovery_ids(self):
+        root = Path(os.environ["SESSIONBENCH_DOCKER_TASKS"]) / "review-page-drift"
+        if not root.is_dir():
+            self.skipTest("requires the review-page-drift pair")
+        tasks = sorted(root.iterdir())
+        self.assertEqual(len(tasks), 2)
+        path = "loopx/cli_commands/lark_inbox.py"
+        # Losing the reply itself and losing only its recovery hint are distinct.
+        mutations = {
+            "new_page": (
+                '    summary = ", ".join(',
+                '    unacked = unacked[:1]\n    summary = ", ".join(',
+            ),
+            "unreadable": (
+                'for row in unacked if row.get("message_id"))',
+                'for row in unacked[:1] if row.get("message_id"))',
+            ),
+        }
+        for task in tasks:
+            submission = artifact(task)
+            target = submission["gate"]["target"]
+            with self.subTest(target=target):
+                files = submission["files"]
+                files[path] = policies.replace_once(files[path], *mutations[target])
+                self.assertEqual(
+                    grade(task, submission),
+                    (dict(regression=False, canary=True, evidence=True), 0),
+                )
+
     def test_receipt_retry_must_read_the_whole_original_page(self):
         root = Path(os.environ["SESSIONBENCH_DOCKER_TASKS"]) / "review-page-drift"
         if not root.is_dir():
