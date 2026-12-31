@@ -45,7 +45,10 @@ python3 -m unittest -v test_tree_handoffs
 
 Keep operator files, labels, results and other trials out of the solver's
 workspace. [Solver instructions](instruction.md) are embedded in each request.
-Keep the five states separate. Record bytes, timing, tokens, failed attempts,
+The response type clarification changes the instruction and therefore
+the instance ID. Reissue requests for new trials. Reproduce the original
+wording at [73136f8c](https://github.com/loopx-project/LoopX-SessionBench/commit/73136f8cfa4dd94d399712bcb81b31b09cbf1251)
+and report the two versions separately. Keep the five states separate. Record bytes, timing, tokens, failed attempts,
 operator verification costs and reuse separately. A valid pass in a starting
 state is a synthetic premise. The verifier repeats the check for audit even
 when the solver correctly spends zero slots.
@@ -71,3 +74,5 @@ when the solver correctly spends zero slots.
   family. No new blind samples or changes to Native repair scores.
 
 中文说明　两组题都从已修好的代码出发。创建组要判断是否缺少行为检查，修订组要分清已有要求缺命令，还是命令已配好但尚未运行。只把导出的请求交给作答者。判题端独立核对历史要求、保留的树和实际测试。复用已有结果时单列复核成本。交接题两侧沿用原题同一来源，双入口迁移是合成开发题。这里测的是给定历史后的验收决策，不能据此宣称长程检索、原生工具操作或独立盲测通过。
+
+作答时，`gates` 的值和 `run` 的元素都须是字符串。新版题面改变了请求标识，旧实验请按原提交复现，两版分开报告。
