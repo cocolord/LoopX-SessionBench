@@ -353,6 +353,7 @@ def _citation_support(panel, keys, varying_addresses):
         sufficient_views=0,
         minimal_views=0,
         alternative_minimal_views=0,
+        single_swap_views=0,
         ambiguous_views=0,
         uncontrasted_views=0,
     )
@@ -364,8 +365,7 @@ def _citation_support(panel, keys, varying_addresses):
     candidates = [positions[seq] for seq in varying_addresses]
     for (target, history), ids in zip(panel, keys, strict=True):
         indices = [positions[address] for address in ids]
-        necessary = set()
-        indispensable = set()
+        witnesses = defaultdict(list)
         for other, alternative in panel:
             if other == target:
                 continue
@@ -377,23 +377,31 @@ def _citation_support(panel, keys, varying_addresses):
                 break
             # Dropping this one citation would make the two projections identical.
             if len(differences) == 1:
-                index = differences[0]
-                necessary.add(index)
-                # A single difference in the entire text forces that
-                # address into every sufficient set, even with layout drift.
-                if index not in indispensable and all(
-                    history[i]["text"] == alternative[i]["text"]
-                    for i in candidates if i != index
-                ):
-                    indispensable.add(index)
+                witnesses[differences[0]].append(alternative)
         else:
             counts["sufficient_views"] += 1
-            if len(necessary) == len(ids):
-                counts["minimal_views"] += 1
-                # If a mark is avoidable, all other texts together suffice.
-                # Pruning that set yields a different minimal explanation.
-                if indispensable != necessary:
-                    counts["alternative_minimal_views"] += 1
+            if len(witnesses) != len(ids):
+                continue
+            counts["minimal_views"] += 1
+            # After dropping one mark, only its witnesses can still
+            # conflict. Each needs some other difference for an alternative
+            # to exist. A single swap needs the SAME position for them all.
+            outside = [i for i in candidates if i not in witnesses]
+            alternative_found = False
+            for conflicts in witnesses.values():
+                if any(
+                    all(history[i]["text"] != row[i]["text"] for row in conflicts)
+                    for i in outside
+                ):
+                    counts["single_swap_views"] += 1
+                    alternative_found = True
+                    break
+                if not alternative_found:
+                    alternative_found = all(
+                        any(history[i]["text"] != row[i]["text"] for i in outside)
+                        for row in conflicts
+                    )
+            counts["alternative_minimal_views"] += int(alternative_found)
     return counts
 
 

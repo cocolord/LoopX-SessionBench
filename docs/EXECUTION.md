@@ -302,6 +302,13 @@ text at those positions, ignoring other views' citation choices.
   ignores session and kind changes, even when `citation_reversals` would
   exclude the pair. Check that the alternative actually proves what the
   handoff asks for before changing an answer key.
+* `single_swap_views` counts the subset of `alternative_minimal_views`
+  where replacing one citation with one outside address still settles
+  the target. For example, a single build failure can justify stopping.
+  If only the combination of two site checks also proves that failure,
+  a one-citation budget rules out that alternative. A successful swap
+  may leave redundant citations. A failed swap leaves open alternatives
+  that change several addresses at once.
 * `ambiguous_views` counts views where a different target has the same
   cited texts. Try citing only the disabled feature when the builds
   match. A mismatched build can have the same feature disabled but
@@ -345,6 +352,32 @@ before revising the labels. The exact-ID scorer stays unchanged.
 `uncited` 在所有视图中统一遮住曾被引用的位置。对比只猜多数行动、读取剩余正文、
 读取剩余完整记录三种上限。若每次部署必定切换机房，只看旧记录也能反推出当前机房。
 加入原地续期的对照再测。即使引用已经最小充分，其他位置仍可能泄露答案。
+
+### What must the reader prove?
+
+Suppose a build uses one of two workers. The assignment and the chosen
+worker's compiler receipt are the reference citations. When both workers
+use the same compiler, the two receipts together also identify the
+compiler. They cannot establish which worker actually ran the build.
+
+Try the [eight-view test](../test_panel_audit.py) with both assignments
+and both compiler versions on each worker. Change only the question.
+
+| Required answer | Minimal reference | Single swap available |
+| --- | ---: | ---: |
+| Compiler | 8/8 | 4/8 |
+| Worker and compiler | 8/8 | 0/8 |
+
+Before collecting answers, specify which claim the handoff requires.
+If exact citations are scored, test a plausible substitute against that
+claim and the citation budget. Keep the original scores when proposing
+a revised key. These counts describe the supplied panel only.
+
+中文说明　先明确要证明什么。两台构建机的编译器版本相同时，拿另一台的版本回执
+换掉指派记录，仍能确定版本，却无法证明是哪台机器执行了构建。
+`single_swap_views` 只统计换一条引用后仍能确定目标的最小引用视图，每份计一次。
+替换后可能有冗余。单条换不成时，仍可能存在需要同时替换多条的方案。
+按实际引用预算核对替代证据，保留旧版判分。
 
 ### Could one reader predict both the action and the citations?
 
