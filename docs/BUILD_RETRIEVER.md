@@ -211,12 +211,23 @@ match unrelated logs or code where indentation matters. Inspect matches
 before drawing conclusions about source reuse. Each probe has its own
 five-position budget, so extra matches can cause only this probe to overflow.
 
-Each probe counts a matching position once, even if several public quotes
+Each text probe counts a matching position once, even if several public quotes
 match there. Any match counts as an attempt. More than five positions in
 one probe count as `overflow` and receive no credit. The operator never
 uses the new key to narrow the guesses. Report these counts separately from
 handoff predictions and from each other. A match can reflect boilerplate. Check translations,
 rewrites and releases outside the reference list independently.
+
+The separate `published_background` probe tests whether unchanged logs reveal
+the positions of rewritten evidence. Each unmarked public event whose text
+occurs once in each history votes for a public case and a position shift.
+It uses the same whitespace normalization as `published_text`. A unique winner
+with at least two votes shifts **all** its marked positions. For example, if
+two logs move from 3 and 9 to 7 and 13, a mark at 5 predicts position 9.
+Ties, weaker support or any position outside the history yield no attempt.
+The probe uses the same five-position budget and reports only totals.
+Common setup logs can agree by accident. Edits between marks can break a
+single shift. Check the source lineage separately even when this probe misses.
 
 中文说明　重排编号后，仍可能用旧版公开标注找齐证据。看新题前先固定公开提交和题名，
 逐项传入 `--published-case`。只读数据，不运行旧代码。缺失或不兼容的旧题会报错。
@@ -224,7 +235,10 @@ rewrites and releases outside the reference list independently.
 区分大小写，保留空白。带时间戳的副本如果还换了行，前两项都可能漏检。
 `published_span_collapsed` 分别合并引文和单条记录内的空白，仍区分大小写，不跨记录拼接。
 代码缩进可能影响含义，需人工复核。每项检查单独按位置去重，超过五处单列且不得分。
-三项检查与题面猜号分别报告，不能相加。
+另列 `published_background`。即使改写所有关键证据，未标注的背景日志仍可能暴露位置。
+按整条正文合并空白后，只用两份历史中各出现一次的公开非标注记录，按公开题和位置偏移投票。
+唯一最高票且至少两票时，整体平移该题的全部标注。并列、票数不足或任一位置越界都不作答。
+同样限五处，只报汇总。中途插入记录可能使统一偏移失效。各项检查与题面猜号分别报告，不能相加。
 模板重合需要排查，改写、翻译和清单外的版本仍需核实来源。
 
 After review, set `APPROVED_SHA` to the saved `pack_sha256`. Keep the pack

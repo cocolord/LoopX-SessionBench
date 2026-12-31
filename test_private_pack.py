@@ -82,7 +82,21 @@ class External(unittest.TestCase):
             load.assert_called_once_with("a" * 40, "prior")
         self.assertEqual(report.pop("published_cases")["count"], 1)
         for stage, n in [("checkpoint", 0), ("final", 1)]:
-            for probe in ("published_text", "published_span", "published_span_collapsed"):
+            self.assertEqual(
+                report["stages"][stage].pop("published_background"),
+                dict(
+                    attempted=0,
+                    exact=0,
+                    complete=0,
+                    families_with_complete=0,
+                    overflow=0,
+                ),
+            )
+            for probe in (
+                "published_text",
+                "published_span",
+                "published_span_collapsed",
+            ):
                 self.assertEqual(
                     report["stages"][stage].pop(probe),
                     dict(
@@ -188,6 +202,71 @@ class External(unittest.TestCase):
         self.assertEqual(final["published_span_collapsed"]["overflow"], 1)
         self.assertEqual(final["published_span_collapsed"]["complete"], 0)
         self.assertNotIn("pending", json.dumps(report))
+
+    def test_background_predicts_a_shift_even_when_the_quote_is_gone(self):
+        archived = (
+            "",
+            {},
+            [{"text": s} for s in ("opened bay", "bridge old check", "bridge paint")],
+            {"seq": 2, "span": "old check"},
+        )
+        for name, items, mark in (
+            (
+                "east",
+                [
+                    "opened bay",
+                    "no change",
+                    "bridge paint",
+                    "bridge inspected span east",
+                ],
+                4,
+            ),
+            (
+                "west",
+                ["start", "opened  bay", "bridge inspected span west", "bridge paint"],
+                3,
+            ),
+        ):
+            folder = self.pack / "tasks" / name
+            write_history(folder, items)
+            key = folder / "judgment.json"
+            bench.write(key, dict(json.loads(key.read_text()), seq=mark))
+        with patch("case_review.read_case", return_value=archived):
+            report = audit_decisions.audit_pack(
+                self.pack, published=["a" * 40 + ":old"]
+            )
+        early = report["stages"]["checkpoint"]
+        final = report["stages"]["final"]
+        self.assertEqual(early["published_background"]["attempted"], 1)
+        self.assertEqual(early["published_background"]["complete"], 0)
+        self.assertEqual(final["published_span_collapsed"]["attempted"], 0)
+        self.assertEqual(
+            final["published_background"],
+            dict(
+                attempted=1, exact=1, complete=1, families_with_complete=1, overflow=0
+            ),
+        )
+        self.assertNotIn("opened", json.dumps(report))
+
+    def test_background_abstains_on_ambiguous_or_partial_alignment(self):
+        prior = ("a", "b", "c", "d", "e")
+        marked = {1, 5}
+        ref = (marked, {"b": 2, "c": 3, "d": 4})
+        predict = audit_decisions.shifted_ids
+        self.assertEqual(predict(prior, [ref]), marked)
+        self.assertIsNone(predict(prior, [ref, ({2}, ref[1])]))
+        self.assertIsNone(predict(prior[1:], [ref]))
+        self.assertIsNone(predict(prior[:-1], [ref]))
+        self.assertIsNone(predict(("b", "c", "d", "c", "b"), [ref]))
+        self.assertEqual(audit_decisions.unique_positions("abaca"), {"b": 2, "c": 4})
+
+    def test_published_marks_cannot_supply_background_votes(self):
+        old = [{"text": s} for s in ("first", "another", "last")]
+        gold = {"seq": 1, "span": "first", "links": [{"seq": 3, "span": "last"}]}
+        with patch("case_review.read_case", return_value=("", {}, old, gold)):
+            _, _, backgrounds = audit_decisions.published_evidence(["a" * 40 + ":old"])
+        keys = private_pack.event_keys(old)
+        self.assertIsNone(audit_decisions.shifted_ids(keys, backgrounds))
 
     def test_missing_published_case_does_not_disclose_inputs(self):
         for args in ([], ["--pack", str(self.pack)]):

@@ -65,19 +65,51 @@ def handoff_lookup(brief, family, ids, labels):
     )
 
 
+def unique_positions(keys):
+    counts = Counter(keys)
+    return {key: i for i, key in enumerate(keys, 1) if counts[key] == 1}
+
+
 def published_evidence(refs):
-    """Read marked texts from operator-selected public cases, never from the pack."""
+    """Index public quotes and, separately, the unmarked background."""
     import case_review
 
     events, spans = set(), set()
+    backgrounds = []
     for ref in refs:
         revision, slug = ref.split(":", 1)
         _, _, history, gold = case_review.read_case(revision, slug)
         keys = private_pack.event_keys(history)
+        positions = unique_positions(keys)
+        marked = set()
         for mark in bench.evidence(gold):
-            events.add(keys[mark["seq"] - 1])
+            marked.add(mark["seq"])
+            key = keys[mark["seq"] - 1]
+            events.add(key)
             spans.add(mark["span"])
-    return events, spans
+            positions.pop(key, None)
+        backgrounds.append((marked, positions))
+    return events, spans, backgrounds
+
+
+def shifted_ids(keys, backgrounds):
+    """Infer a single reference and offset without the new labels or handoff."""
+    current = unique_positions(keys)
+    votes = Counter(
+        (index, current[key] - pos)
+        for index, (_, positions) in enumerate(backgrounds)
+        for key, pos in positions.items()
+        if key in current
+    )
+    top = votes.most_common(2)
+    if not top or top[0][1] < 2 or (len(top) == 2 and top[0][1] == top[1][1]):
+        return None
+    (index, delta), _ = top[0]
+    marked, _ = backgrounds[index]
+    shifted = {pos + delta for pos in marked}
+    if all(1 <= pos <= len(keys) for pos in shifted):
+        return shifted
+    return None
 
 
 def audit_pack(pack, *, published=()):
@@ -91,7 +123,7 @@ def audit_pack(pack, *, published=()):
     }
     refs = sorted(set(published))
     if refs:
-        events, spans = published_evidence(refs)
+        events, spans, backgrounds = published_evidence(refs)
         collapsed = {private_pack.collapse_whitespace(s) for s in spans}
     stages = {}
     for stage in ("checkpoint", "final"):
@@ -101,7 +133,12 @@ def audit_pack(pack, *, published=()):
         for name, pool in pools.items():
             counts[name] = dict(candidates=len(pool), attempted=0, exact=0, complete=0)
         if refs:
-            for name in ("published_text", "published_span", "published_span_collapsed"):
+            for name in (
+                "published_text",
+                "published_span",
+                "published_span_collapsed",
+                "published_background",
+            ):
                 hits[name] = set()
                 counts[name] = dict(attempted=0, exact=0, complete=0, overflow=0)
         for row in targets:
@@ -112,6 +149,7 @@ def audit_pack(pack, *, published=()):
             }
             if refs:
                 keys = private_pack.event_keys(history)
+                predictions["published_background"] = shifted_ids(keys, backgrounds)
                 matches = {i for i, key in enumerate(keys, 1) if key in events}
                 predictions["published_text"] = matches or None
                 # A timestamp or log wrapper changes the event key while leaving
@@ -707,7 +745,7 @@ if __name__ == "__main__":
         action="append",
         default=[],
         metavar="COMMIT:SLUG",
-        help="with --pack, look up labeled event texts from a public revision (repeatable)",
+        help="with --pack, compare quotes and background with a public revision (repeatable)",
     )
     args = parser.parse_args()
     if args.published_case and args.pack is None:
