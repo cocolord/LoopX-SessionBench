@@ -417,8 +417,12 @@ original checkout to reproduce older studies. Keep their receipts unchanged.
   no result was written. The paired report counts assigned destinations with
   an attempt or usage log but no result in `attempted_without_result`. It withholds the
   arm estimate in this case, retaining token totals from completed rows.
-  Reconcile against independent gateway and billing
-  records before claiming actual spend.
+  The paired report rejects `result`, `attempt` or `usage` files outside
+  assigned destinations in the study directory. For example, moving an
+  interrupted attempt into a backup subdirectory before rerunning the trial
+  can hide its cost. Preserve the original study and account for the retry
+  separately. Reconcile against independent gateway and billing records
+  before claiming actual spend.
 - A known gap in a completed row increments `unresolved_attempts` and leaves
   the aggregate `estimated_cost` unknown. Reported token counts and scores
   remain available. `untracked_rows` counts rows without attempt counters.
