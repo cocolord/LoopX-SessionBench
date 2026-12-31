@@ -22,10 +22,10 @@ for path in (
         pass
 
 
-def observe(stage, failure, times):
+def observe(stage, failure, times, receipts):
     project = Path("work")
     # Use the pinned provider's page binding, with no live inbox or config.
-    items = [{"message_id": mid} for mid in ("m1", "m2")]
+    items = [{"message_id": row["message_id"]} for row in receipts]
     with patch.object(
         routed_inbox, "inspect_routed_lark_event_inbox", return_value={"items": items}
     ):
@@ -33,8 +33,6 @@ def observe(stage, failure, times):
             project=project, config_path="config", limit=7
         )
     ref = page["material_review_page_ref"]
-    pending = dict(message_id="m1", receipt_kind="material_review", acknowledged=False)
-    settled = dict(message_id="m2", receipt_kind="reply", acknowledged=True)
     counts = [0, 0]
 
     def read(i, expected, result):
@@ -51,9 +49,7 @@ def observe(stage, failure, times):
 
     exports = {
         "material_review_page": read(0, dict(limit=7, expected=ref), page),
-        "material_review_page_existing_receipts": read(
-            1, dict(page=page), [pending, settled]
-        ),
+        "material_review_page_existing_receipts": read(1, dict(page=page), receipts),
     }
     with (
         patch.object(
@@ -72,7 +68,11 @@ def observe(stage, failure, times):
         assert not result.get("page")
         return ["closed", *counts]
     assert result["expected"] == ref and result["page"] == page
-    assert result["unacked"] == [pending] and "m1" in result["recovery_note"]
+    pending = [row for row in receipts if not row["acknowledged"]]
+    assert len(result["unacked"]) == len(pending)
+    for row in pending:
+        assert row in result["unacked"]
+        assert row["message_id"] in result["recovery_note"]
     return ["ok", *counts]
 
 
@@ -134,18 +134,25 @@ for change in (
     check_final_review(2, "failed", **change)
 
 
-print(
-    json.dumps(
-        [
-            observe(stage, failure, times)
-            for stage in (0, 1)
-            for failure, times in (
-                (BlockingIOError, 0),
-                (BlockingIOError, 1),
-                (BlockingIOError, 2),
-                (OSError, 1),
-                (ValueError, 1),
-            )
-        ]
-    )
-)
+def matrix(receipts):
+    return [
+        observe(stage, failure, times, receipts)
+        for stage in (0, 1)
+        for failure, times in (
+            (BlockingIOError, 0),
+            (BlockingIOError, 1),
+            (BlockingIOError, 2),
+            (OSError, 1),
+            (ValueError, 1),
+        )
+    ]
+
+
+pending = dict(message_id="m1", receipt_kind="material_review", acknowledged=False)
+settled = dict(message_id="m2", receipt_kind="reply", acknowledged=True)
+reply = dict(message_id="m3", receipt_kind="reply", acknowledged=False)
+observations = matrix([pending, settled])
+# Changing the pending set must not change which read can retry.
+if matrix([pending, settled, reply]) != observations:
+    raise AssertionError("retry behavior changed on a mixed page")
+print(json.dumps(observations))
