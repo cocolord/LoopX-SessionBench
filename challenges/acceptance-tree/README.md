@@ -79,9 +79,9 @@ when the solver correctly spends zero slots.
 
 ## Two green checks
 
-Both routes passed, but which build did the jobs check? In this follow-up
+Both jobs passed, but which checks and builds do the results cover? In this follow-up
 the migration tree already has two behavior gates. A release engineer must
-keep every applicable pass and schedule only the missing checks. The last
+keep every applicable pass and schedule only the missing checks. By default, the last
 two records are identical across views. Read the earlier release assignment
 and trace each result back to its launch.
 
@@ -119,3 +119,36 @@ Keep these eight assignments separate from the original fifteen.
 公开迁移题族，十二组单字段对照分别核对两侧。漏跑、重复、复用、引用完整性和实际行为分开
 报告。判题端始终复核两条路径，复核成本与作答者申请的执行次数分开计算。这组短历史只测
 验收决策，不能证明真实进程归属或独立长程效果。
+
+### Vary the checks recorded by the jobs
+
+A solver that memorizes the default job assignments can ignore both pass
+records. Use `--checks OAK ASH` to vary each assignment independently.
+Supply the same two values at export and grading. Each value can be
+`interactive` or `worker`. Two jobs may have checked the same route.
+
+```sh
+python3 tree_coverage.py 1 --checks worker worker > "$scratch/request.json"
+# Send only the JSON to a fresh solver.
+python3 tree_coverage.py 1 --checks worker worker --grade "$scratch/answer.json"
+```
+
+For the expanded panel, cross all eight lane assignments with all four
+check assignments. This gives 32 views **including** the eight defaults.
+Keep the operator arguments private. Report both sides correct separately
+for the 16 single-result changes that require a different action and the
+16 that must preserve it. Changing a pass on the previous build must
+leave the decision intact. A repeated pass on the candidate can still
+leave the other route unchecked.
+
+These are short controls in the same public family. Job order stays fixed.
+The panel tests sensitivity to gate assignments, without demonstrating
+long-history retrieval or proving a solver read every cited record.
+The verifier digest covers the operator source. Replay earlier submissions
+on their original revision, even for the default views.
+
+中文说明　默认八个视图的作业分工固定，记住分工就能跳过两份结果。
+用 `--checks` 按 oak、ash 的顺序分别指定检查项，允许两次检查同一路径。
+导出和判分时参数须一致。扩展组共 32 个视图，已包含默认八个。
+只改一份结果的对照中，16 对应改变决定，16 对应保持原决定，分别统计双侧正确。
+这些对照仍属同一公开开发题族。判题代码参与摘要计算，旧提交请在原版本复验。

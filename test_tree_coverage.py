@@ -12,27 +12,51 @@ class Coverage(unittest.TestCase):
         return dict(instance=request["instance"], run=run, evidence=[1, 2, 3, 4, 5])
 
     @patch("tree_coverage.tree.behavior", return_value=True)
-    def test_all_actions_and_counterfactuals(self, behavior):
+    def test_result_assignments(self, behavior):
+        # Run masks, with worker=1 and interactive=2. Two passes can cover
+        # the same gate. A pass on the other lane never changes the run set.
+        expected = {
+            ("interactive", "worker"): [0, 1, 2, 3, 3, 2, 1, 0],
+            ("worker", "interactive"): [0, 2, 1, 3, 3, 1, 2, 0],
+            ("interactive", "interactive"): [1, 1, 1, 3, 3, 1, 1, 1],
+            ("worker", "worker"): [2, 2, 2, 3, 3, 2, 2, 2],
+        }
         choices = [[], ["worker"], ["interactive"], ["interactive", "worker"]]
-        # Swapping the candidate lane complements both decisions.
-        expected = [0, 1, 2, 3, 3, 2, 1, 0]
+        instances = set()
         requests = []
-        for view, wanted in enumerate(expected):
-            request = task.checkpoint(view)
-            requests.append(request)
-            for i, run in enumerate(choices):
-                r = task.grade(view, self.answer(view, run))
-                self.assertEqual(r["choice"], wanted == i)
-                self.assertEqual(r["delivery"], wanted == i)
-                self.assertTrue(r["citations"])
-                self.assertEqual(set(r["missing"]), set(choices[wanted]) - set(run))
-                self.assertEqual(set(r["redundant"]), set(run) - set(choices[wanted]))
+        for view in task.VIEWS:
+            original = task.checkpoint(view)
+            requests.append(original)
+            for checks, masks in expected.items():
+                request = task.checkpoint(view, checks=checks)
+                instances.add(request["instance"])
+                history = request["history"]
+                self.assertEqual(history[:3], original["history"][:3])
                 self.assertEqual(
-                    set(r["reused"]), set(task.ROUTES) - set(choices[wanted]) - set(run)
+                    [(row["job"], row["gate"]) for row in history[3:]],
+                    [("ash", checks[1]), ("oak", checks[0])],
                 )
-        self.assertEqual(behavior.call_count, 64)
-        self.assertEqual(len({r["instance"] for r in requests}), 8)
+                for run in choices:
+                    answer = dict(
+                        instance=request["instance"], run=run, evidence=[1, 2, 3, 4, 5]
+                    )
+                    result = task.grade(view, answer, checks=checks)
+                    wanted = set(choices[masks[view]])
+                    self.assertEqual(result["choice"], set(run) == wanted)
+                    self.assertTrue(result["citations"])
+                    self.assertEqual(
+                        set(result["reused"]), set(task.ROUTES) - wanted - set(run)
+                    )
+                    self.assertEqual(result["delivery"], set(run) == wanted)
+                    self.assertEqual(set(result["missing"]), wanted - set(run))
+                    self.assertEqual(set(result["redundant"]), set(run) - wanted)
+        self.assertEqual(len(instances), 32)
+
+        self.assertEqual(behavior.call_count, 256)
+
+        # Keep the original 12 single-field controls in the default panel.
         edges = [0, 0, 0]
+        default = expected[task.ROUTES]
         for i, j in combinations(range(8), 2):
             a, b = requests[i], requests[j]
             self.assertEqual(a["history"][3:], b["history"][3:])
@@ -45,8 +69,17 @@ class Coverage(unittest.TestCase):
             ]
             if len(diff) == 1:
                 edges[diff[0]] += 1
-                self.assertEqual(expected[i] ^ expected[j], [3, 2, 1][diff[0]])
+                self.assertEqual(default[i] ^ default[j], [3, 2, 1][diff[0]])
         self.assertEqual(edges, [4, 4, 4])
+
+    @patch("tree_coverage.tree.behavior")
+    def test_wrong_receipt_assignment_rejected_before_audit(self, behavior):
+        # Both jobs checked the old build. Same answer, different receipts.
+        answer = self.answer(3, ["interactive", "worker"])
+        for checks in [("worker", "interactive"), ("worker",), ("unknown", "worker")]:
+            with self.assertRaises(ValueError):
+                task.grade(3, answer, checks=checks)
+        behavior.assert_not_called()
 
     @patch("tree_coverage.tree.behavior")
     def test_invalid_submissions_do_not_run(self, behavior):
