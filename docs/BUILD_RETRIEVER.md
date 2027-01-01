@@ -475,6 +475,22 @@ to token totals. Keep the response count unknown for those builds. Even a
 match cannot account for requests with no recorded response. Reconcile
 failed attempts and actual charges separately with the provider.
 
+A `compacted` event can reference a response by `compaction_response_id`,
+a copy in `latest_token_usage_record`, or both. Check these against the
+latest response in that session since the previous compaction. A copied
+record must match the response identity, model and the three measured
+counters at each reported level. A missing or conflicting reference stops
+grading even if the remaining totals agree. Markers with neither field
+still contribute no tokens. Never add a copied response to the total.
+A repeated snapshot can precede a later update. The final snapshot still
+has to reconcile. If both the response and its reference disappear,
+these checks alone cannot detect the missing work.
+
+中文说明　压缩事件引用的响应须在同一会话中有可核对的原记录。即使剩余
+明细与累计值相符，引用丢失或矛盾也会阻止评分。内嵌副本不重复计费。
+没有引用的旧标记仍按原方式处理。原记录和引用一起丢失时，仅靠本地日志
+无法证明计量完整。
+
 When a response reports `turn_token_usage`, the operator checks its cumulative
 counts against the responses for that native turn in the same session. An
 unbound or inconsistent total stops grading. If every response supplies that

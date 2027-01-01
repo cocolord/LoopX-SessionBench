@@ -191,6 +191,30 @@ def _token_counts(raw):
     return {k: raw[k] for k in _TOKEN_FIELDS}
 
 
+def _check_compaction(marker, latest):
+    # A copied usage record corroborates a response. It cannot replace it
+    # or contribute a second charge, even across a repeated token snapshot.
+    response = marker.get("compaction_response_id")
+    mirror = marker.get("latest_token_usage_record")
+    if response is None and mirror is None:
+        return
+    if latest is None or (response is not None and response != latest["response_id"]):
+        raise ValueError("unmatched compaction response")
+    if mirror is None:
+        return
+    identity = (
+        "response_id", "model", "session_id", "thread_id", "turn_id", "root_turn_id"
+    )
+    if not isinstance(mirror, dict) or any(
+        mirror.get(k) != latest.get(k) for k in identity
+    ):
+        raise ValueError("inconsistent compaction identity")
+    for key in ("usage", "turn_token_usage", "thread_token_usage"):
+        if key in mirror or key in latest:
+            if _token_counts(mirror.get(key)) != _token_counts(latest.get(key)):
+                raise ValueError("inconsistent compaction usage")
+
+
 def usage(profile, expected=None):
     # Native token events are cumulative. Never add every partial snapshot.
     sessions = list((profile / "sessions").rglob("*.jsonl"))
@@ -206,6 +230,7 @@ def usage(profile, expected=None):
     }
     for path in sessions:
         observed = None
+        latest = None
         last = None
         contexts = 0
         # A native turn belongs to this session, even if another file uses
@@ -235,6 +260,7 @@ def usage(profile, expected=None):
                         ):
                             return None
                         response_ids.add(response)
+                        latest = payload
                         if expected and payload.get("model") != expected[0]:
                             route_matches = False
                         if observed is None:
@@ -260,6 +286,9 @@ def usage(profile, expected=None):
                             and _token_counts(payload["thread_token_usage"]) != observed
                         ):
                             return None
+                    if event.get("type") == "compacted":
+                        _check_compaction(payload, latest)
+                        latest = None
                     if event.get("type") == "turn_context":
                         contexts += 1
                         if (

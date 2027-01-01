@@ -155,6 +155,80 @@ class Harness(unittest.TestCase):
             self.assertEqual(result["reconciled_responses"], 3)
             self.assertEqual(result["input_tokens"], 12)
 
+    def test_compaction_cannot_hide_a_missing_response(self):
+        from tempfile import TemporaryDirectory
+
+        def counts(n):
+            return dict(input_tokens=3 * n, cached_input_tokens=n, output_tokens=2 * n)
+
+        def snapshot(n):
+            return dict(
+                type="event_msg",
+                payload=dict(type="token_count", info=dict(total_token_usage=counts(n))),
+            )
+
+        def response(key, n):
+            return dict(
+                type="token_usage_record",
+                payload=dict(
+                    response_id=key, turn_id="work", model="selected",
+                    usage=counts(1), turn_token_usage=counts(n),
+                ),
+            )
+
+        first, second = response("one", 1), response("two", 2)
+        mirror = second["payload"]
+        marker = dict(
+            type="compacted",
+            payload=dict(compaction_response_id="two", latest_token_usage_record=mirror),
+        )
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            sessions = root / "sessions"
+            sessions.mkdir()
+
+            def write(name, events):
+                (sessions / name).write_text("".join(json.dumps(e) + "\n" for e in events))
+
+            def usage(*events):
+                write("job.jsonl", events)
+                return builder_loopx.usage(root)
+
+            start = [first, snapshot(1)]
+            valid = usage(*start, second, snapshot(2))
+            self.assertEqual(valid["reconciled_responses"], 2)
+            for events in (
+                [snapshot(2), marker, snapshot(2)],
+                [dict(type="compacted", payload=dict(compaction_response_id="two")), snapshot(2)],
+                [dict(type="compacted", payload=dict(latest_token_usage_record=mirror)), snapshot(2)],
+                [marker, snapshot(1), snapshot(2)],
+                [dict(type="compacted", payload={}), snapshot(2)],
+            ):
+                self.assertEqual(usage(*start, second, *events), valid)
+
+            # The old snapshot and the surviving detail agree after a lost write.
+            self.assertIsNone(usage(*start, marker, snapshot(1)))
+            self.assertIsNone(usage(snapshot(1), marker))
+            self.assertIsNone(usage(marker, *start, second, snapshot(2)))
+            self.assertIsNone(usage(*start, second, marker, snapshot(1)))
+            self.assertIsNone(usage(*start, second, marker, marker, snapshot(2)))
+            for change in (
+                dict(compaction_response_id="one"),
+                dict(latest_token_usage_record=first["payload"]),
+                dict(latest_token_usage_record=dict(mirror, turn_id="another")),
+                dict(latest_token_usage_record=dict(mirror, usage=counts(2))),
+                dict(latest_token_usage_record=dict(mirror, turn_token_usage=counts(1))),
+                dict(latest_token_usage_record=dict(
+                    mirror, usage=dict(counts(1), cached_input_tokens=True)
+                )),
+            ):
+                with self.subTest(change=change):
+                    altered = dict(marker, payload=marker["payload"] | change)
+                    self.assertIsNone(usage(*start, second, altered, snapshot(2)))
+
+            write("other.jsonl", [*start, second, snapshot(2)])
+            self.assertIsNone(usage(marker, snapshot(0)))
+
     def test_turn_costs_survive_interruption_and_session_id_reuse(self):
         from tempfile import TemporaryDirectory
 
