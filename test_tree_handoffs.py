@@ -97,19 +97,48 @@ class TreeHandoffs(unittest.TestCase):
         with self.assertRaises(subprocess.CalledProcessError):
             task.behavior("migration", "both", None)
 
-    @unittest.skipUnless(shutil.which("node"), "requires Node")
-    def test_both_entrypoints_matter(self):
+    def replace_once(self, name, old, new):
         original = shutil.copyfile
 
-        def broken(src, dst):
+        def copy_variant(src, dst):
             original(src, dst)
-            if dst.name == "dispatch.mjs":
+            if dst.name == name:
                 text = dst.read_text()
-                dst.write_text(
-                    text.replace("return schedule(record)", "return false", 1)
-                )
+                self.assertIn(old, text)
+                dst.write_text(text.replace(old, new, 1))
+            return dst
 
+        return patch("tree_handoffs.shutil.copyfile", side_effect=copy_variant)
+
+    @unittest.skipUnless(shutil.which("node"), "requires Node")
+    def test_dispatch_checks_attempt_identity_in_both_directions(self):
+        condition = "record.owner !== record.attempt"
+
+        for variant, accepted in [
+            ("record.owner > record.attempt", False),
+            ("record.owner < record.attempt", False),
+            ("record.attempt !== 8", False),
+            ("record.owner !== 8 || " + condition, False),
+            ("record.attempt !== record.owner", True),
+        ]:
+            with self.subTest(variant=variant), self.replace_once(
+                "dispatch.mjs", condition, variant
+            ):
+                reply = self.reply("migration", "covered")
+                result = task.grade("migration", "covered", reply)
+                self.assertTrue(result["choice"] and result["reuse"])
+                self.assertEqual(result["verified"], accepted)
+                self.assertEqual(result["delivery"], accepted)
+
+    @unittest.skipUnless(shutil.which("node"), "requires Node")
+    def test_both_entrypoints_matter(self):
         self.assertTrue(task.behavior("migration", "both", None))
-        with patch("tree_handoffs.shutil.copyfile", side_effect=broken):
+        with self.replace_once("dispatch.mjs", "return schedule(record)", "return false"):
             self.assertTrue(task.behavior("migration", "worker", None))
             self.assertFalse(task.behavior("migration", "both", None))
+
+    @unittest.skipUnless(shutil.which("node"), "requires Node")
+    def test_duplicate_attempt_pair_cannot_replace_missing_observations(self):
+        with self.replace_once("verify.mjs", "[7, 8]", "[8, 7]"):
+            with self.assertRaisesRegex(RuntimeError, "incomplete dispatch observations"):
+                task.behavior("migration", "worker", None)

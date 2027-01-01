@@ -18,6 +18,34 @@ live Goals, external models or private data are needed.
 | Revision | missing | Required gate has no command |
 | Revision | ready | Required gate has a command and no result |
 
+## Reproduce three failure cases
+
+From the repository root with Python 3.12 and Node 24 on PATH, run the
+following offline checks. All three should pass without skips.
+
+```sh
+node --version && python3 -BE -m unittest -v \
+  test_tree_handoffs.TreeHandoffs.test_dispatch_checks_attempt_identity_in_both_directions \
+  test_tree_coverage.Coverage.test_result_assignments \
+  test_two_layer.TwoLayers.test_two_layer_report_rejects_unassigned_retries
+```
+
+1. A check that rejects only older attempts admits a newer, unrelated attempt.
+   The test changes the code in a temporary copy, runs both Node routes and
+   requires the audit to catch the fault even when the solver reused a pass.
+2. Both jobs can pass the same gate. The test compares all four run sets on
+   32 histories against an independent table with successful behavior checks
+   simulated. It tests scheduling separately from code correctness.
+3. An interrupted retry saved outside its assigned slot must invalidate the
+   report. The test adds an extra log or result to each layer in turn and
+   checks recovery after removal. This cannot recover costs outside the study.
+
+These checks use no models. They do not exercise the historical LoopX
+regression or establish a model ranking. The expanded dispatch verifier
+changes request identifiers for both exercises, including regression views.
+Use [e4cbe76](https://github.com/loopx-project/LoopX-SessionBench/commit/e4cbe76f530fdbcc836eb01817beb6793150c581)
+to replay the previous verifier. Keep submissions tied to their original version.
+
 ## Operator procedure
 
 Use a fresh checkout and an external scratch directory. Record the benchmark
@@ -68,8 +96,10 @@ when the solver correctly spends zero slots.
   launcher or only one migrated route can still fail delivery. A null verified
   result means no check ran. Keep malformed replies as failures and unavailable
   infrastructure as missing. A Node crash or missing route observations
-  abort grading. The judge checks all 20 input combinations per selected
-  route, including refusal of another attempt. Report both regression sides together per state.
+  abort grading. For each selected route the judge checks 20 retry and
+  acknowledgement combinations for each of four owner and attempt pairs.
+  Matching pairs must follow the policy. Earlier and later foreign attempts
+  must both be rejected. Report both regression sides together per state.
   Keep migration separate. Count one public regression family and one synthetic
   family. No new blind samples or changes to Native repair scores.
 
