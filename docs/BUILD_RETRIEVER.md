@@ -57,6 +57,20 @@ If either journal file is missing, restore it before reuse. Older runs without
 this record cannot be distinguished from manual runs if both files are lost.
 Keep an independent copy of the trial mode and receipts.
 
+For new autonomous runs, the final event and the operator receipt both carry
+`start_sha256`, the SHA-256 of the exact `started.json` bytes written when the
+clock started. Keep those bytes intact, including whitespace. Swapping the
+arm, model, budget or task brief can otherwise leave a plausible timeline
+for the same module. Final grading requires the binding. Reuse of already
+graded runs from before this field remains available with the old checks.
+Do not backfill them or infer that they passed the new check.
+
+Before comparing arms, independently check the recorded brief, benchmark
+version, client and window against the study plan. Inspect host records for
+actual delivery. The digest detects mismatched records under operator custody.
+It cannot prove that the solver received the brief or authenticate a rewritten
+archive.
+
 Each operator detail row includes the [report group](PANELS.md#reporting-short-native-histories). Keep short Native replays visible when inspecting failures. They still count toward complete-family coverage. That aggregate measures the entire assigned roster and cannot stand in for long-history retrieval. Neither the module input nor the aggregate checkpoint feedback receives these labels.
 
 Freeze each final artifact before looking at any final diagnostic. Evaluate **every** delivered product on the [same executable pairs](AGENTIC_RETRIEVAL_RFC.md#run-the-public-pilot). Never select a winner from the fixed-query panel.

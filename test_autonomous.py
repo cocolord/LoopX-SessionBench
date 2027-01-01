@@ -125,6 +125,14 @@ class Autonomous(unittest.TestCase):
         self.assertEqual(acceptance.frozen(run), seal["sha256"])
         receipt = run / "final/results.json"
         packet = json.loads(receipt.read_text())
+        # A modern journal cannot be downgraded by dropping receipt fields.
+        packet["operator_capture"].pop("start_sha256")
+        receipt.write_text(json.dumps(packet))
+        with self.assertRaises(ValueError):
+            acceptance.frozen(run)
+        seal.pop("start_sha256")
+        journal(bound)
+        self.assertEqual(acceptance.frozen(run), seal["sha256"])
         packet.pop("operator_capture")
         receipt.write_text(json.dumps(packet))
         journal(feedback)
@@ -132,6 +140,58 @@ class Autonomous(unittest.TestCase):
         journal(dict(feedback, checkpoint_sha256=start["sha256"]))
         with self.assertRaises(ValueError):
             acceptance.frozen(run)
+
+    @patch.object(build, "evaluate", return_value=({}, []))
+    def test_start_record_stays_with_its_final(self, grade):
+        for fixed in (False, True):
+            with self.subTest(fixed=fixed), TemporaryDirectory() as tmp:
+                run, work = Path(tmp) / "run", Path(tmp) / "work"
+                with patch.object(build, "cases", return_value=[]):
+                    autonomous.prepare(run, work, 30, fixed_window=fixed)
+                trial = autonomous.Trial(run, work, 30, dict(fixed_window=fixed, arm="turn"))
+                start = run / "started.json"
+                original = start.read_bytes()
+                meta = json.loads(original)
+                # Change the operator file before collection. The seal must
+                # identify what the clock started with, even without a checkpoint.
+                other = dict(meta, settings=dict(meta["settings"], arm="plain"))
+                start.write_text(json.dumps(other))
+                (work / ("candidate.mjs" if fixed else "final.mjs")).write_bytes(self.first)
+                final = trial.collect(lambda: False)
+                grade.reset_mock()
+                with self.assertRaises(ValueError):
+                    build.submit(run, "final", final, autonomous=True)
+                grade.assert_not_called()
+                start.write_bytes(original)
+                log = run / "events.jsonl"
+                events = log.read_bytes()
+                seal = trial.events[-1].copy()
+                seal.pop("start_sha256")
+                log.write_text("\n".join(map(json.dumps, [*trial.events[:-1], seal])))
+                with self.assertRaises(ValueError):
+                    build.submit(run, "final", final, autonomous=True)
+                grade.assert_not_called()
+
+                log.write_bytes(events)
+                build.submit(run, "final", final, autonomous=True)
+                receipt = json.loads((run / "final/results.json").read_bytes())
+                self.assertEqual(
+                    receipt["operator_capture"]["start_sha256"],
+                    hashlib.sha256(original).hexdigest(),
+                )
+                for change in (other, dict(meta, seconds=31), dict(meta, brief="a" * 64)):
+                    start.write_text(json.dumps(change))
+                    with self.assertRaises(ValueError):
+                        acceptance.frozen(run)
+                # An internally consistent replacement journal still has
+                # to agree with the receipt kept by the operator.
+                seal["start_sha256"] = hashlib.sha256(start.read_bytes()).hexdigest()
+                log.write_text("\n".join(map(json.dumps, [*trial.events[:-1], seal])))
+                with self.assertRaises(ValueError):
+                    acceptance.frozen(run)
+                start.write_bytes(original)
+                log.write_bytes(events)
+                self.assertEqual(acceptance.frozen(run), receipt["sha256"])
 
     def test_final_only_and_seal(self):
         (self.work / "final.mjs").write_bytes(self.first)
@@ -321,10 +381,8 @@ class Autonomous(unittest.TestCase):
             final = trial.collect(lambda: False)
         self.assertEqual(final.read_bytes(), self.first)
         self.assertEqual(trial.events[-1]["elapsed"], 31)
-        receipt = dict(stage="final", sha256=trial.events[-1]["sha256"])
-        (run / "final").mkdir()
-        (run / "final/results.json").write_text(json.dumps(receipt))
-        shutil.copyfile(final, run / "final/submission.mjs")
+        with patch.object(build, "evaluate", return_value=({}, [])):
+            receipt = build.submit(run, "final", final, autonomous=True)
         self.assertEqual(acceptance.frozen(run), receipt["sha256"])
         self.assertEqual(trial.events[0]["elapsed"], 29.75)
 
