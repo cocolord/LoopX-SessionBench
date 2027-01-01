@@ -444,6 +444,53 @@ checks cannot detect using the same label twice or rewriting the roster.
 `--assignment`，冻结研究时从原始分配表取出 `--expect-assignment`。
 重试另编新号并保留先前开销。编号匹配不证明实际执行或付费。
 
+#### Check the comparison before launching solvers · 求解前核对分组
+
+For a fixed-window comparison, keep the original assignment table outside
+the checkout and solver workspace. Use one row per intended build, keyed by
+its private label. This example abbreviates the random labels.
+
+```json
+{
+  "first":  {"arm":"turn","entry":"loopx-planned","repeat":1,"seconds":1200},
+  "second": {"arm":"turn","entry":"loopx-planned","repeat":2,"seconds":1200}
+}
+```
+
+After freezing each study, make a separate location file. Resolve relative
+paths from this file's directory. Each study directory contains `study.json`.
+
+```json
+{
+  "first":  {"run":"runs/a","study":"studies/a"},
+  "second": {"run":"runs/b","study":"studies/b"}
+}
+```
+
+```sh
+python3 audit_roster.py "$PRIVATE/roster.json" "$PRIVATE/paths.json"
+```
+
+The optional audit compares the supplied slots with their recorded starts,
+final captures and assigned studies. It checks a common build window,
+version, brief, client, revision, workload, model and effort. Repeats of the
+same arm and entry must keep the remaining builder settings. Frozen solver
+plans may differ only in study ID, assignment and product module digest.
+Two distinct attempts may deliver identical bytes. Keep the count of
+distinct modules separate from the number of assigned builds.
+
+A mismatch stops this check. Keep missing attempts and retry costs in the
+operator record. Check the intended grid against the original roster
+independently. A consistent subset in both files, a shared bad setting or
+a rewritten roster can escape comparison. Continue to use the original
+admission and report checks for each study. This audit runs no solver,
+checks no live image and grants no authority to start a study.
+
+中文说明　先独立留存分配表，再按每个编号登记构建和研究目录。运行上面的
+命令可查漏项、错放、重复占位和组间条件漂移。两次构建可以生成同一份代码。
+实验组数与重复次数取自原表，须另核对预定方案。两份表同时漏项、所有组共用
+的错误、真实执行和账单仍需独立复核。不要把分配表或本机路径交给求解器。
+
 ### Configuration
 
 Omitted task entry, iteration context and context delivery
