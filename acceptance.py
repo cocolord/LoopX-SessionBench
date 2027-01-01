@@ -316,6 +316,26 @@ def retrieval(row, view, digest, ids):
     return complete, len(set(found or []).intersection(ids)) / len(ids)
 
 
+def _shell_output(row):
+    data = row["shell_output"]
+    if (
+        not isinstance(data, dict)
+        or set(data) != {"replies", "truncated", "chars", "utf8_bytes"}
+        or any(type(n) is not int for n in data.values())
+        or type(row.get("calls")) is not int
+        or not 0 <= data["truncated"] <= data["replies"] <= row["calls"]
+        # Only the last call can expire before send. That exit ends the loop.
+        or row["calls"] - data["replies"] > int(row.get("timed_out") is True)
+        or not (
+            data["truncated"] * native.SHELL_OUTPUT_LIMIT
+            <= data["chars"] <= data["replies"] * native.SHELL_OUTPUT_LIMIT
+        )
+        or not data["chars"] <= data["utf8_bytes"] <= 4 * data["chars"]
+    ):
+        raise ValueError("invalid shell output counts")
+    return data
+
+
 def metering(rows, rates):
     """Price observed tokens only when no known request is missing usage."""
     fields = (
@@ -329,7 +349,10 @@ def metering(rows, rates):
     close_times = []
     grading_seconds = 0.0
     timed = 0
+    observed_shells = []
     for row in rows:
+        if "shell_output" in row:
+            observed_shells.append(_shell_output(row))
         if "recall_close_seconds" in row:
             elapsed = row["recall_close_seconds"]
             if type(elapsed) not in (int, float) or not 0 <= elapsed < math.inf:
@@ -381,6 +404,10 @@ def metering(rows, rates):
         untracked_rows=untracked,
         recall_close_timed_rows=len(close_times),
         observed_recall_close_seconds=sum(close_times) if close_times else None,
+        shell_output_rows=len(observed_shells),
+        observed_shell_output={
+            key: sum(item[key] for item in observed_shells) for key in observed_shells[0]
+        } if observed_shells else None,
         grading_timed_rows=timed,
         observed_grading_seconds=grading_seconds if timed else None,
     )

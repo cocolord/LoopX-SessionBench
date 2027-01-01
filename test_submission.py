@@ -16,7 +16,10 @@ from test_acceptance import trial
 
 
 class Submission(unittest.TestCase):
-    def exercise(self, answer, *, late=False, arm="evidence", early=False, prior=b"[1]"):
+    def exercise(
+        self, answer, *, late=False, arm="evidence", early=False,
+        prior=b"[1]", stdout=b"hits", stderr=b""
+    ):
         now = [0]
         replies = []
         sealed = []
@@ -69,7 +72,7 @@ class Submission(unittest.TestCase):
                 patch.object(
                     native.subprocess,
                     "run",
-                    return_value=subprocess.CompletedProcess([], 0, b"hits", b""),
+                    return_value=subprocess.CompletedProcess([], 0, stdout, stderr),
                 ) as run,
                 patch.object(native, "verify", return_value={}),
             ):
@@ -95,6 +98,40 @@ class Submission(unittest.TestCase):
                 [b"lookup"],
             )
             return receipt, sealed[0]
+
+    def test_shell_output_is_the_delivered_text_not_recall_or_model_usage(self):
+        empty, _ = self.exercise(None, early=True)
+        self.assertEqual(empty["shell_output"], dict(replies=0, truncated=0, chars=0, utf8_bytes=0))
+        text = "界" * 15999
+        exact, _ = self.exercise(None, stdout=text.encode(), stderr=b"x")
+        clipped, _ = self.exercise(None, stdout=text.encode(), stderr=b"xy")
+        for row, count in ((exact, 0), (clipped, 1)):
+            self.assertEqual(row["tool_bytes"], 4)
+            self.assertEqual(row["shell_output"], dict(replies=1, truncated=count, chars=16000, utf8_bytes=47998))
+        self.assertIsNone(acceptance.metering([{}], None)["observed_shell_output"])
+        report = acceptance.metering([empty, exact, clipped, {}], None)
+        self.assertEqual(report["shell_output_rows"], 3)
+        self.assertEqual(report["observed_shell_output"], dict(replies=2, truncated=1, chars=32000, utf8_bytes=95996))
+        for bad in (
+            None, {}, {"replies": 2}, {"truncated": True}, {"chars": 15999},
+            {"chars": 16001}, {"utf8_bytes": 15999}, {"utf8_bytes": 64001},
+        ):
+            value = dict(clipped["shell_output"], **bad) if bad else bad
+            with self.assertRaisesRegex(ValueError, "shell output"):
+                acceptance.metering([dict(clipped, shell_output=value)], None)
+
+    def test_missing_shell_reply_requires_a_deadline_exit(self):
+        row, _ = self.exercise(None, stdout=b"")
+        counts = row["shell_output"]
+        self.assertEqual(counts, dict(replies=1, truncated=0, chars=0, utf8_bytes=0))
+        missing = dict(row, shell_output=dict(counts, replies=0))
+        for bad in (missing, dict(missing, calls=2, timed_out=True)):
+            with self.assertRaisesRegex(ValueError, "shell output"):
+                acceptance.metering([bad], None)
+        # The final data-only answer may itself arrive late after all replies.
+        late, _ = self.exercise(None, late=True)
+        self.assertTrue(late["timed_out"])
+        self.assertEqual(acceptance.metering([late], None)["observed_shell_output"]["replies"], 1)
 
     def test_export_before_final_is_not_the_last_answer(self):
         correct = [1, 2, 3, 4, 5]
