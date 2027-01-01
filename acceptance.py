@@ -463,6 +463,17 @@ def checked_cost(cost, trials):
     )
 
 
+def check_receipt_slots(root, expected):
+    """Reject extra work even when a retry has filled every assigned slot."""
+    # An interrupted trial can leave only a transport journal.
+    for path in root.rglob("*"):
+        if path.name == "result" or (
+            path.name in ("attempt", "usage") and path.is_file()
+        ):
+            if path.with_name("result") not in expected:
+                raise ValueError("unassigned receipt or transport journal")
+
+
 def combined(exports, receipts, digest, entries, repeats, rates=None):
     """Match within each round before averaging. Never pool best attempts."""
     if repeats < 1:
@@ -474,7 +485,8 @@ def combined(exports, receipts, digest, entries, repeats, rates=None):
         for f, name, _ in entries
         for layer, arm in layers.items()
     }
-    if set(receipts.glob("*/*/*/*/result")) != expected.keys():
+    check_receipt_slots(receipts, expected)
+    if not all(path.is_file() for path in expected):
         raise ValueError("expected exactly the assigned trials")
     rows = {slot: load(path) for path, slot in expected.items()}
     report = combined_rows(exports, rows, digest, entries, repeats, rates)
