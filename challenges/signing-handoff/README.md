@@ -49,7 +49,10 @@ and N. Both sides require recovering the same missing event. Report both
 sides together. Within the turn, relay each response before the next call.
 The final command ends the session. Read the grade on stderr.
 
-- `recovered` checks the exact read obligation. `planned` checks the edits.
+- `recovered` checks the requested position and the full returned record
+  against the archive. `planned` checks acknowledged edits. A rejected
+  command remains in `commands` and stops the turn. It supplies no evidence
+  and cannot undo an earlier acknowledgement. `run_requests` counts attempts.
 - `complete` checks the committed queue through a fresh SQLite connection.
   The Linux row must survive, one correct Mac operation must exist and
   nothing can remain pending. Guessing the right write can pass this check.

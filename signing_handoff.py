@@ -121,6 +121,8 @@ def play(change, gap, receive, send):
     request = digest(prompt)
     commands = []
     exchanges = []
+    expected = [(gap, digest({"record": history[gap - 1]}))] if gap else []
+    reads, edits = [], []
 
     def take():
         raw = receive()
@@ -128,7 +130,14 @@ def play(change, gap, receive, send):
         return raw
 
     def reply(row):
-        exchanges.append(["output", digest(row)])
+        # A rejected request stays in commands but supplies no record or edit.
+        response = digest(row)
+        command = commands[-1]
+        if "read" in command:
+            reads.append((command["read"], response))
+        if "replace" in command and row == {"updated": True}:
+            edits.append(command["replace"])
+        exchanges.append(["output", response])
         send(row)
 
     with TemporaryDirectory() as directory:
@@ -136,9 +145,7 @@ def play(change, gap, receive, send):
         send(prompt)
         stop = execute(path, history, take, reply, commands)
         result = audit(path, target)
-    reads = [c["read"] for c in commands if isinstance(c, dict) and "read" in c]
-    edits = [c["replace"] for c in commands if isinstance(c, dict) and "replace" in c]
-    recovered = reads == ([gap] if gap else [])
+    recovered = reads == expected
     planned = edits == ([] if target == OLD else [target])
     launched = sum(isinstance(c, dict) and c.get("run") is True for c in commands)
     return dict(**result, request=request, verifier=digest([Path(__file__).read_text(), sys.version]),

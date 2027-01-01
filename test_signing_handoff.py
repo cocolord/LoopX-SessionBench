@@ -82,6 +82,41 @@ class TestSigningHandoff(unittest.TestCase):
         with self.assertRaises(ValueError):
             desk.prepare(212, 784)
 
+    def test_rejected_commands_do_not_supply_evidence(self):
+        for script in ([{"read": 212.0}], [RUN, {"read": 212}],
+                       [{"read": 212, "run": True}]):
+            report, replies = play(212, 212, *script)
+            self.assertEqual(report["stop"], "invalid")
+            self.assertEqual(report["commands"], script)
+            self.assertFalse(any("record" in r for r in replies))
+            self.assertFalse(report["recovered"])
+        edit = {"replace": {"dispatch": "job-194"}}
+        late, _ = play(212, 0, RUN, edit)
+        self.assertFalse(late["planned"])
+        self.assertEqual(late["written"], [desk.OLD])
+        duplicate, _ = play(212, 212, {"read": 212}, edit, edit)
+        self.assertTrue(duplicate["recovered"])
+        self.assertTrue(duplicate["planned"])
+        self.assertFalse(duplicate["delivery"])
+
+    def test_read_must_return_the_requested_row(self):
+        real = desk.execute
+
+        def stale(path, history, receive, send, commands):
+            def relay(row):
+                if corrupt and "record" in row:
+                    row["record"]["text"] = "unavailable"
+                send({"record": history[0]} if not corrupt and "record" in row else row)
+            return real(path, history, receive, relay, commands)
+
+        with patch.object(desk, "execute", stale):
+            for corrupt in (False, True):
+                with self.subTest(same_position=corrupt):
+                    report, _ = play(0, 212, {"read": 212}, RUN, FINISH)
+                    self.assertTrue(report["complete"])
+                    self.assertFalse(report["recovered"])
+                    self.assertFalse(report["delivery"])
+
     def test_claimed_success_without_correct_persistence(self):
         real = desk.execute
         for sql in ("DELETE FROM outbox WHERE leg='linux-x64'",
