@@ -33,13 +33,18 @@ def arms(plan):
 
 
 def digest(root, paths):
+    return _digest_with_manifest(root, paths)[0]
+
+
+def _digest_with_manifest(root, paths):
     manifest = {}
     for path in sorted(paths):
         with path.open("rb") as stream:
             manifest[str(path.relative_to(root))] = hashlib.file_digest(
                 stream, "sha256"
             ).hexdigest()
-    return hashlib.sha256(json.dumps(manifest, sort_keys=True).encode()).hexdigest()
+    revision = hashlib.sha256(json.dumps(manifest, sort_keys=True).encode()).hexdigest()
+    return revision, manifest
 
 
 def fixture(task):
@@ -96,10 +101,11 @@ def _runtime_inputs():
         kit.update(executable.verifier_scripts(family))
     files = [native.ROOT / p for p in paths]
     files.extend(native.ROOT / p.relative_to(executable.HERE) for p in kit)
-    code = digest(native.ROOT, files)
+    code, manifest = _digest_with_manifest(native.ROOT, files)
     # Keep the exact bytes covered by the digest for every round of the report.
     definition = (native.ROOT / "acceptance.json").read_bytes()
-    return hashlib.sha256(bytes.fromhex(code) + definition).hexdigest(), definition
+    revision = hashlib.sha256(bytes.fromhex(code) + definition).hexdigest()
+    return revision, definition, manifest["execution/query.py"]
 
 
 def panel_views(exports, entries):
@@ -297,7 +303,7 @@ def recall_activity(row):
 
 def report(root, plan, exports=None):
     """Absent controls stay unknown. Partial panels cannot yield a point estimate."""
-    revision, definition = _runtime_inputs()
+    revision, definition, bm25_sha256 = _runtime_inputs()
     if plan["protocol"] != native.PROTOCOL or plan["runtime"] != revision:
         raise ValueError("score with the frozen protocol and checkout")
     product = plan["product"]
@@ -334,7 +340,9 @@ def report(root, plan, exports=None):
                 continue
             row = acceptance.load(path)
             if (
-                row["arm"] != arm
+                "obelisk_projection" in row
+                or "obelisk_skill_revision" in row
+                or row["arm"] != arm
                 or row["view"] != plan["views"][key]["view"]
                 or row.get("image_id") != study_image(plan, key)
                 or row["protocol"] != plan["protocol"]
@@ -342,6 +350,7 @@ def report(root, plan, exports=None):
                 or row["effort"] != plan["effort"]
                 or acceptance.receipt_study(row, n) != binding(plan, n)["study"]
                 or (arm == product and row["sha256"] != plan["providers"][arm])
+                or (arm == "bm25" and row.get("sha256") != bm25_sha256)
                 or (arm in ("sess", "obelisk") and arm not in plan["providers"])
                 or (arm in (product, "bm25") and type(row["interface_ok"]) is not bool)
             ):

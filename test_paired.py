@@ -43,7 +43,7 @@ class Pairing(unittest.TestCase):
             )
         (self.root / "study.json").write_text(json.dumps(self.plan))
 
-    def populate(self, arm):
+    def populate(self, arm, **changes):
         for n in (1, 2):
             for f, v, digest in self.entries:
                 success = (f != "c") if arm == "candidate" else f == "c"
@@ -71,6 +71,7 @@ class Pairing(unittest.TestCase):
                     ),
                     image_id=self.plan["images"][f"{f}/{v}"],
                     **paired.binding(self.plan, n),
+                    **changes,
                 )
                 path = self.root / arm / str(n) / f / v
                 path.mkdir(parents=True)
@@ -423,6 +424,48 @@ console.log(argv[0] === 'second' ? 'next page' : 'ok');""")
                     paired.validate_setup(dict(row, provider_setup_seconds=t))
             paired.validate_setup(dict(row, provider_setup_seconds=6))
 
+    def test_report_excludes_standalone_obelisk_diagnostics(self):
+        self.plan["providers"]["obelisk"] = "b" * 64
+        self.populate("obelisk", provider_setup_seconds=1)
+        self.populate("free")
+        arms = paired.report(self.root, self.plan)["arms"]
+        self.assertEqual(arms["obelisk"]["provider_setup_seconds"], 12)
+        for arm in ("obelisk", "free"):
+            self.assertTrue(arms[arm]["available"])
+            path = self.root / arm / "1/a/v/result"
+            row = json.loads(path.read_text())
+            for change in (
+                dict(obelisk_projection="event-kind-v1"),
+                dict(obelisk_projection="text"),
+                dict(obelisk_projection=None),
+                dict(obelisk_skill_revision=native.OBELISK_SKILL_REV),
+                dict(obelisk_skill_revision=None),
+            ):
+                with self.subTest(arm=arm, change=change):
+                    path.write_text(json.dumps(row | change))
+                    with self.assertRaisesRegex(ValueError, "mismatched trial"):
+                        paired.report(self.root, self.plan)
+            path.write_text(json.dumps(row))
+
+    def test_bm25_receipts_use_the_query_hashed_for_runtime(self):
+        query = native.ROOT / "execution/query.py"
+        self.populate("bm25", sha256=hashlib.sha256(query.read_bytes()).hexdigest())
+        self.populate("candidate")
+        with patch.object(Path, "open", autospec=True, side_effect=Path.open) as opened:
+            report = paired.report(self.root, self.plan)
+        self.assertEqual(sum(c.args[0] == query for c in opened.call_args_list), 1)
+        self.assertTrue(report["arms"]["bm25"]["available"])
+        self.assertEqual(report["candidate_minus_control"]["bm25"]["wins"], 4)
+
+        path = self.root / "bm25/1/a/v/result"
+        row = json.loads(path.read_text())
+        missing = row.copy()
+        del missing["sha256"]
+        for bad in (missing, dict(row, sha256="0" * 64), dict(row, interface_ok=1)):
+            path.write_text(json.dumps(bad))
+            with self.assertRaisesRegex(ValueError, "mismatched trial"):
+                paired.report(self.root, self.plan)
+
     def test_reject_drift_and_replay(self):
         self.populate("candidate")
         path = self.root / "candidate/2/a/v/result"
@@ -717,6 +760,7 @@ console.log(argv[0] === 'second' ? 'next page' : 'ok');""")
                 for name in (
                     "executable.py",
                     "autonomous.py",
+                    "execution/query.py",
                     "execution/verify.py",
                     "execution/review_probe.py",
                     "execution/test.sh",
