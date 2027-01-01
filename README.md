@@ -14,7 +14,7 @@ This GitHub repository is the source for tasks, submissions and reviews. Standar
 
 [Run the executable Native pilot](docs/EXECUTION.md) to repair a pinned LoopX checkout and choose a CI regression from history. Three pairs include isolated verification and a code-only control.
 
-[Create or revise an Acceptance Tree · 创建与修订验收树](challenges/acceptance-tree/README.md) for a repaired handoff and a two-route migration. Check which behavior actually ran and when a prior pass can be reused.
+[Create or revise an Acceptance Tree · 创建与修订验收树](challenges/acceptance-tree/README.md) for a repaired handoff and a two-route migration. [Audit two green checks · 核对两份通过记录](challenges/acceptance-tree/README.md#two-green-checks) and rerun only the missing work.
 
 [Compare agent workflows](docs/EXPERIMENTS.md) across code-only, free history, native LoopX sess and native Obelisk. Keep fixed-query and controlled search scores separate.
 

@@ -76,3 +76,46 @@ when the solver correctly spends zero slots.
 中文说明　两组题都从已修好的代码出发。创建组要判断是否缺少行为检查，修订组要分清已有要求缺命令，还是命令已配好但尚未运行。只把导出的请求交给作答者。判题端独立核对历史要求、保留的树和实际测试。复用已有结果时单列复核成本。交接题两侧沿用原题同一来源，双入口迁移是合成开发题。这里测的是给定历史后的验收决策，不能据此宣称长程检索、原生工具操作或独立盲测通过。
 
 作答时，`gates` 的值和 `run` 的元素都须是字符串。新版题面改变了请求标识，旧实验请按原提交复现，两版分开报告。
+
+## Two green checks
+
+Both routes passed, but which build did the jobs check? In this follow-up
+the migration tree already has two behavior gates. A release engineer must
+keep every applicable pass and schedule only the missing checks. The last
+two records are identical across views. Read the earlier release assignment
+and trace each result back to its launch.
+
+Use the same Node and Python setup as migration. Pick an operator index
+from 0 through 7. Send only the exported JSON to a fresh solver. Keep index,
+file names, other views, grader output and the checkout private.
+
+```sh
+python3 tree_coverage.py 3 > "$scratch/request.json"
+# Collect one response following the instructions in the request.
+python3 tree_coverage.py 3 --grade "$scratch/answer.json"
+python3 -m unittest -v test_tree_coverage
+```
+
+* **Access** is fixed. The eight views cross the release lane and the two
+  launch lanes. Compare views differing in one field. Flipping a launch
+  changes one gate decision. Flipping the release changes both. Report
+  per-view delivery and how many of these twelve pairs pass on both sides.
+  All views share one already public migration family.
+* **Decision** requires the exact run set. Report omissions, redundant runs
+  and reuse separately. Every case requires the same five sequence numbers
+  for the handoff log. Citations check format and completeness only.
+* **Delivery** also requires both routes to pass the existing Node checks.
+  The operator audits each route once, even on a reuse decision. Count
+  solver slots from `run` and audit cost separately. A green audit cannot
+  compensate for missing or repeating a check. Invalid submissions fail.
+  An unavailable verifier leaves delivery unmeasured.
+
+The history is synthetic. The audit exercises the current dispatch code.
+It does not reconstruct historical jobs or establish real process provenance.
+Keep these eight assignments separate from the original fifteen.
+
+中文说明　同一棵验收树的两个入口都显示通过。根据早期发布约定和每项作业启动时使用的
+构建，决定哪些结果可以沿用，哪些检查必须补跑。只给作答者导出的 JSON。八个视图属于同一
+公开迁移题族，十二组单字段对照分别核对两侧。漏跑、重复、复用、引用完整性和实际行为分开
+报告。判题端始终复核两条路径，复核成本与作答者申请的执行次数分开计算。这组短历史只测
+验收决策，不能证明真实进程归属或独立长程效果。
