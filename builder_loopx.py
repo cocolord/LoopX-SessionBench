@@ -381,6 +381,10 @@ def launch(trial, env, state, reserve, turn_timeout, log):
 
 
 def execute(args):
+    assignment = getattr(args, "assignment", None)
+    slot = {} if assignment is None else dict(
+        assignment_sha256=autonomous.assignment_digest(assignment)
+    )
     source = args.source.resolve()
 
     def git(*cmd):
@@ -479,6 +483,7 @@ def execute(args):
                 work,
                 args.seconds,
                 dict(
+                    **slot,
                     arm=args.arm,
                     fixed_window=True,
                     api=not args.auth,
@@ -527,6 +532,7 @@ if __name__ == "__main__":
         help="Use OPENAI_BASE_URL and OPENAI_API_KEY for a Responses provider",
     )
     parser.add_argument("--revision", required=True)
+    parser.add_argument("--assignment", help="Unique operator label for this builder attempt")
     parser.add_argument("--arm", choices=("plain", "turn", "heartbeat"), required=True)
     parser.add_argument("--task-entry", choices=("loopx-planned", "seeded-todo"))
     parser.add_argument("--iteration-context", choices=("fresh", "resume"))

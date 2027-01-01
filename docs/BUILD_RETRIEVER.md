@@ -414,7 +414,39 @@ run_builder turn-seeded --arm turn --task-entry seeded-todo
 run_builder heartbeat-seeded --arm heartbeat --task-entry seeded-todo
 ```
 
-**Configuration.** Omitted task entry, iteration context and context delivery
+### Repeating a builder arm
+
+Two runs with the same settings can produce identical modules. Before starting
+a repeated study, allocate one random label per **builder attempt** in a private
+roster. For example, generate each label with
+`python3 -c 'import secrets; print(secrets.token_hex(16))'`. Record its arm,
+repeat and budget. Give a retry a new label and retain the failed attempt.
+Use opaque labels without personal information or credentials.
+
+1. Pass `--assignment "$LABEL"` to `builder_loopx.py`. The operator records
+   the label digest in the start record and final capture. The builder workspace
+   receives neither the label nor its digest.
+2. When running `paired.py --freeze`, pass `--expect-assignment "$LABEL"` from
+   the original roster. A missing or different label stops the freeze before
+   image creation. The study includes the digest, so the binding on each
+   downstream receipt covers this assignment. Reporting an existing study uses
+   that frozen plan as usual.
+3. Direct `acceptance.py` checks the same option against the builder archive.
+   Direct scoring alone cannot associate old solver receipts with a specific
+   build of identical bytes. Use paired studies for that comparison.
+
+Omit both options for unassigned runs. Keep existing studies on their original
+checkout because the runtime fingerprint changes. Check roster completeness,
+label uniqueness, host execution and actual charges independently. Assignment
+checks cannot detect using the same label twice or rewriting the roster.
+
+中文说明　同组多次构建时，开跑前给每次尝试分配独立随机编号。构建时用
+`--assignment`，冻结研究时从原始分配表取出 `--expect-assignment`。
+重试另编新号并保留先前开销。编号匹配不证明实际执行或付费。
+
+### Configuration
+
+Omitted task entry, iteration context and context delivery
 follow the pinned runtime. At the tested revision, Turn and heartbeat use
 `loopx-planned`, resume and a six-effective-Turn replan threshold. Heartbeat
 also uses context delivery. Override with `--task-entry`, `--iteration-context`,
