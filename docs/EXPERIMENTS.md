@@ -79,6 +79,19 @@ The runner prepares sess and Obelisk before the brief. Only free and augmented s
 
 Each engineering arm gets 600 seconds and 40 terminal calls. The evidence arm gets 300 seconds and 20 calls. Both allow 40 seconds and 16,000 returned characters per call. A script can make many native requests. Keep provider limits and redactions. Record terminal calls separately from provider operations. The fixture projects text as user turns, so language, search and access patterns can transfer but real host tool metadata and live sync timing are missing.
 
+Each new native receipt records `shell_output` for the text handed to the
+solver callback. It counts replies, truncated replies, characters and UTF-8
+bytes after decoding and the per-shell limit. A late command can count as
+a call without delivering a reply. A script can also filter several recall
+results before returning one line. Worker `tool_bytes` counts those upstream
+results separately. Neither counter measures what a model understood or
+the cost of the surrounding protocol.
+
+Compare `shell_output_rows` with the observed trial count before using
+`observed_shell_output`. Only instrumented trials contribute, including
+failures and zero-call trials. Without any such trial the aggregate is null.
+Use the matching runtime revision for replay. Budgets and scores are unchanged.
+
 ### Distinguish repeated calls from follow-up decisions
 
 One script can call `recall` hundreds of times. A model can also queue several

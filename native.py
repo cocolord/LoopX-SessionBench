@@ -251,6 +251,9 @@ PRODUCT = "You have the recall command. Run recall --help to discover it. You ma
 PROTOCOL = "final-only-v2"
 
 
+SHELL_OUTPUT_LIMIT = 16000
+
+
 def budget(arm):
     """Maximum shells and seconds per fresh solver."""
     return (20, 300) if arm == "evidence" else (40, 600)
@@ -720,13 +723,15 @@ def run(
                 instruction=brief,
                 paths=paths,
                 access=access,
-                budget=f"{shells} shell calls in {seconds}s, each 40s and 16000 characters. One data-only reply after the last shell inside the same deadline. EOF to finish.",
+                budget=f"{shells} shell calls in {seconds}s, each 40s and {SHELL_OUTPUT_LIMIT} characters. One data-only reply after the last shell inside the same deadline. EOF to finish.",
             )
         )
         samples = []
         if product and batch_finished is not None:
             info["sampling_seconds"] = 0.0
         calls = 0
+        output = dict(replies=0, truncated=0, chars=0, utf8_bytes=0)
+        info["shell_output"] = output
         submission = b""
         sealed_at = None
         prior_shells = None
@@ -775,11 +780,17 @@ def run(
             if final and time.monotonic() - start_time >= seconds:
                 break
             text = (proc.stdout + proc.stderr).decode(errors="replace")
+            visible = text[:SHELL_OUTPUT_LIMIT]
+            truncated = len(text) > len(visible)
+            output["replies"] += 1
+            output["truncated"] += int(truncated)
+            output["chars"] += len(visible)
+            output["utf8_bytes"] += len(visible.encode("utf-8"))
             send(
                 dict(
                     code=proc.returncode,
-                    output=text[:16000],
-                    truncated=len(text) > 16000,
+                    output=visible,
+                    truncated=truncated,
                     **({"final_only": final_only} if final else {}),
                 )
             )
