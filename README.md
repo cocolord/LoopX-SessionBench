@@ -16,6 +16,8 @@ This GitHub repository is the source for tasks, submissions and reviews. Standar
 
 [Create or revise an Acceptance Tree · 创建与修订验收树](challenges/acceptance-tree/README.md) for a repaired handoff and a two-route migration. [Audit two green checks · 核对两份通过记录](challenges/acceptance-tree/README.md#two-green-checks) and rerun only the missing work.
 
+[Finish a warehouse shift · 同轮交接与补测](challenges/shift-export/README.md) with two green receipts, a fallible suggestion and a live SQLite export.
+
 [Compare agent workflows](docs/EXPERIMENTS.md) across code-only, free history, native LoopX sess and native Obelisk. Keep fixed-query and controlled search scores separate.
 
 [Research proposals · 研究提案](docs/rfcs/README.md) cover changes to shared evaluation rules. [同一决策，三种测量](docs/rfcs/one-decision-three-measurements.zh-CN.md) explains how to trace a decision from evidence to verified delivery.
