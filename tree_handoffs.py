@@ -153,7 +153,9 @@ def behavior(view, target, repo):
             check=True,
         )
         routes = ["interactive", "worker"] if target == "both" else [target]
-        expected = list(product(routes, range(5), (False, True), (False, True)))
+        expected = list(
+            product(routes, (7, 8), (7, 8), range(5), (False, True), (False, True))
+        )
         rows = [json.loads(line) for line in proc.stdout.splitlines()]
         if digest([row[:-1] for row in rows]) != digest(expected) or any(
             type(row[-1]) is not bool for row in rows
