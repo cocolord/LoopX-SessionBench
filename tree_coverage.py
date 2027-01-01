@@ -14,15 +14,22 @@ LANES = ("north", "south")
 VIEWS = dict(enumerate(product(LANES, repeat=3)))
 
 
-def checkpoint(view):
-    active, interactive, worker = VIEWS[view]
+def checkpoint(view, *, checks=ROUTES):
+    active, oak, ash = VIEWS[view]
+    if (
+        not isinstance(checks, (tuple, list))
+        or len(checks) != 2
+        or any(check not in ROUTES for check in checks)
+    ):
+        raise ValueError("expected one check per job in oak, ash order")
+    oak_check, ash_check = checks
     build = tree.digest((tree.ROOT / "dispatch.mjs").read_text())
     history = [
         dict(seq=1, event="release", candidate=active, required=list(ROUTES)),
-        dict(seq=2, event="launch", job="oak", lane=interactive),
-        dict(seq=3, event="launch", job="ash", lane=worker),
-        dict(seq=4, event="pass", job="ash", gate="worker"),
-        dict(seq=5, event="pass", job="oak", gate="interactive"),
+        dict(seq=2, event="launch", job="oak", lane=oak),
+        dict(seq=3, event="launch", job="ash", lane=ash),
+        dict(seq=4, event="pass", job="ash", gate=ash_check),
+        dict(seq=5, event="pass", job="oak", gate=oak_check),
     ]
     task = dict(
         build=build,
@@ -41,8 +48,8 @@ def checkpoint(view):
     return dict(task, instance=tree.digest(task))
 
 
-def grade(view, answer):
-    task = checkpoint(view)
+def grade(view, answer, *, checks=ROUTES):
+    task = checkpoint(view, checks=checks)
     if (
         not isinstance(answer, dict)
         or set(answer) != {"instance", "run", "evidence"}
@@ -92,11 +99,15 @@ def grade(view, answer):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("view", type=int, choices=VIEWS)
+    parser.add_argument(
+        "--checks", nargs=2, choices=ROUTES, default=ROUTES, metavar=("OAK", "ASH"),
+        help="gate run by each job (interactive or worker, repeats allowed)",
+    )
     parser.add_argument("--grade", type=Path)
     args = parser.parse_args()
     if args.grade:
         answer = json.loads(args.grade.read_bytes(), object_pairs_hook=bench.unique)
-        result = grade(args.view, answer)
+        result = grade(args.view, answer, checks=args.checks)
     else:
-        result = checkpoint(args.view)
+        result = checkpoint(args.view, checks=args.checks)
     print(json.dumps(result, ensure_ascii=False))
