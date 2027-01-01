@@ -123,6 +123,7 @@ def freeze(
     *,
     product="candidate",
     two_layer=False,
+    expect_assignment=None,
 ):
     if set(sources) - {"sess", "obelisk"}:
         raise ValueError("invalid provider")
@@ -138,7 +139,12 @@ def freeze(
             "assign every family to a source lineage and set positive repeats"
         )
     acceptance.metering([], rates)
+    module = acceptance.frozen(run, expect_assignment=expect_assignment)
+    slot = {} if expect_assignment is None else dict(
+        assignment_sha256=autonomous.assignment_digest(expect_assignment)
+    )
     return dict(
+        **slot,
         id=secrets.token_hex(16),
         protocol=native.PROTOCOL,
         product=product,
@@ -155,7 +161,7 @@ def freeze(
         effort=effort,
         rates=rates,
         providers={
-            product: acceptance.frozen(run),
+            product: module,
             **{
                 arm: provider(arm, path)
                 for arm, path in sources.items()
@@ -477,6 +483,7 @@ def main():
     p.add_argument("--freeze", metavar="LINEAGES", type=Path)
     p.add_argument("--exports", type=Path)
     p.add_argument("--run", type=Path)
+    p.add_argument("--expect-assignment", help="Builder label from the operator roster")
     p.add_argument("--rounds", type=int)
     p.add_argument("--rates", type=float, nargs=3)
     p.add_argument("--sess", type=Path)
@@ -497,6 +504,7 @@ def main():
             dict(sess=args.sess, obelisk=args.obelisk),
             product=args.product or "candidate",
             two_layer=bool(args.two_layer),
+            expect_assignment=args.expect_assignment,
         )
         args.root.mkdir(mode=0o700, parents=True, exist_ok=False)
         with file.open("x") as stream:

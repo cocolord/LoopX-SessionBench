@@ -359,6 +359,93 @@ class Harness(unittest.TestCase):
                         builder_loopx.execute(args)
             self.assertFalse(args.run.exists())
 
+    @staticmethod
+    def plain_settings(env, args):
+        env.update(
+            LOOPX_TASK_ENTRY="seeded-todo",
+            LOOPX_BENCHMARK_WORKLOAD_CLASS="routine_smoke",
+            LOOPX_ITERATION_CONTEXT="fresh",
+            LOOPX_CONTEXT_DELIVERY="off",
+        )
+        return 0, 6
+
+    def test_repeated_builder_handoff(self):
+        import hashlib
+        from tempfile import TemporaryDirectory
+
+        import acceptance
+        import paired
+
+        def finish(trial, env, *args):
+            work = trial.work
+            (work / "candidate.mjs").write_bytes((work / "retriever.mjs").read_bytes())
+            return trial.collect(lambda: False), 0
+
+        with (
+            TemporaryDirectory() as tmp,
+            patch("shutil.which", return_value="command"),
+            patch("subprocess.check_output", side_effect=["pin", "", "version"] * 3),
+            patch("subprocess.run"),
+            patch.object(builder_loopx, "configure", side_effect=self.plain_settings),
+            patch.object(builder_loopx, "launch", side_effect=finish),
+            patch.object(builder_loopx, "usage", return_value={"route_matches": True}),
+            patch.object(sys, "path", sys.path[:]),
+            patch.object(builder_loopx.build, "cases", return_value=[]),
+            patch.object(builder_loopx.build, "evaluate", return_value=({}, [])),
+            patch("acceptance.panel", return_value=[("family", "v", "history")]),
+            patch("paired.fixture", return_value="fixture"),
+            patch("native.freeze_image", return_value="image") as images,
+            patch("paired.secrets.token_hex", return_value="same-study"),
+        ):
+            root = Path(tmp)
+            auth = root / "login"
+            auth.write_text("test")
+            plans = []
+            for n, label in enumerate(("attempt-one", "attempt-two", None)):
+                run = root / f"run{n}"
+                work = root / f"work{n}"
+                args = SimpleNamespace(
+                    source=root / "source", revision="pin", workspace=work, run=run,
+                    arm="plain", auth=auth, model="example", effort="high", seconds=30,
+                    allow_frontier_model=[], turn_timeout=None, assignment=label,
+                )
+                builder_loopx.execute(args)
+
+                def freeze(expected):
+                    return paired.freeze(
+                        root, run, {"family": "one"}, 1, "local", "high", None, {},
+                        expect_assignment=expected,
+                    )
+
+                images.reset_mock()
+                for wrong in ("attempt-one", "attempt-two", None):
+                    if wrong != label:
+                        with self.assertRaisesRegex(ValueError, "assignment"):
+                            freeze(wrong)
+                images.assert_not_called()
+                plan = freeze(label)
+                plans.append(plan)
+                self.assertEqual(
+                    acceptance.frozen(run, expect_assignment=label),
+                    plan["providers"]["candidate"],
+                )
+                if label:
+                    fingerprint = hashlib.sha256(label.encode()).hexdigest()
+                    self.assertEqual(plan["assignment_sha256"], fingerprint)
+                    self.assertNotIn(label, json.dumps(plan))
+                    for file in work.rglob("*"):
+                        if file.is_file():
+                            self.assertNotIn(label.encode(), file.read_bytes())
+                            self.assertNotIn(fingerprint.encode(), file.read_bytes())
+                else:
+                    self.assertNotIn("assignment_sha256", plan)
+            self.assertEqual(plans[0]["providers"], plans[1]["providers"])
+            self.assertNotEqual(paired.binding(plans[0], 1), paired.binding(plans[1], 1))
+            for bad in ("", " ", " attempt"):
+                args.assignment = bad
+                with self.assertRaisesRegex(ValueError, "assignment"):
+                    builder_loopx.execute(args)
+
     def test_exit_zero_without_delivery_and_login_cleanup(self):
         import tempfile
 
@@ -377,22 +464,13 @@ class Harness(unittest.TestCase):
             )
             args.auth.write_text("test")
 
-            def plain(env, args):
-                env.update(
-                    LOOPX_TASK_ENTRY="seeded-todo",
-                    LOOPX_BENCHMARK_WORKLOAD_CLASS="routine_smoke",
-                    LOOPX_ITERATION_CONTEXT="fresh",
-                    LOOPX_CONTEXT_DELIVERY="off",
-                )
-                return 0, 6
-
             args.allow_frontier_model = []
             args.turn_timeout = None
             with (
                 patch("shutil.which", return_value="command"),
                 patch("subprocess.check_output", side_effect=["pin", "", "version"]),
                 patch("subprocess.run"),
-                patch.object(builder_loopx, "configure", side_effect=plain),
+                patch.object(builder_loopx, "configure", side_effect=self.plain_settings),
                 patch.object(builder_loopx, "launch", return_value=(None, 0)),
                 patch.object(sys, "path", sys.path[:]),
                 patch.object(builder_loopx.build, "cases", return_value=[]),

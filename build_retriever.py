@@ -283,6 +283,11 @@ def check_captures(run, digest, *, legacy=False, require_start=False):
     capture = dict(checkpoint_sha256=checkpoint, feedback_sha256=feedback)
     if start_digest is not None:
         capture["start_sha256"] = start_digest
+    if "assignment_sha256" in meta["settings"]:
+        assignment = meta["settings"]["assignment_sha256"]
+        if start_digest is None or not isinstance(assignment, str) or not assignment:
+            raise ValueError("assignment requires a bound builder start")
+        capture["assignment_sha256"] = assignment
     return capture
 
 

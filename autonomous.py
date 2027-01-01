@@ -15,6 +15,13 @@ import build_retriever as build
 CLIENT = Path(__file__).with_name("submit.mjs")
 
 
+def assignment_digest(label):
+    """One opaque operator label per builder attempt, outside the solver input."""
+    if not isinstance(label, str) or not label or label.strip() != label:
+        raise ValueError("expected a nonempty assignment without surrounding whitespace")
+    return hashlib.sha256(label.encode()).hexdigest()
+
+
 def prepare(run, work, seconds, pack=None, *, fixed_window=False, pack_sha256=None):
     if type(seconds) is not int or seconds < 1:
         raise ValueError("positive whole seconds required")

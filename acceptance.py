@@ -25,7 +25,7 @@ def decode(raw):
     return json.loads(raw, object_pairs_hook=bench.unique)
 
 
-def frozen(run):
+def frozen(run, *, expect_assignment=None):
     """Require the version accepted by the operator, not a mutable work file."""
     digest = hashlib.sha256(
         autonomous.snapshot(run / "final/submission.mjs")
@@ -41,6 +41,12 @@ def frozen(run):
         raise ValueError("missing operator capture for bound trial")
     if bound and receipt["operator_capture"] != capture:
         raise ValueError("changed checkpoint history")
+    assigned = capture.get("assignment_sha256") if capture else None
+    if expect_assignment is not None:
+        if assigned != autonomous.assignment_digest(expect_assignment):
+            raise ValueError("mismatched builder assignment")
+    elif assigned is not None:
+        raise ValueError("missing expected builder assignment")
     if capture is not None:
         if hashlib.sha256(
             autonomous.snapshot(run / "final.mjs")
@@ -557,11 +563,11 @@ def combined_rows(exports, rows, digest, entries, repeats, rates, *, definition=
     )
 
 
-def evaluate(exports, receipts, run, loopx=None, repeats=None, rates=None):
+def evaluate(exports, receipts, run, loopx=None, repeats=None, rates=None, *, expect_assignment=None):
     if rates is not None and repeats is None:
         raise ValueError("rates require a two-layer report")
     entries = list(panel(exports))
-    digest = frozen(run)
+    digest = frozen(run, expect_assignment=expect_assignment)
     report = (
         engineering(entries, receipts, digest)
         if repeats is None
@@ -605,6 +611,7 @@ if __name__ == "__main__":
         metavar=("MISS", "HIT", "OUTPUT"),
         help="Single tariff per million tokens in the operator's chosen currency",
     )
+    parser.add_argument("--expect-assignment", help="Builder label from the operator roster")
     for name in ("exports", "receipts", "run"):
         parser.add_argument(name, type=Path)
     parser.add_argument(
