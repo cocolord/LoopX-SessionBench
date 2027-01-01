@@ -73,7 +73,7 @@ def exercise(task, module, history, calls, queries):
         "300",
     )
     try:
-        digest = native.attach_candidate(name, task, module)
+        digest = native.attach_candidate(name, task, module, view=native.view_digest(task))
         worker = name + "-tool"
 
         def invoke(args):
