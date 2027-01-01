@@ -85,19 +85,18 @@ class Trial:
         self.start = time.monotonic()
         self.end = self.start + seconds
         self.events = []
-        with (run / "started.json").open("x") as out:
-            json.dump(
-                dict(
-                    seconds=seconds,
-                    settings=metadata,
-                    version=(run / "version").read_text(),
-                    brief=hashlib.sha256(
-                        (work / "instruction.md").read_bytes()
-                    ).hexdigest(),
-                    client=hashlib.sha256(CLIENT.read_bytes()).hexdigest(),
-                ),
-                out,
+        start = json.dumps(
+            dict(
+                seconds=seconds,
+                settings=metadata,
+                version=(run / "version").read_text(),
+                brief=hashlib.sha256((work / "instruction.md").read_bytes()).hexdigest(),
+                client=hashlib.sha256(CLIENT.read_bytes()).hexdigest(),
             )
+        ).encode()
+        self.start_sha256 = hashlib.sha256(start).hexdigest()
+        with (run / "started.json").open("xb") as out:
+            out.write(start)
         with (work / "budget.json").open("x") as out:
             json.dump(
                 dict(
@@ -113,6 +112,8 @@ class Trial:
     def record(self, event, *, observed_at=None, **extra):
         when = time.monotonic() if observed_at is None else observed_at
         row = dict(event=event, elapsed=when - self.start, **extra)
+        if event == "final":
+            row["start_sha256"] = self.start_sha256
         self.events.append(row)
         with (self.run / "events.jsonl").open("a") as out:
             print(json.dumps(row), file=out)

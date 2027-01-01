@@ -37,6 +37,8 @@ def frozen(run):
     _, capture = build_retriever.checkpoint_source(
         run, digest, required=bound, legacy=not bound
     )
+    if not bound and capture and "start_sha256" in capture:
+        raise ValueError("missing operator capture for bound trial")
     if bound and receipt["operator_capture"] != capture:
         raise ValueError("changed checkpoint history")
     if capture is not None:

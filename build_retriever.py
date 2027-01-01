@@ -218,9 +218,11 @@ def feedback_bytes(aggregate):
     return json.dumps(aggregate).encode("utf-8")
 
 
-def check_captures(run, digest, *, legacy=False):
+def check_captures(run, digest, *, legacy=False, require_start=False):
     """Replay the capture sequence, including any publication between reads."""
-    meta = json.loads((run / "started.json").read_bytes(), object_pairs_hook=bench.unique)
+    start = (run / "started.json").read_bytes()
+    meta = json.loads(start, object_pairs_hook=bench.unique)
+    start_digest = None
     seconds = meta["seconds"]
     fixed = meta["settings"].get("fixed_window", False)
     if type(seconds) is not int or seconds < 1 or type(fixed) is not bool:
@@ -271,13 +273,20 @@ def check_captures(run, digest, *, legacy=False):
         else:
             if row["sha256"] != digest or (fixed and last_save != digest):
                 raise ValueError("unbound final")
+            if require_start or "start_sha256" in row:
+                start_digest = hashlib.sha256(start).hexdigest()
+                if row.get("start_sha256") != start_digest:
+                    raise ValueError("changed or missing trial start binding")
             sealed = True
     if not sealed:
         raise ValueError("missing final capture")
-    return checkpoint, feedback
+    capture = dict(checkpoint_sha256=checkpoint, feedback_sha256=feedback)
+    if start_digest is not None:
+        capture["start_sha256"] = start_digest
+    return capture
 
 
-def checkpoint_source(run, digest, *, required=False, legacy=False):
+def checkpoint_source(run, digest, *, required=False, legacy=False, require_start=False):
     """Bind the replayed module and published aggregate to one trial."""
     journal = has_capture_journal(run, required=required)
     if not journal and legacy:
@@ -302,7 +311,8 @@ def checkpoint_source(run, digest, *, required=False, legacy=False):
 
     if not journal:
         return first, None
-    checkpoint, feedback = check_captures(run, digest, legacy=legacy)
+    capture = check_captures(run, digest, legacy=legacy, require_start=require_start)
+    checkpoint, feedback = capture["checkpoint_sha256"], capture["feedback_sha256"]
     if checkpoint != (receipt["sha256"] if receipt is not None else None):
         raise ValueError("unbound checkpoint")
     if feedback is not None:
@@ -312,7 +322,7 @@ def checkpoint_source(run, digest, *, required=False, legacy=False):
             raise ValueError("missing checkpoint feedback") from exc
         if hashlib.sha256(feedback_bytes(aggregate)).hexdigest() != feedback:
             raise ValueError("changed checkpoint feedback")
-    return first, dict(checkpoint_sha256=checkpoint, feedback_sha256=feedback)
+    return first, capture
 
 
 def submit(run, stage, module, pack=None, *, autonomous=False):
@@ -334,7 +344,9 @@ def submit(run, stage, module, pack=None, *, autonomous=False):
     digest = hashlib.sha256(data).hexdigest()
     first = capture = None
     if stage == "final":
-        first, capture = checkpoint_source(run, digest, required=autonomous)
+        first, capture = checkpoint_source(
+            run, digest, required=autonomous, require_start=True
+        )
     folder = run / stage
     folder.mkdir(exist_ok=True)
     frozen = folder / "submission.mjs"
