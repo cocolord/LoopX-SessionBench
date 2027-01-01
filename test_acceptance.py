@@ -490,6 +490,10 @@ class Solver(unittest.TestCase):
             self.assertEqual(result["sealed_at"], 20)
             self.assertEqual(result["calls"], 2)
             self.assertEqual(result["shell_output"]["replies"], 1)
+            self.assertEqual(
+                acceptance.metering([result], None)["observed_shell_output"],
+                result["shell_output"],
+            )
 
 
 class BilingualRFC(unittest.TestCase):

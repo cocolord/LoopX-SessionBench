@@ -82,7 +82,10 @@ Each engineering arm gets 600 seconds and 40 terminal calls. The evidence arm ge
 Each new native receipt records `shell_output` for the text handed to the
 solver callback. It counts replies, truncated replies, characters and UTF-8
 bytes after decoding and the per-shell limit. A late command can count as
-a call without delivering a reply. A script can also filter several recall
+a call without delivering a reply. Only the last call can do so, and only
+when the trial times out. An empty reply still counts as a reply. A timeout
+while awaiting the final answer can leave all replies intact.
+A script can also filter several recall
 results before returning one line. Worker `tool_bytes` counts those upstream
 results separately. Neither counter measures what a model understood or
 the cost of the surrounding protocol.

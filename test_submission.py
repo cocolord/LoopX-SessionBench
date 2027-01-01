@@ -120,6 +120,19 @@ class Submission(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "shell output"):
                 acceptance.metering([dict(clipped, shell_output=value)], None)
 
+    def test_missing_shell_reply_requires_a_deadline_exit(self):
+        row, _ = self.exercise(None, stdout=b"")
+        counts = row["shell_output"]
+        self.assertEqual(counts, dict(replies=1, truncated=0, chars=0, utf8_bytes=0))
+        missing = dict(row, shell_output=dict(counts, replies=0))
+        for bad in (missing, dict(missing, calls=2, timed_out=True)):
+            with self.assertRaisesRegex(ValueError, "shell output"):
+                acceptance.metering([bad], None)
+        # The final data-only answer may itself arrive late after all replies.
+        late, _ = self.exercise(None, late=True)
+        self.assertTrue(late["timed_out"])
+        self.assertEqual(acceptance.metering([late], None)["observed_shell_output"]["replies"], 1)
+
     def test_export_before_final_is_not_the_last_answer(self):
         correct = [1, 2, 3, 4, 5]
         raw = json.dumps(correct).encode()

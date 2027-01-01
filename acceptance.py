@@ -324,6 +324,8 @@ def _shell_output(row):
         or any(type(n) is not int for n in data.values())
         or type(row.get("calls")) is not int
         or not 0 <= data["truncated"] <= data["replies"] <= row["calls"]
+        # Only the last call can expire before send. That exit ends the loop.
+        or row["calls"] - data["replies"] > int(row.get("timed_out") is True)
         or not (
             data["truncated"] * native.SHELL_OUTPUT_LIMIT
             <= data["chars"] <= data["replies"] * native.SHELL_OUTPUT_LIMIT
