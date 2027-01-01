@@ -190,6 +190,58 @@ class MineCommitsTest(unittest.TestCase):
 
 
 class CompileSpecTest(unittest.TestCase):
+    def test_missing_session_cannot_create_a_second_session(self):
+        spec = _diverse_native_spec(n=1800)
+        spec["trajectory"]["panel"] = "long"
+        for key in ("redistribution", "redaction"):
+            del spec["trajectory"][key]
+        for event in spec["history"]:
+            event["session"] = "a"
+        spec["history"][39]["session"] = None
+        with TemporaryDirectory() as out:
+            report = trace_to_task.compile_spec(spec, out)
+            self.assertFalse(report["accepted"])
+            self.assertIn("session", report["rejected"][0]["reason"])
+            self.assertEqual(list(Path(out).iterdir()), [])
+
+    def test_trajectory_uses_original_field_types(self):
+        for key, value in (("competing_seq", 25.5), ("redaction", None)):
+            spec = _diverse_native_spec(n=1800)
+            spec["trajectory"][key] = value
+            with self.subTest(key=key), TemporaryDirectory() as out:
+                report = trace_to_task.compile_spec(spec, out)
+                self.assertFalse(report["accepted"])
+                self.assertEqual(len(report["rejected"]), 1)
+                self.assertEqual(list(Path(out).iterdir()), [])
+
+    def test_never_coerce_spec_fields(self):
+        for field, value in (
+            ("history.0.text", False), ("evidence.0.seq", 20.9),
+            ("evidence.1.seq", "10"), ("evidence.1.control_accept", None),
+            ("evidence.0.reject", []), ("dimensions.0.criterion", 12),
+            ("instruction", {}), ("family", 42), ("slug", 12),
+        ):
+            with self.subTest(field=field), TemporaryDirectory() as out:
+                spec = _make_spec()
+                node = spec
+                *parents, key = field.split(".")
+                for part in parents:
+                    node = node[int(part) if isinstance(node, list) else part]
+                node[key] = value
+                report = trace_to_task.compile_spec(spec, out)
+                self.assertFalse(report["accepted"])
+                self.assertEqual(len(report["rejected"]), 1)
+                self.assertEqual(list(Path(out).iterdir()), [])
+
+    def test_duplicate_nested_field_rejected_before_writing(self):
+        with TemporaryDirectory() as tmp:
+            path = Path(tmp) / "spec.json"
+            out = Path(tmp) / "out"
+            path.write_text('{"history":[{"session":null,"session":"b"}]}', encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "duplicate JSON field"):
+                trace_to_task.main(["compile", "--spec", str(path), "--out", str(out)])
+            self.assertFalse(out.exists())
+
     def test_compiles_two_link_state_revision_task(self):
         with TemporaryDirectory() as tmp:
             out = Path(tmp) / "tasks"

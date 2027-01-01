@@ -52,6 +52,7 @@ CODE_LINE_PREFIXES = (
 
 def redact_text(text: str) -> str:
     """Deterministically scrub private patterns so bench.PRIVATE finds no match."""
+    bench.require(isinstance(text, str), "expected text before redaction")
     cleaned = PEM_BLOCK_RE.sub(f"{REDACT_TOKEN}_KEY", text)
     cleaned = USER_PATH_RE.sub(f"{REDACT_TOKEN}_PATH", cleaned)
     cleaned = URL_RE.sub(f"{REDACT_TOKEN}_URL", cleaned)
@@ -317,6 +318,11 @@ def _write_file_0644(path: Path, content: str) -> None:
     os.chmod(path, 0o644)
 
 
+def _label(value: object) -> str:
+    bench.require(isinstance(value, str), "expected a string label")
+    return value.strip()
+
+
 def _normalize_history(raw_history: list[dict]) -> list[dict]:
     if not isinstance(raw_history, list) or not raw_history:
         raise ValueError("history must be a non-empty list")
@@ -324,9 +330,11 @@ def _normalize_history(raw_history: list[dict]) -> list[dict]:
     for seq, item in enumerate(raw_history, 1):
         if not isinstance(item, dict):
             raise ValueError(f"history row {seq} must be an object")
-        session = redact_text(str(item.get("session", ""))).strip()
-        kind = str(item.get("kind", "")).strip()
-        text = redact_text(str(item.get("text", "")))
+        session = item.get("session")
+        bench.require(isinstance(session, str), f"history row {seq} missing session")
+        session = redact_text(session).strip()
+        kind = _label(item.get("kind"))
+        text = redact_text(item.get("text", ""))
         if not session:
             raise ValueError(f"history row {seq} missing session")
         if kind not in VALID_KINDS:
@@ -345,12 +353,12 @@ def _normalize_judgment(raw_evidence: list[dict]) -> dict:
         if key not in primary:
             raise ValueError(f"primary evidence missing {key}")
     gold: dict = {
-        "seq": int(primary["seq"]),
-        "span": redact_text(str(primary["span"])),
-        "accept": redact_text(str(primary["accept"])).strip(),
-        "reject": redact_text(str(primary["reject"])).strip(),
-        "control_text": redact_text(str(primary["control_text"])),
-        "control_accept": redact_text(str(primary["control_accept"])).strip(),
+        "seq": primary["seq"],
+        "span": redact_text(primary["span"]),
+        "accept": redact_text(primary["accept"]).strip(),
+        "reject": redact_text(primary["reject"]).strip(),
+        "control_text": redact_text(primary["control_text"]),
+        "control_accept": redact_text(primary["control_accept"]).strip(),
     }
     if len(raw_evidence) > 1:
         links = []
@@ -360,10 +368,10 @@ def _normalize_judgment(raw_evidence: list[dict]) -> dict:
                     raise ValueError(f"evidence link {idx} missing {key}")
             links.append(
                 {
-                    "seq": int(item["seq"]),
-                    "span": redact_text(str(item["span"])),
-                    "control_text": redact_text(str(item["control_text"])),
-                    "control_accept": redact_text(str(item["control_accept"])).strip(),
+                    "seq": item["seq"],
+                    "span": redact_text(item["span"]),
+                    "control_text": redact_text(item["control_text"]),
+                    "control_accept": redact_text(item["control_accept"]).strip(),
                 }
             )
         gold["links"] = links
@@ -375,28 +383,29 @@ def _normalize_task(spec: dict, cutoff: int) -> dict:
     for item in spec["dimensions"]:
         dimensions.append(
             {
-                "id": str(item["id"]).strip(),
-                "criterion": redact_text(str(item["criterion"])).strip(),
+                "id": _label(item["id"]),
+                "criterion": redact_text(item["criterion"]).strip(),
             }
         )
     task: dict = {
-        "family": str(spec["family"]).strip(),
-        "query": redact_text(str(spec["query"])).strip(),
+        "family": _label(spec["family"]),
+        "query": redact_text(spec["query"]).strip(),
         "cutoff": cutoff,
         "dimensions": dimensions,
     }
     if "trajectory" in spec and spec["trajectory"] is not None:
-        raw_t = dict(spec["trajectory"])
+        raw_t = spec["trajectory"]
+        bench.require(isinstance(raw_t, dict), "trajectory must be an object")
         trail: dict = {
-            "panel": str(raw_t["panel"]).strip(),
-            "preserved": redact_text(str(raw_t["preserved"])).strip(),
-            "changes": redact_text(str(raw_t["changes"])).strip(),
-            "competing_seq": int(raw_t["competing_seq"]),
-            "reversal": redact_text(str(raw_t["reversal"])).strip(),
+            "panel": _label(raw_t["panel"]),
+            "preserved": redact_text(raw_t["preserved"]).strip(),
+            "changes": redact_text(raw_t["changes"]).strip(),
+            "competing_seq": raw_t["competing_seq"],
+            "reversal": redact_text(raw_t["reversal"]).strip(),
         }
         if trail["panel"] == "native":
-            trail["redistribution"] = str(raw_t.get("redistribution", "")).strip()
-            trail["redaction"] = redact_text(str(raw_t.get("redaction", ""))).strip()
+            trail["redistribution"] = _label(raw_t.get("redistribution"))
+            trail["redaction"] = redact_text(raw_t.get("redaction", "")).strip()
         task["trajectory"] = trail
     return task
 
@@ -416,8 +425,8 @@ def compile_spec(
     rejected: list[dict] = []
 
     for spec in items:
-        slug = str(spec.get("slug", "")).strip() if isinstance(spec, dict) else ""
-        folder = root / slug if slug else None
+        slug = ""
+        folder = None
         created = False
         try:
             if not isinstance(spec, dict):
@@ -425,6 +434,7 @@ def compile_spec(
             for key in ("slug", "family", "instruction", "query", "dimensions", "history", "evidence"):
                 if key not in spec:
                     raise ValueError(f"missing spec field: {key}")
+            slug = _label(spec["slug"])
             bench.require(
                 bench.NAME.fullmatch(slug) and len(slug) <= 64,
                 "use a lowercase slug with hyphens",
@@ -435,7 +445,7 @@ def compile_spec(
             history = _normalize_history(spec["history"])
             task = _normalize_task(spec, len(history))
             gold = _normalize_judgment(spec["evidence"])
-            instruction = redact_text(str(spec["instruction"])).strip()
+            instruction = redact_text(spec["instruction"]).strip()
 
             folder.mkdir(mode=0o755, parents=False, exist_ok=False)
             created = True
@@ -572,7 +582,7 @@ def _cmd_mine_commits(args: argparse.Namespace) -> int:
 
 
 def _cmd_compile(args: argparse.Namespace) -> int:
-    raw = json.loads(Path(args.spec).read_text(encoding="utf-8"))
+    raw = json.loads(Path(args.spec).read_text(encoding="utf-8"), object_pairs_hook=bench.unique)
     report = compile_spec(
         raw,
         args.out,
