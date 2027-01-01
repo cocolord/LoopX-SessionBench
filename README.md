@@ -20,6 +20,8 @@ This GitHub repository is the source for tasks, submissions and reviews. Standar
 
 [Take over a release queue · 同轮接手发布队列](challenges/signing-handoff/README.md) using the existing Long archive. Resolve a missing record and commit the remaining operation.
 
+[Keep valid work and finish the rest · 同轮保留与补做](challenges/continuity/README.md) across two Long archives and a two-entry policy migration.
+
 [Compare agent workflows](docs/EXPERIMENTS.md) across code-only, free history, native LoopX sess and native Obelisk. Keep fixed-query and controlled search scores separate.
 
 [Research proposals · 研究提案](docs/rfcs/README.md) cover changes to shared evaluation rules. [同一决策，三种测量](docs/rfcs/one-decision-three-measurements.zh-CN.md) explains how to trace a decision from evidence to verified delivery.
