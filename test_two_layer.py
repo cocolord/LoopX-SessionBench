@@ -99,6 +99,26 @@ class TwoLayers(unittest.TestCase):
             ["metric.delivery"],
         )
 
+    def test_two_layer_report_rejects_unassigned_retries(self):
+        before = self.report()
+        for layer in ("L1", "L2"):
+            dest = self.root / "1" / layer / "case/a"
+            saved = dest / "interrupted"
+            saved.mkdir()
+            for name in ("attempt", "usage", "result"):
+                with self.subTest(layer=layer, name=name):
+                    extra = saved / name
+                    data = (dest / "result").read_bytes() if name == "result" else b"{}"
+                    extra.write_bytes(data)
+                    with self.assertRaisesRegex(ValueError, "unassigned"):
+                        self.report()
+                    extra.unlink()
+                    self.assertEqual(self.report(), before)
+            (dest / "result").rename(saved / "archived")
+            with self.assertRaisesRegex(ValueError, "assigned trials"):
+                self.report()
+            (saved / "archived").rename(dest / "result")
+
     def test_journals_affect_only_the_corresponding_layer_cost(self):
         dest = self.root / "1/L1/case/a"
         path = dest / "result"
