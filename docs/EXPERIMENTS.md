@@ -371,45 +371,6 @@ cannot certify the behavior of an operator or a remote model alias.
   repeatedly, page beyond five results and request slices, for example
   `recall rollback --offset 5 --limit 8 --start 0 --chars 300`.
 
-## Can a new engineer recover the end of a record?
-
-Run this optional diagnostic on a reviewed stateless submission before scheduling solvers. Two nonempty help responses can coexist with a tool that only shows prefixes. Read the module's help and choose its own arguments to inspect event 2, the release notebook. Provide one JSON array per invocation, without the executable. For a product with a `show` command, for example, run
-
-```bash
-docker pull python:3.11-bookworm@sha256:726d304906fa5eb468e5531e366548d1903286352f5adb54ef508ac01fbd80c6
-docker pull node:24.21.0-bookworm@sha256:3d27e5c11e5786e309ec3e03f93ae536eb36e6e5eb3714d5eb3300a36157add0
-python3 probe_product.py "$MODULE" --calls '[["show","2"]]'
-```
-
-For a paged reader try its documented sequence, such as `[["page","0"],["page","600"]]`. The operator knows the position. This tests reading once located. It cannot measure discovery. Each fresh offline worker receives two records. Event 1 contains a withdrawn receipt. Event 2 ends with a random receipt. The three views change only the notebook length (120 to 1,200 characters), then only the current receipt.
-
-* Check `failed_calls` first. A complete report includes failed worker calls. Missing worker receipts invalidate the run. Save the command list privately with the module and call digests, wall time, worker time and output sizes. Costs include both help probes.
-* `target_visible` means one reply after the probes contains the entire current token. Check `decoy_visible` separately. If only the short view works, try another documented path and keep both reports. A split token or transformed output needs manual review. Returning both receipts cannot establish that an agent chose correctly.
-* Review help that contains fixture markers or echoes public queries. `help_query_matches` counts distinct public query strings found as case-insensitive substrings. A common term can match accidentally. Zero matches cannot certify independence. No hidden queries or answer keys are supplied.
-
-Keep this development report separate from `interface_ok`, L1 and L2. The operator's command choice adds no requirements to the product CLI.
-
-## Diagnose search and selection separately
-
-**中文**　开发时先看证据是否进入候选池，再看排序有没有把它挤掉。这里的五条上限只用于固定查询诊断。原生 Agent 仍可自由检索，工程交付和成本沿用配对评测。
-
-Copy `workshop/starter.mjs` and change `retrieve(query, search)`. Compare it with the first five hits of the same provider's ten-hit search. The example keeps the first two hits and favors different snippets and times for the remaining slots. It may drop adjacent evidence.
-
-```bash
-docker pull node:24.21.0-bookworm
-python3 workshop.py --loopx "$SESSIONBENCH_LOOPX" --policy workshop/diverse.mjs gallery-walk canopy-seams
-```
-
-Use a fixed clean LoopX checkout and **reviewed local modules only**. The callback runs in the same process as the search wrapper and cannot enforce isolation against arbitrary code. Each policy gets a fresh offline container and one to four searches of up to ten hits each. It selects up to five distinct observed turns. The runner's optional `--all` after the query displays the remaining pool for debugging only.
-
-Keep both rows for each task, identified by `arm` (starter then candidate). Use `pair_valid` to select pairs with two usable outputs. If shared setup fails on the starter, expect `error` and `not_run` at that `stage`. A failed candidate leaves the starter visible. Return selected hits from the callback and reserve standard output for the runner. Incomplete output is recorded at the `response` stage. Neither failure nor a skipped attempt carries a score. Count all planned pairs and report exclusions by stage. The command finishes later tasks and exits 1 if any pair failed. A checkout change or failed cleanup aborts the batch.
-
-For valid pairs compare `available` (required turns observed in the pool) with `links` (retained) and `required` (whole chain). A hit identifies a turn even if its snippet omits the evidence. When the pool contains two required turns out of four and both are retained, selection lost none. Inspect `receipts` before attributing the other two to search. Workbench can report partial coverage even for a completed call when work lineage is unverified. Neither partial coverage nor a capped page establishes absence from history.
-
-A failed provider call invalidates the arm even if the policy catches the error. Check [index projection](MULTIHOP.md) when provider setup fails. Keep policy hashes, provider revision, receipts and search counts. `seconds` measures successful policy execution including process startup. `elapsed_seconds` covers each attempted arm including setup and cleanup.
-
-This development diagnostic neither modifies native Agent access nor grades delivery. Use the existing [paired evaluation](AGENTIC_RETRIEVAL_RFC.md) for verified handoffs and full costs.
-
 ### Controlled single-file handoffs with one reusable thread
 
 The opt-in Python API below runs a separate experiment from Native and paired
@@ -457,3 +418,42 @@ code plus target, required ID coverage and exact auxiliary match separately.
 Unreviewed substitutions receive no credit. An ID alone cannot establish
 that the relevant text was visible. Check receipts separately. These fields
 do not establish the independent paired L1/L2 joint metric.
+
+## Can a new engineer recover the end of a record?
+
+Run this optional diagnostic on a reviewed stateless submission before scheduling solvers. Two nonempty help responses can coexist with a tool that only shows prefixes. Read the module's help and choose its own arguments to inspect event 2, the release notebook. Provide one JSON array per invocation, without the executable. For a product with a `show` command, for example, run
+
+```bash
+docker pull python:3.11-bookworm@sha256:726d304906fa5eb468e5531e366548d1903286352f5adb54ef508ac01fbd80c6
+docker pull node:24.21.0-bookworm@sha256:3d27e5c11e5786e309ec3e03f93ae536eb36e6e5eb3714d5eb3300a36157add0
+python3 probe_product.py "$MODULE" --calls '[["show","2"]]'
+```
+
+For a paged reader try its documented sequence, such as `[["page","0"],["page","600"]]`. The operator knows the position. This tests reading once located. It cannot measure discovery. Each fresh offline worker receives two records. Event 1 contains a withdrawn receipt. Event 2 ends with a random receipt. The three views change only the notebook length (120 to 1,200 characters), then only the current receipt.
+
+* Check `failed_calls` first. A complete report includes failed worker calls. Missing worker receipts invalidate the run. Save the command list privately with the module and call digests, wall time, worker time and output sizes. Costs include both help probes.
+* `target_visible` means one reply after the probes contains the entire current token. Check `decoy_visible` separately. If only the short view works, try another documented path and keep both reports. A split token or transformed output needs manual review. Returning both receipts cannot establish that an agent chose correctly.
+* Review help that contains fixture markers or echoes public queries. `help_query_matches` counts distinct public query strings found as case-insensitive substrings. A common term can match accidentally. Zero matches cannot certify independence. No hidden queries or answer keys are supplied.
+
+Keep this development report separate from `interface_ok`, L1 and L2. The operator's command choice adds no requirements to the product CLI.
+
+## Diagnose search and selection separately
+
+**中文**　开发时先看证据是否进入候选池，再看排序有没有把它挤掉。这里的五条上限只用于固定查询诊断。原生 Agent 仍可自由检索，工程交付和成本沿用配对评测。
+
+Copy `workshop/starter.mjs` and change `retrieve(query, search)`. Compare it with the first five hits of the same provider's ten-hit search. The example keeps the first two hits and favors different snippets and times for the remaining slots. It may drop adjacent evidence.
+
+```bash
+docker pull node:24.21.0-bookworm
+python3 workshop.py --loopx "$SESSIONBENCH_LOOPX" --policy workshop/diverse.mjs gallery-walk canopy-seams
+```
+
+Use a fixed clean LoopX checkout and **reviewed local modules only**. The callback runs in the same process as the search wrapper and cannot enforce isolation against arbitrary code. Each policy gets a fresh offline container and one to four searches of up to ten hits each. It selects up to five distinct observed turns. The runner's optional `--all` after the query displays the remaining pool for debugging only.
+
+Keep both rows for each task, identified by `arm` (starter then candidate). Use `pair_valid` to select pairs with two usable outputs. If shared setup fails on the starter, expect `error` and `not_run` at that `stage`. A failed candidate leaves the starter visible. Return selected hits from the callback and reserve standard output for the runner. Incomplete output is recorded at the `response` stage. Neither failure nor a skipped attempt carries a score. Count all planned pairs and report exclusions by stage. The command finishes later tasks and exits 1 if any pair failed. A checkout change or failed cleanup aborts the batch.
+
+For valid pairs compare `available` (required turns observed in the pool) with `links` (retained) and `required` (whole chain). A hit identifies a turn even if its snippet omits the evidence. When the pool contains two required turns out of four and both are retained, selection lost none. Inspect `receipts` before attributing the other two to search. Workbench can report partial coverage even for a completed call when work lineage is unverified. Neither partial coverage nor a capped page establishes absence from history.
+
+A failed provider call invalidates the arm even if the policy catches the error. Check [index projection](MULTIHOP.md) when provider setup fails. Keep policy hashes, provider revision, receipts and search counts. `seconds` measures successful policy execution including process startup. `elapsed_seconds` covers each attempted arm including setup and cleanup.
+
+This development diagnostic neither modifies native Agent access nor grades delivery. Use the existing [paired evaluation](AGENTIC_RETRIEVAL_RFC.md) for verified handoffs and full costs.
