@@ -54,6 +54,17 @@ The operator's output digest by itself cannot establish model exposure.
   unique sequence IDs via `--positions '[...]'` instead of `--packet`.
   This expands selected **whole records** in rank order. Use `[]` for no history.
   Do not imply live tool access, snippet visibility or unconstrained search.
+- For a replay of returned text use `--previews hits.json` alone as the
+  history selector. Supply a UTF-8 JSON array like `[[1,"Both…"]]` for policy.
+  Keep ordered unique IDs. Bodies must match the record, its whitespace-folded
+  text or a nonempty proper prefix of the latter followed by a single ellipsis.
+  A solver may read one clipped hit before choosing. Only full bodies count
+  toward reference coverage. `recovered` gates mandatory gap recovery only.
+  For example, clipping a sweep just before its page number can preserve the
+  right citation while losing the information needed to book the right suite.
+  This replays bodies with archive metadata. Keep raw page order, repeat hits,
+  output bytes and any expansion costs separately. It does not authenticate
+  tool use or prove that a solver actually understood the supplied text.
 - `initial`, `available` and `required` measure reference coverage before and
   after archive recovery. `decision` scores the choice. `cited` checks exact
   reference IDs, `supported` also requires their text to have been supplied.

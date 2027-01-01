@@ -53,7 +53,17 @@ order is immaterial. Preserve the verified main definition and interactive
 binding exactly. Do not add routes, checks outside this vocabulary or rules."""
 
 
-def prepare(ticket, pivot, changed, saved, gap, packet, positions=None):
+def clipped(text, body):
+    full = " ".join(text.split())
+    if body in (text, full):
+        return False
+    if (isinstance(body, str) and body.endswith("…") and body[:-1].strip()
+            and len(body[:-1]) < len(full) and full.startswith(body[:-1])):
+        return True
+    raise ValueError("unverified archive preview")
+
+
+def prepare(ticket, pivot, changed, saved, gap, packet, positions=None, previews=None):
     keys = KEYS[ticket]
     if not pivot or pivot not in keys:
         raise ValueError("unknown comparison")
@@ -73,6 +83,12 @@ def prepare(ticket, pivot, changed, saved, gap, packet, positions=None):
             history = bench.removed(history, next(x for x in bench.evidence(gold) if x["seq"] == pivot))
         ask = instruction.split("Use only")[0] + fields + " Use the JSON protocol instead of prose."
         receipt = dict(gate="booking", id="prior", target=keys[pivot if saved else 0][0])
+    if previews is not None:
+        if (gap or packet or positions is not None or not isinstance(previews, list)
+                or any(not isinstance(pair, list) or len(pair) != 2 for pair in previews)):
+            raise ValueError("expected standalone preview pairs")
+        positions = [i for i, _ in previews]
+        ask += "\nBefore deciding you may read one returned record clipped with … to recover its full text."
     # The packet is identical in layout on both sides, including alternative paths.
     if packet:
         if positions is not None:
@@ -85,6 +101,10 @@ def prepare(ticket, pivot, changed, saved, gap, packet, positions=None):
             or len(set(positions)) != len(positions) or (gap and pivot not in positions)):
         raise ValueError("invalid archive positions")
     shown = [dict(history[i - 1]) for i in positions]
+    if previews is not None:
+        for row, (_, body) in zip(shown, previews):
+            clipped(row["text"], body)
+            row["text"] = body
     if gap:
         shown[positions.index(pivot)]["text"] = "[unavailable]"
     prompt = dict(instruction=INSTRUCTION.read_text() + "\n" + ask, history=shown,
@@ -147,15 +167,17 @@ def audit(path, prior, target):
 
 
 def play(ticket, pivot, receive, send, *, changed=False, saved=False, gap=False,
-         packet=False, positions=None):
+         packet=False, positions=None, previews=None):
     start = time.monotonic()
-    prompt, history, (target, ids) = prepare(ticket, pivot, changed, saved, gap, packet, positions)
+    prompt, history, (target, ids) = prepare(ticket, pivot, changed, saved, gap, packet, positions, previews)
     request = digest(prompt)
     exchanges, reads = [], []
     supplied = digest(prompt["history"])
     visible = {row["seq"] for row in prompt["history"]}
-    if gap:
-        visible.remove(pivot)
+    readable = {pivot} if gap else set()
+    if previews is not None:
+        readable = {i for i, body in previews if clipped(history[i - 1]["text"], body)}
+    visible -= readable
     initial = len(visible.intersection(ids))
     action = cited = finished = False
     send(json.loads(json.dumps(prompt)))
@@ -175,8 +197,9 @@ def play(ticket, pivot, receive, send, *, changed=False, saved=False, gap=False,
                     break
                 if not isinstance(cmd, dict):
                     break
-                if set(cmd) == {"read"} and not phase and gap and type(cmd["read"]) is int and cmd["read"] == pivot:
-                    reply = {"record": history[pivot - 1]}
+                if set(cmd) == {"read"} and not phase and type(cmd["read"]) is int and cmd["read"] in readable:
+                    reply = {"record": history[cmd["read"] - 1]}
+                    visible.add(cmd["read"])
                     reads.append(digest(reply))
                     phase = 1
                 elif set(cmd) == {"choose", "cite"} and phase < 2:
@@ -200,9 +223,7 @@ def play(ticket, pivot, receive, send, *, changed=False, saved=False, gap=False,
                 exchanges.append(["output", digest(reply)])
                 send(json.loads(json.dumps(reply)))
         result = audit(path, prompt["prior"], target)
-    recovered = reads == ([digest({"record": history[pivot - 1]})] if gap else [])
-    if gap and recovered:
-        visible.add(pivot)
+    recovered = not gap or pivot in visible
     available = len(visible.intersection(ids))
     supported = cited and available == len(ids)
     delivery = finished and all(result[k] for k in ("preserved", "linked", "behavior", "scope", "minimal"))
@@ -218,13 +239,22 @@ def play(ticket, pivot, receive, send, *, changed=False, saved=False, gap=False,
                 seconds=time.monotonic() - start)
 
 
+def array(raw):
+    value = json.loads(raw, parse_constant=reject_constant)
+    if not isinstance(value, list):
+        raise ValueError("expected JSON array")
+    return value
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("ticket", choices=KEYS)
     parser.add_argument("pivot", type=int)
     for name in ("changed", "saved", "gap", "packet"):
         parser.add_argument("--" + name, action="store_true")
-    parser.add_argument("--positions", type=json.loads, help="ordered JSON array of archive IDs")
+    parser.add_argument("--positions", type=array, help="ordered JSON array of archive IDs")
+    parser.add_argument("--previews", type=lambda path: array(Path(path).read_text(encoding="utf-8")),
+                        help="file containing ordered [sequence, displayed body] pairs")
     args = vars(parser.parse_args())
     report = play(**args, receive=sys.stdin.readline, send=lambda row: print(json.dumps(row), flush=True))
     print(json.dumps(report), file=sys.stderr)

@@ -130,6 +130,45 @@ class Continuity(unittest.TestCase):
             with self.assertRaises(ValueError):
                 episode("policy", 2, [], positions=bad)
 
+    def test_clipped_hit_needs_text_not_just_a_correct_address(self):
+        target, ids = c.KEYS["restore"][0]
+        _, history, _ = c.prepare("restore", 513, False, False, False, False)
+        rows = [[i, " ".join(history[i - 1]["text"].split())] for i in reversed(ids)]
+        rows[-2][1] = rows[-2][1][:419] + "…"
+        finish = [{"choose": target, "cite": ids}, FINISH]
+        before, sent = episode("restore", 513, finish, previews=rows)
+        self.assertEqual([[r["seq"], r["text"]] for r in sent[0]["history"]], rows)
+        self.assertTrue(before["decision"] and before["delivery"] and before["cited"])
+        self.assertFalse(before["supported"] or before["strict"])
+        after, sent = episode("restore", 513, [{"read": 205}, *finish], previews=rows)
+        self.assertEqual(sent[1]["record"], history[204])
+        self.assertEqual((before["available"], after["initial"], after["available"]), (4, 4, 5))
+        self.assertTrue(after["strict"])
+        self.assertEqual(before["request"], after["request"])
+        self.assertNotEqual(before["transcript"], after["transcript"])
+        with self.assertRaises(ValueError):
+            episode("restore", 513, [], previews=rows, changed=True)
+
+    def test_only_one_returned_clip_can_be_read(self):
+        clips = [[1, "Both…"], [2, c.POLICY[1]], [3, "The…"]]
+        for key in (True, 2, 4):
+            r, sent = episode("policy", 2, [{"read": key}], previews=clips)
+            self.assertEqual(len(sent), 1)
+            self.assertEqual(r["available"], 1)
+        r, sent = episode("policy", 2, [{"read": 3}, {"read": 1}], previews=clips)
+        self.assertEqual(len(sent), 2)
+        self.assertEqual(r["available"], 1)
+        for bad in ([1], [[True, "Both…"]], [[1, None]], [[2, "Both…"]], [[1, "…"]],
+                    [clips[0]] * 2, [[1, c.POLICY[0] + "…"]]):
+            with self.assertRaises(ValueError):
+                episode("policy", 2, [], previews=bad)
+        for opts in (dict(gap=True), dict(packet=True), dict(positions=[])):
+            with self.assertRaises(ValueError):
+                episode("policy", 2, [], previews=[], **opts)
+        self.assertEqual(episode("policy", 2, [], previews=[])[1][0]["history"], [])
+        with self.assertRaises(ValueError):
+            c.array("null")
+
     def test_one_change_only_and_identical_recent_tail(self):
         for ticket, pivot in (("press", 591), ("press", 1159), ("restore", 205), ("restore", 513)):
             a, b = [c.prepare(ticket, pivot, change, False, False, False)[0] for change in (False, True)]
