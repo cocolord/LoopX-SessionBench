@@ -398,6 +398,15 @@ a change to the review probe, the old study and its matching exports still
 agree with each other. A newer checkout would refuse them during two-layer
 reporting. It now rejects that study before a paired solver request as well.
 
+For arms using the isolated recall worker, setup checks the history against
+the view digest taken at run entry. Before releasing the worker, the operator
+reads back SHA-256 digests for the staged history, server, selected program,
+BM25 helper when applicable, and solver client. A mismatch stops setup before
+the first solver message. Record an infrastructure failure and keep the
+attempt's costs. Do not count it as a solver miss. These checks rely on
+trusted images and immutable study inputs. They do not attest the host,
+subsequent tool behavior or which records the solver understood.
+
 Paired reports use the exact metric
 definition bytes checked at report entry for each round and the combined
 result. Keep the checkout read-only for

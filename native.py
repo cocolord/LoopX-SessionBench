@@ -147,7 +147,7 @@ def install(ct, arm, history, source, *, event_roles=False, skill=None):
         return guide
 
 
-def attach_candidate(name, task, source, *, bm25=False, indexed=False):
+def attach_candidate(name, task, source, *, view, bm25=False, indexed=False):
     """Snapshot bytes once. The worker and solver share no filesystem."""
     import autonomous
     import build_retriever
@@ -159,6 +159,9 @@ def attach_candidate(name, task, source, *, bm25=False, indexed=False):
     )
     if not raw:
         raise ValueError("missing frozen module")
+    history = (task / "environment/history.jsonl").read_bytes()
+    if hashlib.sha256(history).hexdigest() != view:
+        raise ValueError("history changed before recall setup")
     worker = name + "-tool"
     # Shell access remains in the offline task. Only the operator stages
     # the two inputs and the command transport, on a private tmpfs.
@@ -183,15 +186,17 @@ def attach_candidate(name, task, source, *, bm25=False, indexed=False):
         "until test -f /data/ready; do sleep 0.1; done; cd /data; exec node recall.mjs"
         + (" --bm25" if bm25 else " --indexed" if indexed else ""),
     )
-    for path, data in {
+    inputs = {
         **(
             {"query.py": raw, "bench.py": (ROOT / "bench.py").read_bytes()}
             if bm25
             else {"retriever.mjs": raw}
         ),
-        "history.jsonl": (task / "environment/history.jsonl").read_bytes(),
+        "history.jsonl": history,
         "recall.mjs": (ROOT / "execution/recall.mjs").read_bytes(),
-    }.items():
+    }
+    client = (ROOT / "execution/recall.py").read_bytes()
+    for path, data in inputs.items():
         docker(
             "exec",
             "-i",
@@ -210,8 +215,20 @@ def attach_candidate(name, task, source, *, bm25=False, indexed=False):
         "sh",
         "-ec",
         "cat > /usr/local/bin/recall; chmod 755 /usr/local/bin/recall",
-        data=(ROOT / "execution/recall.py").read_bytes(),
+        data=client,
     )
+    # Both containers are still waiting. Only fixed paths enter the guests.
+    # Compare the destinations with the same bytes used for each transfer.
+    for container, files in (
+        (worker, {f"/data/{path}": data for path, data in inputs.items()}),
+        (name, {"/usr/local/bin/recall": client}),
+    ):
+        expected = b"".join(
+            f"{hashlib.sha256(data).hexdigest()}  {path}\n".encode()
+            for path, data in files.items()
+        )
+        if docker("exec", container, "sha256sum", *files) != expected:
+            raise RuntimeError("recall staging mismatch")
     docker("exec", "-u", "0", worker, "touch", "/data/ready")
     for _ in range(50):
         try:
@@ -658,7 +675,8 @@ def run(
             info["provider_setup_seconds"] = time.perf_counter() - provider_start
         if product:
             info["sha256"] = attach_candidate(
-                name, task, source, bm25=arm == "bm25", indexed=arm == "indexed"
+                name, task, source, view=info["view"],
+                bm25=arm == "bm25", indexed=arm == "indexed",
             )
             # Unscored interface probes before handing the tool to a fresh solver.
             # A nonfunctional tool stays in the denominator even if code alone suffices.

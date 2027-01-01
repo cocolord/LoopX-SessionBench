@@ -1,3 +1,4 @@
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -11,6 +12,69 @@ import native
 
 
 class Native(unittest.TestCase):
+    def test_recall_checks_the_received_files_before_release(self):
+        class Released(Exception):
+            pass
+
+        with TemporaryDirectory() as tmp:
+            task = Path(tmp)
+            env = task / "environment"
+            env.mkdir()
+            (task / "instruction.md").write_text("handoff")
+            (env / "paths.json").write_text("[]")
+            source = task / "tool.mjs"
+            source.write_text('console.log("ok")')
+            history = env / "history.jsonl"
+            original = b'{"seq":1,"text":"first"}\n'
+            other = b'{"seq":1,"text":"other"}\n'
+
+            def start(*args, **kwargs):
+                if change == "view":
+                    history.write_bytes(other)
+                return "solver"
+
+            def transfer(*args, data=None):
+                if data is not None:
+                    path = args[-1].split()[2].rstrip(";")
+                    if Path(path).name == change:
+                        data = other if change == "history.jsonl" else data + b"\n"
+                    files[path] = data
+                if "sha256sum" in args:
+                    _, container, _, *paths = args
+                    for path in paths:
+                        owner = "solver" if path == "/usr/local/bin/recall" else "solver-tool"
+                        self.assertEqual(container, owner)
+                    return b"".join(
+                        f"{hashlib.sha256(files[path]).hexdigest()}  {path}\n".encode()
+                        for path in paths
+                    )
+                if args[-1] == "/data/ready":
+                    raise Released
+                return b""
+
+            for change in ("view", "query.py", "bench.py", "history.jsonl",
+                           "recall.mjs", "recall", "retriever.mjs", None):
+                files = {}
+                history.write_bytes(original)
+                arm = "candidate" if change == "retriever.mjs" else "bm25"
+                with (
+                    self.subTest(change=change),
+                    patch.object(native, "start", side_effect=start),
+                    patch.object(native, "docker", side_effect=transfer),
+                    patch.object(subprocess, "run") as cleanup,
+                ):
+                    if change is None:
+                        expected = self.assertRaises(Released)
+                    elif change == "view":
+                        expected = self.assertRaisesRegex(ValueError, "history changed")
+                    else:
+                        expected = self.assertRaisesRegex(RuntimeError, "recall staging mismatch")
+                    with expected:
+                        native.run(task, arm, source, self.fail, self.fail)
+                    cleanup.assert_called_once_with(
+                        ["docker", "rm", "-f", "solver-tool"], capture_output=True, timeout=30
+                    )
+
     def test_obelisk_roles_are_opt_in_and_citable(self):
         kinds = ["request", "note", "tool_result", "handoff"]
         rows = [dict(session="s", seq=i, kind=k, text="same")
