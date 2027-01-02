@@ -64,6 +64,8 @@ The literal baseline takes case-insensitive substring matches newest first. The 
 
 [Take over a release queue · 同轮接手发布队列](challenges/signing-handoff/README.md) using the existing Long archive. Resolve a missing record and commit the remaining operation.
 
+[Reserve before the final sweep · 先预约，再决定是否发出](challenges/release-handoff/README.md) on the Long export incident. Commit the first choice before seeing the remaining tests.
+
 [Keep valid work and finish the rest · 同轮保留与补做](challenges/continuity/README.md) across two Long archives and a two-entry policy migration.
 
 [Compare agent workflows](docs/EXPERIMENTS.md) across code-only, free history, native LoopX sess and native Obelisk. Keep fixed-query and controlled search scores separate.
