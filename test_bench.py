@@ -101,7 +101,8 @@ class PublicTasks(unittest.TestCase):
 
 class EvidenceSpans(unittest.TestCase):
     def load_span(
-        self, span, text, other="route pending", *, separator="\n", ending="\n"
+        self, span, text, other="route pending", *,
+        separator="\n", ending="\n", ensure_ascii=False,
     ):
         with tempfile.TemporaryDirectory() as tmp:
             folder = Path(tmp) / "route"
@@ -118,7 +119,9 @@ class EvidenceSpans(unittest.TestCase):
                 dict(seq=1, session="a", kind="note", text=other),
                 dict(seq=2, session="b", kind="tool_result", text="route " + text),
             ]
-            history = separator.join(json.dumps(row, ensure_ascii=False) for row in rows)
+            history = separator.join(
+                json.dumps(row, ensure_ascii=ensure_ascii) for row in rows
+            )
             (folder / "history.jsonl").write_bytes((history + ending).encode("utf-8"))
             gold = dict(
                 seq=2, span=span, accept="Proceed.", reject="Cancel.",
@@ -126,6 +129,33 @@ class EvidenceSpans(unittest.TestCase):
             )
             bench.write(folder / "judgment.json", gold)
             return bench.load(folder.name, root=folder.parent)
+
+    def test_escaped_unicode_round_trips_in_both_reader_views(self):
+        span = "north gate open"
+        other = r"route 🚦 \ud800"
+        ask, _, history, gold = self.load_span(span, span, other, ensure_ascii=True)
+        for mark in (None, gold):
+            packet = bench.encoded(bench.reader_view(ask, history, mark))
+            self.assertEqual(json.loads(packet)["history"][0]["text"], other)
+
+    def test_unpaired_surrogates_fail_during_load(self):
+        span = "north gate open"
+        for suffix in ("\ud800", "\udfff", "\udc00\ud800"):
+            with self.subTest(suffix=suffix):
+                with self.assertRaisesRegex(ValueError, "unpaired surrogate in text"):
+                    self.load_span(span, span, "route " + suffix, ensure_ascii=True)
+
+    def test_unpaired_surrogates_in_other_record_fields(self):
+        dimension = dict(id="scope-binding", criterion="use \udfff")
+        for row, field in (
+            (dict(session="s\ud800"), "session"),
+            (dict(control_text="route \udc00"), "control_text"),
+            (dict(dimensions=[dimension]), "criterion"),
+        ):
+            with self.subTest(field=field):
+                error = f"unpaired surrogate in {field}"
+                with self.assertRaisesRegex(ValueError, error):
+                    bench.record(json.dumps(row), row.keys())
 
     def test_unicode_separators_inside_evidence_are_verbatim(self):
         span = "north\u2028gate\u2029is\u0085open"
