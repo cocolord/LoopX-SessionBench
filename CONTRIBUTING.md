@@ -1,5 +1,8 @@
 # Build a long-history task
 
+[Replay a handoff and challenge its verdict · 跑通首题并挑战判分](docs/FIRST_HANDOFF.md)
+with the pinned public snapshot. Start your contribution from current main in your fork.
+
 For changes to scoring or shared protocols, see the [RFC process · 提案流程](docs/rfcs/README.md).
 
 ## 中文起步

@@ -109,8 +109,11 @@ Suppose a public task marks an inspection and another marks a permit.
 A new task needs exactly those two records. A solver can look up both
 texts in the new history even after renumbering and rewriting distractors.
 The pack check rejects a task when **all** its required event texts have
-already been marked anywhere in the public checkout. This includes using
-only a subset of the labels from one public task.
+already appeared at marked positions anywhere in the public checkout.
+Count the original and the published replacement (`control_text`) at
+each position, including linked evidence. A solver can pool these texts
+even if no single public view contains them together. A subset of one
+task's labels can also cover the entire new chain.
 
 Across external families the check still compares complete sets for
 equality. It does not pool hidden labels. Both checks require at least two
@@ -119,8 +122,9 @@ ignoring order and repetition. A shared header alone does not trigger them.
 Recheck both stages and initialize a fresh run after updating the operator.
 
 中文说明　公开题甲标出了检查记录，乙标出了许可。若新题全部依据就是这两条，
-只记住公开标注就可能找齐。现在会合并公开标注检查这种复用。外部题族间仍对比
-整套依据，两种检查均要求至少两条不同的完整事件。请复查两个阶段并初始化新运行。
+只记住公开标注就可能找齐。检查会汇集每个标注位置的原文及公开替换文本
+（`control_text`），包括后续证据。即使两条替换文本从未同时出现在同一视图，
+也能用来查找。外部题族间仍对比整套依据，两种检查均要求至少两条不同的完整事件。请复查两个阶段并初始化新运行。
 单条命中、改写和部分重合仍需人工复核。
 
 Common templates can still trigger these checks.
@@ -215,16 +219,25 @@ Keep the list with the review. `published_cases.refs_sha256` covers the sorted
 unique arguments joined with a newline and no trailing newline.
 
 For each stage, `published_text` looks for every occurrence of a previously
-marked event, matching the entire text after collapsing whitespace. It ignores
-session names and event numbers. A second probe, `published_span`, searches
+marked original event, matching the entire text after collapsing whitespace.
+`published_control` does the same for the single-event replacements in
+the specified revisions. `published_text_or_control` pools both sets of
+positions **before** scoring. An old original and an old replacement can
+together recover a two-link chain. Conversely, six pooled matches overflow
+even if the replacement alone identifies one correct position. Keep all
+three results separate. They ignore session names and event numbers.
+These diagnostics do not change admission or the score of a solver.
+
+The quote probe, `published_span`, searches
 for the exact, case-sensitive quoted spans anywhere inside each event.
 It preserves whitespace. A new log prefix can hide the full event while
 leaving the quote intact.
 
-A third probe, `published_span_collapsed`, collapses whitespace in the quote
+`published_span_collapsed` collapses whitespace in the quote
 and in each event separately before the same case-sensitive search. For
 example, a line break between two words in a timestamped copy can defeat
-both earlier probes. This check never joins adjacent events. It can also
+both full-text matching and literal quote matching. This check never joins
+adjacent events. It can also
 match unrelated logs or code where indentation matters. Inspect matches
 before drawing conclusions about source reuse. Each probe has its own
 five-position budget, so extra matches can cause only this probe to overflow.
@@ -249,7 +262,10 @@ single shift. Check the source lineage separately even when this probe misses.
 
 中文说明　重排编号后，仍可能用旧版公开标注找齐证据。看新题前先固定公开提交和题名，
 逐项传入 `--published-case`。只读数据，不运行旧代码。缺失或不兼容的旧题会报错。
-`published_text` 合并空白后比较整条正文。`published_span` 在记录中逐字查找公开引文，
+`published_text` 合并空白后比较标注原文，`published_control` 单查指定旧版本的替换正文。
+`published_text_or_control` 先按位置取两者并集，再用同一份五条预算判分。
+单查都缺证，并集可能齐全。单查能命中，并集也可能超过预算。三项分列，不改变准入和解题成绩。
+`published_span` 在记录中逐字查找公开引文，
 区分大小写，保留空白。带时间戳的副本如果还换了行，前两项都可能漏检。
 `published_span_collapsed` 分别合并引文和单条记录内的空白，仍区分大小写，不跨记录拼接。
 代码缩进可能影响含义，需人工复核。每项检查单独按位置去重，超过五处单列且不得分。
@@ -443,6 +459,53 @@ checks cannot detect using the same label twice or rewriting the roster.
 中文说明　同组多次构建时，开跑前给每次尝试分配独立随机编号。构建时用
 `--assignment`，冻结研究时从原始分配表取出 `--expect-assignment`。
 重试另编新号并保留先前开销。编号匹配不证明实际执行或付费。
+
+#### Check the comparison before launching solvers · 求解前核对分组
+
+For a fixed-window comparison, keep the original assignment table outside
+the checkout and solver workspace. Use one row per intended build, keyed by
+its private label. This example abbreviates the random labels.
+
+```json
+{
+  "first":  {"arm":"turn","entry":"loopx-planned","repeat":1,"seconds":1200},
+  "second": {"arm":"turn","entry":"loopx-planned","repeat":2,"seconds":1200}
+}
+```
+
+After freezing each study, make a separate location file. Resolve relative
+paths from this file's directory. Each study directory contains `study.json`.
+
+```json
+{
+  "first":  {"run":"runs/a","study":"studies/a"},
+  "second": {"run":"runs/b","study":"studies/b"}
+}
+```
+
+```sh
+python3 audit_roster.py "$PRIVATE/roster.json" "$PRIVATE/paths.json"
+```
+
+The optional audit compares the supplied slots with their recorded starts,
+final captures and assigned studies. It checks a common build window,
+version, brief, client, revision, workload, model and effort. Repeats of the
+same arm and entry must keep the remaining builder settings. Frozen solver
+plans may differ only in study ID, assignment and product module digest.
+Two distinct attempts may deliver identical bytes. Keep the count of
+distinct modules separate from the number of assigned builds.
+
+A mismatch stops this check. Keep missing attempts and retry costs in the
+operator record. Check the intended grid against the original roster
+independently. A consistent subset in both files, a shared bad setting or
+a rewritten roster can escape comparison. Continue to use the original
+admission and report checks for each study. This audit runs no solver,
+checks no live image and grants no authority to start a study.
+
+中文说明　先独立留存分配表，再按每个编号登记构建和研究目录。运行上面的
+命令可查漏项、错放、重复占位和组间条件漂移。两次构建可以生成同一份代码。
+实验组数与重复次数取自原表，须另核对预定方案。两份表同时漏项、所有组共用
+的错误、真实执行和账单仍需独立复核。不要把分配表或本机路径交给求解器。
 
 ### Configuration
 

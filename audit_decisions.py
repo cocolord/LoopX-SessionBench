@@ -71,10 +71,10 @@ def unique_positions(keys):
 
 
 def published_evidence(refs):
-    """Index public quotes and, separately, the unmarked background."""
+    """Keep original events, released replacements and background separate."""
     import case_review
 
-    events, spans = set(), set()
+    events, controls, spans = set(), set(), set()
     backgrounds = []
     for ref in refs:
         revision, slug = ref.split(":", 1)
@@ -86,10 +86,11 @@ def published_evidence(refs):
             marked.add(mark["seq"])
             key = keys[mark["seq"] - 1]
             events.add(key)
+            controls.add(private_pack.event_key(mark["control_text"]))
             spans.add(mark["span"])
             positions.pop(key, None)
         backgrounds.append((marked, positions))
-    return events, spans, backgrounds
+    return events, controls, spans, backgrounds
 
 
 def shifted_ids(keys, backgrounds):
@@ -123,7 +124,7 @@ def audit_pack(pack, *, published=()):
     }
     refs = sorted(set(published))
     if refs:
-        events, spans, backgrounds = published_evidence(refs)
+        events, controls, spans, backgrounds = published_evidence(refs)
         collapsed = {private_pack.collapse_whitespace(s) for s in spans}
     stages = {}
     for stage in ("checkpoint", "final"):
@@ -135,6 +136,8 @@ def audit_pack(pack, *, published=()):
         if refs:
             for name in (
                 "published_text",
+                "published_control",
+                "published_text_or_control",
                 "published_span",
                 "published_span_collapsed",
                 "published_background",
@@ -151,7 +154,11 @@ def audit_pack(pack, *, published=()):
                 keys = private_pack.event_keys(history)
                 predictions["published_background"] = shifted_ids(keys, backgrounds)
                 matches = {i for i, key in enumerate(keys, 1) if key in events}
+                replacements = {i for i, key in enumerate(keys, 1) if key in controls}
                 predictions["published_text"] = matches or None
+                predictions["published_control"] = replacements or None
+                # Pool positions before scoring. Never use gold to trim overflow.
+                predictions["published_text_or_control"] = (matches | replacements) or None
                 # A timestamp or log wrapper changes the event key while leaving
                 # the published quote searchable. Count each address only once.
                 literal, reflowed = set(), set()

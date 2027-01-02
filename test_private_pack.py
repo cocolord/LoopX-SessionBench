@@ -74,7 +74,7 @@ class External(unittest.TestCase):
             "unrelated",
             {},
             [{"text": "bridge  inspected span west"}, {"text": "bridge paint"}],
-            {"seq": 1, "span": "inspected span west"},
+            {"seq": 1, "span": "inspected span west", "control_text": "bridge hold"},
         )
         baseline = audit_decisions.audit_pack(self.pack)
         with patch("case_review.read_case", return_value=archived) as load:
@@ -92,8 +92,11 @@ class External(unittest.TestCase):
                     overflow=0,
                 ),
             )
+            control = report["stages"][stage].pop("published_control")
+            self.assertEqual(control["attempted"], 0)
             for probe in (
                 "published_text",
+                "published_text_or_control",
                 "published_span",
                 "published_span_collapsed",
             ):
@@ -109,6 +112,47 @@ class External(unittest.TestCase):
                 )
         self.assertEqual(report, baseline)
         self.assertNotIn("inspected span", json.dumps(report))
+
+    def test_archived_controls_have_separate_and_combined_budgets(self):
+        # A prior replacement becomes necessary in a different history.
+        original = "bridge engineer accepted west"
+        control = "bridge inspected span east"
+        prior = (
+            "", {}, [{"text": original}, {"text": "bridge old inspection"}],
+            {
+                "seq": 1, "span": "accepted west", "control_text": "bridge closed for orders",
+                "links": [{
+                    "seq": 2, "span": "old inspection",
+                    "control_text": control.replace(" ", "  "),
+                }],
+            },
+        )
+        write_history(self.pack / "tasks/east", [control] + [original] * 5)
+        west = self.pack / "tasks/west"
+        write_history(west, [original, "new bridge report", "bridge closed for orders"])
+        key = west / "judgment.json"
+        link = dict(
+            seq=3,
+            span="closed for orders",
+            control_text="bridge not inspected",
+            control_accept="ask again",
+        )
+        bench.write(key, dict(json.loads(key.read_text()), span="accepted west", links=[link]))
+        with patch("case_review.read_case", return_value=prior):
+            report = audit_decisions.audit_pack(
+                self.pack, published=["a" * 40 + ":prior", "b" * 40 + ":other"]
+            )
+        early = report["stages"]["checkpoint"]
+        self.assertEqual(early["published_control"]["exact"], 1)
+        self.assertEqual(early["published_text_or_control"]["overflow"], 1)
+        self.assertEqual(early["published_text_or_control"]["complete"], 0)
+        final = report["stages"]["final"]
+        for probe in ("published_text", "published_control"):
+            self.assertEqual(final[probe]["attempted"], 1)
+            self.assertEqual(final[probe]["complete"], 0)
+        self.assertEqual(final["published_text_or_control"]["exact"], 1)
+        self.assertEqual(final["published_text_or_control"]["families_with_complete"], 1)
+        self.assertNotIn("bridge", json.dumps(report))
 
     def test_old_public_text_does_not_use_gold_to_break_ties(self):
         # The last match is required. The other five only appeared in prior labels.
@@ -129,7 +173,11 @@ class External(unittest.TestCase):
                 {
                     "seq": 1,
                     "span": group[0],
-                    "links": [{"seq": i, "span": group[i - 1]} for i in (2, 3)],
+                    "control_text": "bridge hold",
+                    "links": [
+                        {"seq": i, "span": group[i - 1], "control_text": "bridge hold"}
+                        for i in (2, 3)
+                    ],
                 },
             )
             for group in (lines[:3], lines[3:])
@@ -159,12 +207,13 @@ class External(unittest.TestCase):
             [{"text": "bridge inspected span west"}, {"text": "bridge record"}],
             {
                 "seq": 1, "span": "inspected span west",
-                "links": [{"seq": 2, "span": "bridge record"}],
+                "control_text": "bridge hold",
+                "links": [{"seq": 2, "span": "bridge record", "control_text": "bridge hold"}],
             },
         )
         # A second public key overlaps the first one in a single event.
         other = ("other", {}, [{"text": "bridge inspected span west"}],
-                 {"seq": 1, "span": "bridge inspected span"})
+                 {"seq": 1, "span": "bridge inspected span", "control_text": "hold"})
         with patch("case_review.read_case", side_effect=[prior, other]):
             report = audit_decisions.audit_pack(
                 self.pack, published=["a" * 40 + ":prior", "b" * 40 + ":other"]
@@ -179,7 +228,7 @@ class External(unittest.TestCase):
 
     def test_reflowed_quotes_have_their_own_positions_and_budget(self):
         quote = "release  pending"
-        prior = ("", {}, [{"text": quote}], {"seq": 1, "span": quote})
+        prior = ("", {}, [{"text": quote}], {"seq": 1, "span": quote, "control_text": "hold"})
         write_history(
             self.pack / "tasks/east",
             ["bridge inspected span east release\npending",
@@ -208,7 +257,7 @@ class External(unittest.TestCase):
             "",
             {},
             [{"text": s} for s in ("opened bay", "bridge old check", "bridge paint")],
-            {"seq": 2, "span": "old check"},
+            {"seq": 2, "span": "old check", "control_text": "hold"},
         )
         for name, items, mark in (
             (
@@ -262,9 +311,12 @@ class External(unittest.TestCase):
 
     def test_published_marks_cannot_supply_background_votes(self):
         old = [{"text": s} for s in ("first", "another", "last")]
-        gold = {"seq": 1, "span": "first", "links": [{"seq": 3, "span": "last"}]}
+        gold = {
+            "seq": 1, "span": "first", "control_text": "hold",
+            "links": [{"seq": 3, "span": "last", "control_text": "hold"}],
+        }
         with patch("case_review.read_case", return_value=("", {}, old, gold)):
-            _, _, backgrounds = audit_decisions.published_evidence(["a" * 40 + ":old"])
+            _, _, _, backgrounds = audit_decisions.published_evidence(["a" * 40 + ":old"])
         keys = private_pack.event_keys(old)
         self.assertIsNone(audit_decisions.shifted_ids(keys, backgrounds))
 
@@ -619,6 +671,48 @@ class External(unittest.TestCase):
                             private_pack.verify(self.pack)
                     else:
                         self.assertEqual(len(private_pack.verify(self.pack)[0]), 2)
+
+    def test_public_control_events_are_searchable_even_without_originals(self):
+        west = self.pack / "tasks" / "west"
+        permit = "bridge permit cleared on Tuesday"
+        inspection = "bridge inspected span west"
+        judgment = json.loads((west / "judgment.json").read_text())
+        link = dict(
+            seq=3,
+            span="cleared on Tuesday",
+            control_text="bridge permit pending",
+            control_accept="check the permit",
+        )
+        bench.write(west / "judgment.json", dict(judgment, links=[link]))
+        with TemporaryDirectory() as d, patch.object(bench, "TASKS", Path(d)):
+            public = shutil.copytree(west, Path(d) / "prior")
+            write_history(
+                public,
+                ["bridge permit withdrawn", "bridge inspected span old"],
+                family="prior",
+            )
+            bench.write(
+                public / "judgment.json",
+                dict(
+                    judgment,
+                    seq=2,
+                    span="inspected span old",
+                    control_text=inspection,
+                    links=[
+                        dict(link, seq=1, span="permit withdrawn", control_text=permit)
+                    ],
+                ),
+            )
+            bench.write(self.pack / "lineage.json", self.lineage())
+            for first in (inspection, "bridge inspected span old"):
+                write_history(
+                    west,
+                    [first, "bridge reopened", "bridge  permit cleared on Tuesday"],
+                )
+                with self.assertRaisesRegex(ValueError, "reused evidence"):
+                    private_pack.verify(self.pack)
+            write_history(west, [inspection, "bridge reopened", "rail " + permit])
+            self.assertEqual(len(private_pack.verify(self.pack)[0]), 2)
 
     def test_common_boilerplate_does_not_establish_reuse(self):
         self.assertFalse(private_pack.single_edit(("a", "a", "b"), ("a", "a", "c")))
