@@ -17,6 +17,8 @@ The [public development snapshot](https://github.com/loopx-project/LoopX-Session
 has 29 tasks across 25 labeled families (14 Core, 8 Long, 7 Native).
 Keep published cases and their variants out of blind evaluation.
 
+[Reproduce the six-task reading experiment · 复跑六题检索实验](docs/READING_WINDOWS.md)
+
 ## Try the pilot
 
 ```bash
