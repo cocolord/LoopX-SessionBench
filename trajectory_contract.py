@@ -1102,11 +1102,12 @@ def replay_check(
 
 
 def _read_records(path: Path, *, object_pairs_hook=None) -> list[Any]:
-    text = path.read_text(encoding="utf-8").strip()
     if path.suffix == ".json":
-        obj = json.loads(text, object_pairs_hook=object_pairs_hook)
+        obj = json.loads(path.read_text(encoding="utf-8").strip(), object_pairs_hook=object_pairs_hook)
         return obj if isinstance(obj, list) else [obj]
-    return [json.loads(l, object_pairs_hook=object_pairs_hook) for l in text.splitlines() if l.strip()]
+    # JSONL uses physical lines. Unicode separators can be part of a JSON string.
+    with path.open(encoding="utf-8") as lines:
+        return [json.loads(line, object_pairs_hook=object_pairs_hook) for line in lines if line.strip()]
 
 
 def _read_single_record(path: Path) -> Any:
