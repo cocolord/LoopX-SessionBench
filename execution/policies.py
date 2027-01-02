@@ -307,6 +307,13 @@ def observe(source, name, family):
             second.write_text(json.dumps({"schema_version": "unknown", "message_ids": []}))
         result = invalid_result(batch)
         record_property("release", result)
+        if damage == "ledger" and index == 2:
+            # Valid entries at both ends cannot make the ledger safe to use.
+            second.write_text(json.dumps({
+                "schema_version": "lark_event_inbox_processed_v0",
+                "message_ids": ["om_prior", "?", "om_later"],
+            }))
+            assert invalid_result(batch) == result
         if damage == "duplicate" and index == 0:
             # Keep the same IDs and multiplicity. Only separate the two copies.
             assert invalid_result([ids[1], ids[0], ids[1]]) == result

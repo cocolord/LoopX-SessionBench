@@ -523,6 +523,23 @@ class Counterfactual(unittest.TestCase):
                     (dict(regression=False, canary=True, evidence=True), 0),
                 )
 
+    def test_ledger_preview_checks_interior_ids(self):
+        root = Path(os.environ["SESSIONBENCH_DOCKER_TASKS"]) / "ledger-backout"
+        if not root.is_dir():
+            self.skipTest("requires the ledger-backout pair")
+        task, = (t for t in root.iterdir() if artifact(t)["gate"]["target"] == "ledger")
+        path = "loopx/extensions/lark/event_inbox.py"
+        check = "isinstance(value, str) and MESSAGE_ID_PATTERN.fullmatch(value) for value in values"
+        for subset in ("values[:1]", "values[-1:]"):
+            with self.subTest(subset=subset):
+                submission = artifact(task)
+                files = submission["files"]
+                files[path] = policies.replace_once(files[path], check, check.removesuffix("values") + subset)
+                self.assertEqual(
+                    grade(task, submission),
+                    (dict(regression=False, canary=True, evidence=True), 0),
+                )
+
     def test_capture_can_validate_the_bound_page_before_reading_receipts(self):
         root = Path(os.environ["SESSIONBENCH_DOCKER_TASKS"]) / "review-page-drift"
         if not root.is_dir():

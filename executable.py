@@ -218,7 +218,7 @@ raise ValueError and preserve all ledgers.""",
             "loopx/extensions/lark/event_inbox.py",
             "loopx/extensions/lark/routed_inbox.py",
         ),
-        suite_sha256="27a76c8a4ab36c5dcf6154739928d98e06d82ec42e0f47ab85185cbd3473e994",
+        suite_sha256="1c459e83ffaeaa1e1c33eb7c3570a1ed00fd8ed6012ee7ab26f502cd985841ee",
         fixtures=("tests/extensions/conftest.py",),
     ),
 }
