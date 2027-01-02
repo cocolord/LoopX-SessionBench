@@ -52,9 +52,8 @@ if __name__ == "__main__":
     parser.add_argument("history", type=Path)
     parser.add_argument("query", nargs="+")
     args = parser.parse_args()
-    history = list(
-        map(json.loads, args.history.read_text(encoding="utf8").splitlines())
-    )
+    with args.history.open(encoding="utf-8") as stream:
+        history = list(map(json.loads, stream))
     if not history or any(r["seq"] != i for i, r in enumerate(history, 1)):
         parser.error("expected contiguous history")
     if args.loopx:

@@ -1,10 +1,13 @@
 """Offline contract tests and opt-in checks for a trusted local Docker export."""
 
+from dataclasses import replace
 import filecmp
+import io
 import json
 import os
 from pathlib import Path
 import re
+import runpy
 import subprocess
 import tarfile
 import tempfile
@@ -16,6 +19,59 @@ import native
 from executable import CASES, archive, archive_dependencies, git, views
 from execution import policies, verify
 from execution.verify import check_gate, check_policy, read_submission
+
+
+class HistoryRecords(unittest.TestCase):
+    span = "north\u2028gate\u2029is\u0085open"
+    rows = [
+        dict(seq=1, session="a", kind="note", text="route pending"),
+        dict(seq=2, session="b", kind="tool_result", text=span),
+    ]
+    encoded = [json.dumps(row, ensure_ascii=False).encode() for row in rows]
+
+    def pair(self, data):
+        case = replace(CASES["ledger-backout"], change=0)
+        gold = dict(
+            seq=2, span=self.span, accept="Continue.", reject="Cancel.",
+            control_text="unknown", control_accept="Check again.",
+        )
+        with patch("executable.git", side_effect=[data, json.dumps(gold).encode()]):
+            return views(case)
+
+    def search(self, data):
+        script = Path(__file__).with_name("explore.py")
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "history.jsonl"
+            path.write_bytes(data)
+            argv = [str(script), "--obelisk", "provider", str(path), "north"]
+            with (
+                patch("sys.argv", argv),
+                patch("sys.stdout", new_callable=io.StringIO) as output,
+                patch("obelisk_baseline.search_many", return_value=[[2]]) as provider,
+            ):
+                runpy.run_path(str(script), run_name="__main__")
+            self.assertEqual(provider.call_args.args[1], self.rows)
+            return json.loads(output.getvalue())["hits"]
+
+    def test_keep_unicode_separators_in_the_same_event(self):
+        for sep, end in [(b"\n", b"\n"), (b"\r\n", b"\r\n"), (b"\n", b"")]:
+            data = sep.join(self.encoded) + end
+            with self.subTest(reader="paired", sep=sep, end=end):
+                (_, original, ids), (_, other, alt) = self.pair(data)
+                self.assertEqual(original, self.rows)
+                self.assertEqual(other, [self.rows[0], dict(self.rows[1], text="unknown")])
+                self.assertEqual(ids, [2])
+                self.assertEqual(alt, ids)
+            with self.subTest(reader="search", sep=sep, end=end):
+                self.assertEqual(self.search(data), self.rows[1:])
+
+    def test_unicode_is_not_a_record_boundary(self):
+        escaped = [json.dumps(row).encode() for row in self.rows]
+        for reader in (self.pair, self.search):
+            for sep in ("\u2028", "\u2029", "\u0085"):
+                with self.subTest(reader=reader.__name__, sep=sep):
+                    with self.assertRaises(json.JSONDecodeError):
+                        reader(sep.encode().join(escaped))
 
 
 class Delivery(unittest.TestCase):

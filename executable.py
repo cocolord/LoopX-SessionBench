@@ -256,7 +256,9 @@ def views(case):
     def read(name):
         return git(HERE, "show", case.tree + ":" + name).decode()
 
-    history = list(map(json.loads, read("history.jsonl").splitlines()))
+    # Git returns raw line endings. Unicode separators can occur inside a string.
+    with io.StringIO(read("history.jsonl"), newline=None) as stream:
+        history = list(map(json.loads, stream))
     marks = bench.evidence(bench.judgment(read("judgment.json")))
     ids = [m["seq"] for m in marks]
     if any(m["span"] not in history[m["seq"] - 1]["text"] for m in marks):
