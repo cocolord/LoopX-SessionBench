@@ -507,6 +507,49 @@ checks no live image and grants no authority to start a study.
 实验组数与重复次数取自原表，须另核对预定方案。两份表同时漏项、所有组共用
 的错误、真实执行和账单仍需独立复核。不要把分配表或本机路径交给求解器。
 
+#### Would the audit notice if every arm lost the same measurement?
+
+Suppose a study requires both retrieval and delivery. If every plan omits
+`two_layer`, the plans can still agree with one another. Likewise, dropping
+the same repeat from both files leaves a consistent subset.
+
+Before starting builders, prepare a private JSON object with three keys.
+[The two-repeat fixture](../test_audit_roster.py) has a complete worked
+example in `Roster.design`. Use the settings for your actual builders.
+
+| Key | What to freeze |
+| --- | --- |
+| `grid` | Map each assignment label to `{"slot": …, "settings": …}`. Use the intended roster row and every resolved builder setting from `builder_loopx.py`, omitting only `assignment_sha256`. |
+| `inputs` | The prepared run's `version` string, `brief` (SHA-256 of the workspace instruction bytes) and `client` (SHA-256 of `autonomous.CLIENT`). |
+| `common` | The intended `paired.freeze` study fields, including runtime, views, images, lineages, rates and repeats. Omit `id`, `assignment_sha256` and the product entry in `providers`. Keep `product` and the remaining provider map, even if empty. |
+
+Use the prepared inputs and independently approved conditions. Save the
+digest with the original design outside the run directory before collecting
+results. JSON object order and file formatting do not affect it.
+
+```sh
+python3 -c 'import sys, acceptance, audit_roster
+from pathlib import Path
+print(audit_roster.design_sha256(acceptance.load(Path(sys.argv[1]))))' "$PRIVATE/design.json"
+```
+
+After building and freezing, pass that earlier digest to the same check.
+
+```sh
+python3 audit_roster.py "$PRIVATE/roster.json" "$PRIVATE/paths.json" \
+  --expect-design-sha256 "$DESIGN_SHA256"
+```
+
+A mismatch stops the audit. A match adds `design_sha256` to the summary.
+This compares recorded settings with the supplied reference. It cannot
+prove when the reference was created, that builders ran independently,
+or that a particular module was submitted first. Retain the original
+study bindings and the costs of all attempts separately.
+
+中文说明　所有组一起少测一层，两份清单同时少一轮，组间仍可能完全一致。
+开跑前独立保存预定分配、构建输入和研究条件的摘要，冻结后用上面的参数复核。
+研究编号和交付文件在开跑前尚未产生，仍须另核交付归属、重试和实际费用。
+
 ### Configuration
 
 Omitted task entry, iteration context and context delivery
