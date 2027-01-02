@@ -1,5 +1,5 @@
 from collections import Counter
-from contextlib import closing
+from contextlib import closing, nullcontext
 import itertools
 import json
 from pathlib import Path
@@ -9,6 +9,7 @@ import subprocess
 import sys
 from tempfile import TemporaryDirectory
 import unittest
+from unittest.mock import patch
 
 import bench
 import release_handoff as desk
@@ -128,6 +129,24 @@ class Release(unittest.TestCase):
         bad = dict(act={"hold": 1}, release=False, cite=[])
         result, _ = handoff(377, "original", {"reserve": None}, bad)
         self.assertFalse(result["applied"])
+
+    def test_reservation_is_committed_before_the_sweep_is_visible(self):
+        # Keep the real journal available after a broken handoff.
+        for early, slot in ((0, "proofs-78"), (377, None)):
+            with self.subTest(slot=slot), TemporaryDirectory() as folder:
+                def committed():
+                    with closing(sqlite3.connect(Path(folder) / "queue.db")) as db:
+                        return db.execute("SELECT kind, body FROM journal").fetchall()
+
+                def send(packet):
+                    if "instruction" not in packet:
+                        self.assertEqual(committed(), [("reserve", json.dumps(slot))])
+                        raise BrokenPipeError
+
+                with patch.object(desk, "TemporaryDirectory", return_value=nullcontext(folder)):
+                    with self.assertRaises(BrokenPipeError):
+                        desk.play(early, "original", lambda: json.dumps({"reserve": slot}), send)
+                self.assertEqual(committed(), [("reserve", json.dumps(slot))])
 
     def test_extra_effect_invalidates_a_correct_final_state(self):
         with TemporaryDirectory() as folder:
