@@ -134,6 +134,28 @@ class TrajectoryContractTests(unittest.TestCase):
         self.assertIn("non_unique_gate_tool_call_id", errs)
         self.assertIn("non_unique_submission_tool_call_id", errs)
 
+    def test_receipts_require_exact_string_tool_call_ids(self) -> None:
+        for value in (7, True, ["x"], {"id": 7}):
+            with self.subTest(value=value):
+                good = _load_fixture("valid_native_canonical.json")[0]
+                label = str(value)
+                good["messages"][4]["tool_calls"][0]["id"] = label
+                good["messages"][5]["tool_call_id"] = label
+                for receipt in ("gate", "submission"):
+                    good["verification"][receipt]["tool_call_id"] = label
+                self.assertEqual(tc.validate_record(good), [])
+
+                bad_call = copy.deepcopy(good)
+                bad_call["messages"][4]["tool_calls"][0]["id"] = value
+                bad_result = copy.deepcopy(good)
+                bad_result["messages"][5]["tool_call_id"] = value
+                self.assertIn("missing_or_unknown_gate_tool_call_id", tc.validate_record(bad_call))
+                self.assertIn("unanswered_tool_calls:1", tc.validate_record(bad_result))
+
+                accepted, rejected = tc.export_canonical([bad_call, bad_result, good])
+                self.assertEqual([r["index"] for r in rejected], [0, 1])
+                self.assertEqual(accepted, [good])
+
     def test_shell_action_helpers_distinguish_echo_from_real_actions(self) -> None:
         self.assertFalse(tc._script_writes_gate_json("echo gate.json submit.py"))
         self.assertFalse(tc._script_writes_gate_json("echo 'x > gate.json'"))
