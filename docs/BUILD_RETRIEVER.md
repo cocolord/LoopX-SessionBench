@@ -523,6 +523,12 @@ example in `Roster.design`. Use the settings for your actual builders.
 | `inputs` | The prepared run's `version` string, `brief` (SHA-256 of the workspace instruction bytes) and `client` (SHA-256 of `autonomous.CLIENT`). |
 | `common` | The intended `paired.freeze` study fields, including runtime, views, images, lineages, rates and repeats. Omit `id`, `assignment_sha256` and the product entry in `providers`. Keep `product` and the remaining provider map, even if empty. |
 
+Match the JSON types produced by the entry point. For example,
+`paired.py --freeze … --rates 1 2 3` stores `[1.0, 2.0, 3.0]`. Enter those
+floats in `common.rates`. If the option is omitted, use `null`. The Python
+fixture passes integers directly. Their digest differs even though the
+prices are numerically equal.
+
 Use the prepared inputs and independently approved conditions. Save the
 digest with the original design outside the run directory before collecting
 results. JSON object order and file formatting do not affect it.
@@ -546,8 +552,24 @@ prove when the reference was created, that builders ran independently,
 or that a particular module was submitted first. Retain the original
 study bindings and the costs of all attempts separately.
 
+Before the first solver request, check each newly frozen two-layer study
+against the actual export directory. The roster checks the plans. A
+single trial checks only its own task. A stale verifier in a sibling task
+can still prevent the whole panel from being scored.
+
+```sh
+python3 paired.py "$STUDY" --exports "$EXPORTS"
+```
+
+This reads the full panel without starting a solver. An empty study should
+report zero observations and `two_layer: null`. On a mismatch, recover the
+pinned checkout and exports or freeze a new study separately. Preserve the
+original study and all attempted work.
+
 中文说明　所有组一起少测一层，两份清单同时少一轮，组间仍可能完全一致。
 开跑前独立保存预定分配、构建输入和研究条件的摘要，冻结后用上面的参数复核。
+命令行单价按浮点数填写，未指定时填 `null`。发出第一份求解请求前，
+逐个研究对实际导出目录运行完整双层报告，防止别题的旧判分器拖到最后才暴露。
 研究编号和交付文件在开跑前尚未产生，仍须另核交付归属、重试和实际费用。
 
 ### Configuration
