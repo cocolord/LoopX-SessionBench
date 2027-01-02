@@ -9,6 +9,7 @@ from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import patch
 
+import audit_decisions
 import bench
 import case_review as review
 
@@ -58,6 +59,57 @@ class Worksheet(unittest.TestCase):
 
     def sheet(self, claim="multi_hop_decision"):
         return review.worksheet(self.head, self.slug, claim)
+
+    def test_public_tips_include_discarded_merge_parent_and_only_pinned_heads(self):
+        instruction = self.case / "instruction.md"
+        instruction.write_text("A revision later dropped in a merge.")
+        discarded = self.commit()
+        tree = self.git("rev-parse", self.head + "^{tree}")
+        merge = self.git(
+            "commit-tree", tree, "-p", self.head, "-p", discarded, "-m", "merge"
+        )
+        instruction.write_text("Unmerged public proposal.")
+        proposal = self.commit()
+        refs = review.published_versions([merge])
+        self.assertEqual(len(refs), 2)
+        self.assertIn(f"{discarded}:{self.slug}", refs)
+        self.assertNotIn(f"{proposal}:{self.slug}", refs)
+        expanded = review.published_versions([merge, proposal, merge])
+        self.assertEqual(expanded, sorted([*refs, f"{proposal}:{self.slug}"]))
+        self.assertEqual(review.published_versions([proposal, merge]), expanded)
+        self.assertEqual(self.git("rev-parse", "HEAD"), proposal)
+
+    def test_incompatible_history_is_separate_from_missing_objects(self):
+        from test_private_pack import example
+
+        tmp = TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        pack = Path(tmp.name) / "pack"
+        example(pack)
+        (self.case / "task.json").write_text("{}")
+        legacy = self.commit()
+        ref = f"{legacy}:{self.slug}"
+        with self.assertRaises(review.IncompatibleCase):
+            audit_decisions.audit_pack(pack, published=[ref])
+        report = audit_decisions.audit_pack(pack, tips=[legacy, legacy])
+        self.assertEqual(report["published_cases"]["count"], 1)
+        self.assertEqual(
+            report["published_history"]["incompatible"],
+            audit_decisions.reference_summary([ref]),
+        )
+        self.assertNotIn(self.slug, json.dumps(report))
+        self.assertNotIn(legacy, json.dumps(report))
+        for bad in (
+            "HEAD",
+            self.head[:8],
+            "0" * 40,
+            self.git("rev-parse", "HEAD^{tree}"),
+        ):
+            with self.assertRaises(ValueError):
+                review.published_versions([legacy, bad])
+        (self.root / ".git/shallow").write_text(legacy + "\n")
+        with self.assertRaisesRegex(ValueError, "full clone"):
+            review.published_versions([legacy])
 
     def test_reader_inputs_follow_the_reviewed_commit(self):
         dest = self.root / "packets"

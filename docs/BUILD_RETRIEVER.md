@@ -218,6 +218,40 @@ the current case reader. Missing or incompatible references stop this check.
 Keep the list with the review. `published_cases.refs_sha256` covers the sorted
 unique arguments joined with a newline and no trailing newline.
 
+#### Include versions that disappeared before a merge
+
+A citation may have been public on a side branch even if the merge removed
+it. For a broader check, freeze the full commit IDs of the public main branch
+and any public PR heads you want to include. Fetch those objects in advance
+in a full local clone. Use this option instead of `--published-case`.
+
+```bash
+GIT_NO_LAZY_FETCH=1 python3 audit_decisions.py --pack "$PACK" \
+  --published-tip "$MAIN_SHA" --published-tip "$PR_HEAD_SHA"
+```
+
+The audit follows all parents of the supplied commits. It counts each
+`tasks/<slug>` directory once per distinct (slug, Git tree ID), using the
+first commit in lexical order among the matching history entries. The same
+history with a different instruction can therefore appear twice. These are
+versions, not independent sources. Unspecified branches, unreachable revisions
+and copies outside this layout remain out of scope.
+
+Keep the pins privately with the report. The same count and digest format
+above applies to `published_history.tips`, `published_cases` (readable versions)
+and `published_history.incompatible`. Exit 3 means the report is partial.
+Some versions failed current data validation and are excluded from every
+probe. Inspect them separately before drawing conclusions. Missing objects,
+shallow clones, unsafe case files or no readable versions stop the audit
+without a report. An exit of 0 does not confer eligibility for a blind test.
+
+合并时删掉的旧证据也可能已经公开。先固定并取回主线及待查公开 PR 的完整提交，
+用上面的命令沿全部父提交复查。按题名和目录版本去重，同源改写仍只算一个来源。
+退出码 3 表示仅统计了可读版本，不兼容的版本必须另查，不能算作未命中。
+未指定的分支和已不可达的版本仍可能遗漏，来源独立性需要另行核实。
+
+#### Interpret the probes
+
 For each stage, `published_text` looks for every occurrence of a previously
 marked original event, matching the entire text after collapsing whitespace.
 `published_control` does the same for the single-event replacements in

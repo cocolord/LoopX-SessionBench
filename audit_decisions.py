@@ -70,7 +70,7 @@ def unique_positions(keys):
     return {key: i for i, key in enumerate(keys, 1) if counts[key] == 1}
 
 
-def published_evidence(refs):
+def published_evidence(refs, *, incompatible=None):
     """Keep original events, released replacements and background separate."""
     import case_review
 
@@ -78,7 +78,13 @@ def published_evidence(refs):
     backgrounds = []
     for ref in refs:
         revision, slug = ref.split(":", 1)
-        _, _, history, gold = case_review.read_case(revision, slug)
+        try:
+            _, _, history, gold = case_review.read_case(revision, slug)
+        except case_review.IncompatibleCase:
+            if incompatible is None:
+                raise
+            incompatible.append(ref)
+            continue
         keys = private_pack.event_keys(history)
         positions = unique_positions(keys)
         marked = set()
@@ -113,8 +119,23 @@ def shifted_ids(keys, backgrounds):
     return None
 
 
-def audit_pack(pack, *, published=()):
+def reference_summary(refs):
+    return dict(
+        count=len(refs),
+        refs_sha256=hashlib.sha256("\n".join(refs).encode()).hexdigest(),
+    )
+
+
+def audit_pack(pack, *, published=(), tips=()):
     """Test public handoffs and, optionally, text lookup across published cases."""
+    refs = sorted(set(published))
+    pins = sorted(set(tips))
+    gaps = []
+    if pins:
+        import case_review
+
+        bench.require(not refs, "choose public tips or explicit cases")
+        refs = case_review.published_versions(pins)
     release = private_pack.inspect_pack(pack)
     develop = {r["family"] for r in build_retriever.groups() if r["stage"] == "develop"}
     labels = list(public_labels())
@@ -122,9 +143,12 @@ def audit_pack(pack, *, published=()):
         "develop": [(text, ids) for f, text, ids in labels if f in develop],
         "public": [(text, ids) for _, text, ids in labels],
     }
-    refs = sorted(set(published))
     if refs:
-        events, controls, spans, backgrounds = published_evidence(refs)
+        events, controls, spans, backgrounds = published_evidence(
+            refs, incompatible=gaps if pins else None
+        )
+        refs = sorted(set(refs) - set(gaps))
+        bench.require(refs, "no compatible published cases")
         collapsed = {private_pack.collapse_whitespace(s) for s in spans}
     stages = {}
     for stage in ("checkpoint", "final"):
@@ -194,9 +218,10 @@ def audit_pack(pack, *, published=()):
         raise ValueError("pack changed during audit")
     report = dict(pack_sha256=release.digest, stages=stages)
     if refs:
-        report["published_cases"] = dict(
-            count=len(refs),
-            refs_sha256=hashlib.sha256("\n".join(refs).encode()).hexdigest(),
+        report["published_cases"] = reference_summary(refs)
+    if pins:
+        report["published_history"] = dict(
+            tips=reference_summary(pins), incompatible=reference_summary(gaps)
         )
     return report
 
@@ -755,7 +780,15 @@ if __name__ == "__main__":
         action="store_true",
         help="audit one local JSON panel instead of the public execution pairs",
     )
-    parser.add_argument(
+    exposure = parser.add_mutually_exclusive_group()
+    exposure.add_argument(
+        "--published-tip",
+        action="append",
+        default=[],
+        metavar="COMMIT",
+        help="with --pack, include public task versions reachable from this commit (repeatable)",
+    )
+    exposure.add_argument(
         "--published-case",
         action="append",
         default=[],
@@ -763,6 +796,8 @@ if __name__ == "__main__":
         help="with --pack, compare quotes and background with a public revision (repeatable)",
     )
     args = parser.parse_args()
+    if args.published_tip and args.pack is None:
+        parser.error("--published-tip requires --pack")
     if args.published_case and args.pack is None:
         parser.error("--published-case requires --pack")
     if args.panel_stdin:
@@ -772,13 +807,17 @@ if __name__ == "__main__":
         args.limit = 5
     if args.pack is not None:
         if args.public_handoffs or args.tail_tokens is not None:
-            parser.error("--pack only accepts --published-case")
+            parser.error("--pack only accepts public reference options")
         try:
-            report = audit_pack(args.pack, published=args.published_case)
+            report = audit_pack(
+                args.pack, published=args.published_case, tips=args.published_tip
+            )
         except Exception:
             # Validation errors may include private paths, labels or task text.
             parser.error("invalid or changed evaluation pack or public references")
         print(json.dumps(report))
+        if args.published_tip and report["published_history"]["incompatible"]["count"]:
+            sys.exit(3)
         sys.exit(0)
     if args.limit < 1:
         parser.error("expected a positive event limit")
