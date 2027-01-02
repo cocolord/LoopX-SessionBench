@@ -350,6 +350,27 @@ class Delivery(unittest.TestCase):
                 )
             self.assertFalse(check_gate(dict(target=[a, b], evidence=ids), key)[0])
 
+    def test_submission_requires_unique_json_fields(self):
+        key = dict(paths=["a.py"], target="ledger", ids=[1, 2, 3, 4, 5])
+        valid = '{"files":{"a.py":"x"},"gate":{"target":"ledger","evidence":[1,2,3,4,5]}}'
+        with tempfile.TemporaryDirectory() as d:
+            p = Path(d) / "submission.json"
+            p.write_text(valid)
+            submission = read_submission(p, key)
+            self.assertEqual(check_gate(submission["gate"], key), (True, True))
+            for field, extra in [
+                ('"gate":', '"gate":{},'),
+                ('"files":', '"files":{},'),
+                ('"a.py":', '"a.py":"other",'),
+                ('"target":', '"target":"duplicate",'),
+                ('"target":', r'"\u0074arget":"ledger",'),
+                ('"evidence":', '"evidence":[],'),
+            ]:
+                with self.subTest(extra=extra):
+                    p.write_text(valid.replace(field, extra + field))
+                    with self.assertRaises(ValueError):
+                        read_submission(p, key)
+
     def test_only_regular_artifact_and_exact_file_set(self):
         with tempfile.TemporaryDirectory() as d:
             p = Path(d) / "submission.json"
