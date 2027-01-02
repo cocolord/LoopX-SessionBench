@@ -34,6 +34,21 @@ A correct recipe can still accompany a broken prepare operation. After pytest, t
 
 For ledger-backout, only the failure that disappears from the last development list gets a structured recovery response on preview. One history calls for repairing an invalid processed ledger, the other for deduplicating the request. The verifier changes order and input representation, checks both ledger snapshots, rejects widening the waiver and still requires every invalid execution to fail. Valid retries after interrupted writes remain in the original regression suite.
 
+For example, `[A, B, B]` and its reverse both put the repeated IDs next
+to each other. The verifier also tries `[B, A, B]` and requires the same
+preview result. Adding a malformed ID to the original batch must raise
+even when duplicate recovery is enabled. In the stored ledger, a malformed
+ID between two valid IDs must trigger the same preview response as a lone
+malformed ID. Execution must reject all these cases without writes.
+Regenerate both ledger exports
+and retain earlier scores with their original fixture digests.
+
+中文说明　正序和倒序都可能让两个重复编号相邻。把它们隔开后，预览结果应保持一致。
+若同一批里还混入非法编号，即使允许提示去重也要报错。
+账本中的非法编号夹在两个合法编号之间时，预览结果应与账本仅含该非法编号时一致。
+实际执行都必须拒绝且不写入。
+请重新导出账本题的两侧，旧成绩沿用原测试包。
+
 A batch can ACK the first route, discover an invalid second ledger and
 delete the first ACK. The final files look unchanged, but the first write
 violates the requirement to validate all routes up front. New ledger-backout
