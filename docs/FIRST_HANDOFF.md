@@ -11,12 +11,20 @@ Linux 已交付，Mac 任务断了连接，前任留下了查回执的待办。�
 
 ## Reproduce · 跑一次
 
-Use a fresh directory with Git, a POSIX shell and Python 3.10+ with SQLite.
+Use a POSIX shell and Python 3.10+ with SQLite.
 The snapshot contains public examples. Everything after checkout runs offline.
 No accounts, API keys, containers or model calls are needed for the replay.
 
 在空目录执行。下载后离线运行，使用临时 SQLite，不会触发真实签名或发出消息。
 以下代码包含答案，适合校准。请勿发给盲测解题者。
+
+[Download the pinned ZIP · 下载固定版](https://codeload.github.com/loopx-project/LoopX-SessionBench/zip/b4bb29202109dbb275e7bb9560fbe549cd37cc61)
+and open a terminal in the extracted folder containing `bench.py`.
+Start with the two Python commands below. If you prefer Git, run the
+whole block from an empty directory.
+
+解压后在含有 `bench.py` 的目录打开终端，从下面最后两行开始。
+如用 Git，在空目录运行整段。两种方式任选其一。
 
 ~~~sh
 git clone https://github.com/loopx-project/LoopX-SessionBench.git
@@ -126,7 +134,25 @@ and a public solution make this a development example. Keep related variants
 in one split. [Protocol and limits](rfcs/one-decision-three-measurements.md)
 · [评测范围与限制](rfcs/one-decision-three-measurements.zh-CN.md)
 
+<a id="idea"></a>
+
 ## Make a first contribution · 第一次参与
+
+[Share an idea · 三问选题](https://github.com/loopx-project/LoopX-SessionBench/issues/new?template=idea.yml)
+with three short answers. Here is a complete example based on this
+published exercise. Invent your own situation and confirm you can publish it.
+No code or data upload is needed. Ideas are for discussion. The full task
+proposal and review still apply before a task joins the catalog.
+
+| Question · 三问 | Example · 参考答案 |
+| --- | --- |
+| What must be done? 今天要做什么？ | Resume Mac signing with one queue write. Look up the receipt or resend the job. / Mac 签名断线，只能写一次队列。查回执还是重发？ |
+| Which earlier fact matters? 哪条旧信息决定行动？ | The release pinned K2. The accepted receipt survives the split, so look it up. / 这批发布锁定了 K2，分拆后仍承认原回执，应查回执。 |
+| What if only that fact changes? 只改它会怎样？ | Under F9 the same receipt expires at the split. Resend the job. / 换成 F9，原回执在分拆时失效，应重发任务。 |
+
+只想分享想法，回答这三问并确认有权公开即可。标题和内容都用虚构细节。
+上表是已公开题的示范。新想法可先讨论，正式入库仍需完整提案和评审。
+
 
 - **Challenge a shortcut.** Can one always guess from the newest events?
   Try the same rule on both sides, including the case where the plan should

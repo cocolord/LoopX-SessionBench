@@ -11,7 +11,7 @@ reverses. Run both histories locally and inspect what reached the queue.
 同一条待办，为什么照做一次能交付，另一次却耽误发布？用 Python 和 SQLite
 回放两种历史，试着骗过裁判。可以先[报一个反例](https://github.com/loopx-project/LoopX-SessionBench/issues/new?template=repair.yml)，也可以和 Agent 一起出题。
 
-[Propose a task](https://github.com/loopx-project/LoopX-SessionBench/issues/new?template=task.yml) · [Build with your agent](skills/loopx-sessionbench/SKILL.md) · [Review a task](REVIEWING.md) · [中文贡献指南](CONTRIBUTING.md#中文起步)
+[Share an idea · 三问选题](https://github.com/loopx-project/LoopX-SessionBench/issues/new?template=idea.yml) · [Propose a task](https://github.com/loopx-project/LoopX-SessionBench/issues/new?template=task.yml) · [Build with your agent](skills/loopx-sessionbench/SKILL.md) · [Review a task](REVIEWING.md) · [中文贡献指南](CONTRIBUTING.md#中文起步)
 
 The [public development snapshot](https://github.com/loopx-project/LoopX-SessionBench/tree/b4bb29202109dbb275e7bb9560fbe549cd37cc61/tasks)
 has 29 tasks across 25 labeled families (14 Core, 8 Long, 7 Native).
