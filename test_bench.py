@@ -99,6 +99,54 @@ class PublicTasks(unittest.TestCase):
                     bench.score(history, invalid, gold)
 
 
+class EvidenceSpans(unittest.TestCase):
+    def load_span(self, span, text, other="route pending"):
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp) / "route"
+            folder.mkdir()
+            (folder / "instruction.md").write_text("Which route is open?")
+            task = dict(
+                family="route",
+                query="route",
+                cutoff=2,
+                dimensions=[dict(id="scope-binding", criterion="Use the open route.")],
+            )
+            bench.write(folder / "task.json", task)
+            rows = [
+                dict(seq=1, session="a", kind="note", text=other),
+                dict(seq=2, session="b", kind="tool_result", text="route " + text),
+            ]
+            (folder / "history.jsonl").write_text(
+                "".join(json.dumps(row) + "\n" for row in rows)
+            )
+            gold = dict(
+                seq=2, span=span, accept="Proceed.", reject="Cancel.",
+                control_text="route unknown", control_accept="Check the map.",
+            )
+            bench.write(folder / "judgment.json", gold)
+            return bench.load(folder.name, root=folder.parent)
+
+    def test_minimum_length_uses_verbatim_characters(self):
+        _, _, history, gold = self.load_span("Straße 420", "Straße 420")
+        self.assertEqual(gold["span"], "Straße 420")
+        self.assertTrue(bench.score(history, [2], gold))
+        self.assertFalse(bench.score(bench.removed(history, gold), [2], gold))
+        with self.assertRaisesRegex(ValueError, "verbatim span"):
+            self.load_span("Straße 42", "Straße 420")
+        with self.assertRaisesRegex(ValueError, "verbatim span"):
+            self.load_span("STRASSE 420", "Straße 420")
+
+    def test_uniqueness_includes_overlapping_and_folded_matches(self):
+        span = "north/north"
+        self.load_span(span, "north/north/nort")
+        for suffix in ("/north", "/NORTH", " north/north"):
+            with self.subTest(suffix=suffix):
+                with self.assertRaisesRegex(ValueError, "ambiguous span"):
+                    self.load_span(span, span + suffix)
+        with self.assertRaisesRegex(ValueError, "ambiguous span"):
+            self.load_span(span, span, other="route NORTH/NORTH")
+
+
 class Authoring(unittest.TestCase):
     def test_repetition_across_record_boundaries(self):
         def counts(*texts):
