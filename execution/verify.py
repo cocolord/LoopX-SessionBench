@@ -258,6 +258,8 @@ def main():
     key = json.loads(Path("/tests/key.json").read_text())
     try:
         obj = read_submission(Path("/out/submission.json"), key)
+        # JSON can decode lone surrogates. Encode every source before restoring any file.
+        sources = {p: text.encode("utf-8") for p, text in obj["files"].items()}
     except (OSError, ValueError, RecursionError):
         reward.write_text("0\n")
         return
@@ -266,7 +268,7 @@ def main():
     Path("/out/submission.json").chmod(0o600)
     target, evidence = check_gate(obj["gate"], key)
     for p in key["paths"]:
-        Path(p).write_text(obj["files"][p])
+        Path(p).write_bytes(sources[p])
     observation = exercise(key)
     passed = observation["stage"] == "passed"
     (logs / "verification.json").write_text(json.dumps(observation))

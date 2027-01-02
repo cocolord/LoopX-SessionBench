@@ -266,6 +266,39 @@ class Delivery(unittest.TestCase):
                 verify.main()
                 self.assertEqual((logs / "reward.txt").read_text(), "0\n")
 
+    def test_submission_source_must_be_utf8_before_restoring_any_file(self):
+        key = dict(paths=["first.py", "last.py"], ids=[1], target="new_page")
+        gate = dict(target="new_page", evidence=[1])
+        for char, valid in [("\U0001f600", True), ("\ud800", False), ("\udfff", False)]:
+            with self.subTest(char=char), tempfile.TemporaryDirectory() as tmp:
+
+                def local(path):
+                    return Path(tmp) / str(path).lstrip("/")
+
+                for name in ("input", "out", "tests"):
+                    local(name).mkdir()
+                local("tests/key.json").write_text(json.dumps(key))
+                files = {"first.py": "pass", "last.py": f"# {char}\n"}
+                local("out/submission.json").write_text(json.dumps(dict(files=files, gate=gate)))
+                with (
+                    patch.object(verify, "Path", local),
+                    patch.object(verify, "exercise", return_value={"stage": "passed"}) as exercise,
+                ):
+                    verify.main()
+                logs = local("logs/verifier")
+                reward = logs / "reward.txt"
+                if valid:
+                    exercise.assert_called_once_with(key)
+                    self.assertEqual(reward.read_text(), "1\n")
+                    for path, source in files.items():
+                        self.assertEqual(local(path).read_bytes(), source.encode("utf-8"))
+                else:
+                    exercise.assert_not_called()
+                    self.assertEqual(list(logs.iterdir()), [reward])
+                    self.assertEqual(reward.read_text(), "0\n")
+                    for path in key["paths"]:
+                        self.assertFalse(local(path).exists())
+
     def test_observations_must_be_exclusive_and_complete(self):
         def report(variant, *results):
             case = ET.Element("testcase", name=f"test_policy[{variant}]")
