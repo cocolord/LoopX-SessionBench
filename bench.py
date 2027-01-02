@@ -41,6 +41,14 @@ def unique(pairs):
     return obj
 
 
+def require_utf8(value, field):
+    # JSON escapes can introduce lone surrogates even in a valid UTF-8 file.
+    try:
+        value.encode("utf-8")
+    except UnicodeEncodeError:
+        raise ValueError(f"unpaired surrogate in {field}") from None
+
+
 def record(text, keys):
     obj = json.loads(text, object_pairs_hook=unique)
     require(
@@ -64,6 +72,7 @@ def record(text, keys):
                     isinstance(test, str) and test.strip() and not PRIVATE.search(test),
                     "supply a public criterion",
                 )
+                require_utf8(test, "criterion")
                 seen.add(label)
         elif key in {"seq", "cutoff"}:
             require(
@@ -71,6 +80,7 @@ def record(text, keys):
             )
         else:
             require(isinstance(value, str) and value.strip(), f"fill in {key}")
+            require_utf8(value, key)
             require(not PRIVATE.search(value), f"check {key} for private data or URLs")
     return obj
 
