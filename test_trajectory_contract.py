@@ -349,6 +349,24 @@ class TrajectoryContractTests(unittest.TestCase):
             self.assertTrue(d1["token_accounting"]["complete_cost_coverage"])
             self.assertEqual(len(rej.read_text(encoding="utf-8").splitlines()), 2)
 
+    def test_exported_unicode_separators_round_trip_as_message_text(self) -> None:
+        record = _load_fixture("valid_native_canonical.json")[0]
+        record["messages"][0]["content"] += "one\u0085two\u2028three\u2029four"
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            source, output = root / "raw.jsonl", root / "canonical.jsonl"
+            # Escapes on input become literal characters in the export.
+            source.write_text(json.dumps(record) + "\n", encoding="utf-8")
+            self.assertEqual(
+                tc.main(["export", "--input", str(source), "--output", str(output),
+                         "--manifest", str(root / "manifest.json")]),
+                0,
+            )
+            self.assertEqual(tc.main(["validate", str(output)]), 0)
+            raw = json.dumps(record, ensure_ascii=False).encode()
+            source.write_bytes(raw + b"\r\n" + raw + b"\n")
+            self.assertEqual(tc._read_records(source), [record, record])
+
     def test_cli_validate_rejects_bad_fixtures(self) -> None:
         self.assertEqual(tc.main(["validate", str(FIXTURES / "valid_native_canonical.json")]), 0)
         self.assertEqual(tc.main(["validate", str(FIXTURES / "valid_measured_zero_tokens.json")]), 0)
