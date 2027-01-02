@@ -220,17 +220,24 @@ unique arguments joined with a newline and no trailing newline.
 
 For each stage, `published_text` looks for every occurrence of a previously
 marked original event, matching the entire text after collapsing whitespace.
-This historical probe omits replacements. Check those separately for older
-releases outside the current checkout. The probe ignores
-session names and event numbers. A second probe, `published_span`, searches
+`published_control` does the same for the single-event replacements in
+the specified revisions. `published_text_or_control` pools both sets of
+positions **before** scoring. An old original and an old replacement can
+together recover a two-link chain. Conversely, six pooled matches overflow
+even if the replacement alone identifies one correct position. Keep all
+three results separate. They ignore session names and event numbers.
+These diagnostics do not change admission or the score of a solver.
+
+The quote probe, `published_span`, searches
 for the exact, case-sensitive quoted spans anywhere inside each event.
 It preserves whitespace. A new log prefix can hide the full event while
 leaving the quote intact.
 
-A third probe, `published_span_collapsed`, collapses whitespace in the quote
+`published_span_collapsed` collapses whitespace in the quote
 and in each event separately before the same case-sensitive search. For
 example, a line break between two words in a timestamped copy can defeat
-both earlier probes. This check never joins adjacent events. It can also
+both full-text matching and literal quote matching. This check never joins
+adjacent events. It can also
 match unrelated logs or code where indentation matters. Inspect matches
 before drawing conclusions about source reuse. Each probe has its own
 five-position budget, so extra matches can cause only this probe to overflow.
@@ -255,7 +262,10 @@ single shift. Check the source lineage separately even when this probe misses.
 
 中文说明　重排编号后，仍可能用旧版公开标注找齐证据。看新题前先固定公开提交和题名，
 逐项传入 `--published-case`。只读数据，不运行旧代码。缺失或不兼容的旧题会报错。
-`published_text` 合并空白后比较标注原文，旧版本的替换文本需另查。`published_span` 在记录中逐字查找公开引文，
+`published_text` 合并空白后比较标注原文，`published_control` 单查指定旧版本的替换正文。
+`published_text_or_control` 先按位置取两者并集，再用同一份五条预算判分。
+单查都缺证，并集可能齐全。单查能命中，并集也可能超过预算。三项分列，不改变准入和解题成绩。
+`published_span` 在记录中逐字查找公开引文，
 区分大小写，保留空白。带时间戳的副本如果还换了行，前两项都可能漏检。
 `published_span_collapsed` 分别合并引文和单条记录内的空白，仍区分大小写，不跨记录拼接。
 代码缩进可能影响含义，需人工复核。每项检查单独按位置去重，超过五处单列且不得分。
