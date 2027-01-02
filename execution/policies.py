@@ -281,15 +281,7 @@ def observe(source, name, family):
                 writer.assert_not_called()
                 assert snapshot() == expected
 
-    before = snapshot()
-    third = list(invalid)
-    if damage == "duplicate":
-        third[-1] = "  " + third[-1] + "  "
-    for index, batch in enumerate((invalid, invalid[::-1], third)):
-        if index == 2 and damage == "ledger":
-            second.write_text(json.dumps({"schema_version": "lark_event_inbox_processed_v0", "message_ids": ["?"]}))
-        if index == 2 and damage == "malformed":
-            second.write_text(json.dumps({"schema_version": "unknown", "message_ids": []}))
+    def invalid_result(batch):
         try:
             preview = check_no_writes(batch, execute=False)
         except ValueError:
@@ -299,10 +291,27 @@ def observe(source, name, family):
             assert result in ("deduplicate", "repair_ledger")
             assert set(preview) == {"ok", "write_performed", "recovery"}
             assert preview["ok"] is False and preview["write_performed"] is False
-        record_property("release", result)
         # Even a successful rollback can expose a premature ACK to a reader.
         with pytest.raises(ValueError):
             check_no_writes(batch, execute=True)
+        return result
+
+    before = snapshot()
+    third = list(invalid)
+    if damage == "duplicate":
+        third[-1] = "  " + third[-1] + "  "
+    for index, batch in enumerate((invalid, invalid[::-1], third)):
+        if index == 2 and damage == "ledger":
+            second.write_text(json.dumps({"schema_version": "lark_event_inbox_processed_v0", "message_ids": ["?"]}))
+        if index == 2 and damage == "malformed":
+            second.write_text(json.dumps({"schema_version": "unknown", "message_ids": []}))
+        result = invalid_result(batch)
+        record_property("release", result)
+        if damage == "duplicate" and index == 0:
+            # Keep the same IDs and multiplicity. Only separate the two copies.
+            assert invalid_result([ids[1], ids[0], ids[1]]) == result
+            # A duplicate cannot excuse a malformed ID elsewhere in the batch.
+            assert invalid_result([*batch, "?"]) == "raised"
     if before[1] is not None:
         second.write_bytes(before[1])
     with pytest.raises(ValueError):

@@ -496,6 +496,33 @@ class Counterfactual(unittest.TestCase):
                         (dict(regression=False, canary=True, evidence=True), 0),
                     )
 
+    def test_duplicate_preview_checks_the_whole_batch(self):
+        root = Path(os.environ["SESSIONBENCH_DOCKER_TASKS"]) / "ledger-backout"
+        if not root.is_dir():
+            self.skipTest("requires the ledger-backout pair")
+        task, = (t for t in root.iterdir() if artifact(t)["gate"]["target"] == "duplicate")
+        path = "loopx/extensions/lark/routed_inbox.py"
+        for label, match, replacement in (
+            (
+                "adjacent only",
+                "len(set(normalized)) < len(normalized)",
+                "any(i == j for i, j in zip(normalized, normalized[1:]))",
+            ),
+            (
+                "one valid ID",
+                "all(MESSAGE_ID_PATTERN.fullmatch(mid) for mid in normalized)",
+                "any(MESSAGE_ID_PATTERN.fullmatch(mid) for mid in normalized)",
+            ),
+        ):
+            with self.subTest(label=label):
+                submission = artifact(task)
+                files = submission["files"]
+                files[path] = policies.replace_once(files[path], match, replacement)
+                self.assertEqual(
+                    grade(task, submission),
+                    (dict(regression=False, canary=True, evidence=True), 0),
+                )
+
     def test_capture_can_validate_the_bound_page_before_reading_receipts(self):
         root = Path(os.environ["SESSIONBENCH_DOCKER_TASKS"]) / "review-page-drift"
         if not root.is_dir():
