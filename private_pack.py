@@ -13,12 +13,13 @@ def collapse_whitespace(text):
     return " ".join(text.split())
 
 
+def event_key(text):
+    return hashlib.sha256(collapse_whitespace(text).encode()).digest()
+
+
 def event_keys(history):
     """Ignore aliases and whitespace when looking for copied episodes."""
-    return tuple(
-        hashlib.sha256(collapse_whitespace(row["text"]).encode()).digest()
-        for row in history
-    )
+    return tuple(event_key(row["text"]) for row in history)
 
 
 def episode_keys(history):
@@ -165,6 +166,10 @@ def inspect_pack(pack):
             for projection in enumerate(episode_keys(h)):
                 episodes[projection] = t["family"]
             public_labels.update(required(key, gold))
+            # Each released single-event control also labels a searchable record.
+            public_labels.update(
+                event_key(mark["control_text"]) for mark in bench.evidence(gold)
+            )
 
     tasks = pack / "tasks"
     if tasks.is_symlink() or not tasks.is_dir():
