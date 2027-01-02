@@ -106,6 +106,11 @@ def _is_exact_int(value: Any) -> bool:
     return type(value) is int
 
 
+def _tool_call_id(value: Any) -> str:
+    """Treat non-string IDs as missing so they cannot alias a receipt's string ID."""
+    return value if isinstance(value, str) else ""
+
+
 def _is_safe_relative_path(value: Any) -> bool:
     if not isinstance(value, str):
         return False
@@ -666,7 +671,7 @@ def validate_record(
                 if not isinstance(fn, dict):
                     errs.append(f"bad_tool_function_type@{idx}:{tc_idx}")
                     continue
-                tid = str(tc.get("id") or "")
+                tid = _tool_call_id(tc.get("id"))
                 tname = str(fn.get("name") or "")
                 if not tid:
                     errs.append(f"missing_tool_call_id@{idx}")
@@ -701,7 +706,7 @@ def validate_record(
                             "script_sha256": sha256_bytes(script.encode("utf-8")),
                         }
         elif role == "tool":
-            tid = str(m.get("tool_call_id") or "")
+            tid = _tool_call_id(m.get("tool_call_id"))
             if tid not in pending_ids:
                 errs.append(f"orphan_tool_call_id@{idx}:{tid}")
             else:
@@ -877,7 +882,7 @@ def export_canonical(
                         fn = dict(raw_fn)
                         if not isinstance(fn.get("arguments"), str):
                             fn["arguments"] = json.dumps(fn.get("arguments") or {}, ensure_ascii=False)
-                        norm_tcs.append({"id": str(tc.get("id") or ""), "type": "function", "function": fn})
+                        norm_tcs.append({"id": tc.get("id"), "type": "function", "function": fn})
                     mm["tool_calls"] = norm_tcs
                 msgs_out.append(mm)
             if system_prompt is not None:
