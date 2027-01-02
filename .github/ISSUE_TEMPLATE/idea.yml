@@ -1,0 +1,38 @@
+name: Share a decision in three questions / 三问选题
+description: Suggest a fictional handoff. No code or dataset needed. / 只需一个虚构场景。
+title: "[Idea] "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        This issue is public. Invent every detail, including the title. Leave private sources and held-out answers offline.
+        这是公开讨论。标题和正文都用虚构细节，请勿贴真实对话、截图、身份、密钥或留出题答案。
+        [Example / 参考示例](https://github.com/loopx-project/LoopX-SessionBench/blob/main/docs/FIRST_HANDOFF.md#idea)
+  - type: textarea
+    id: task
+    attributes:
+      label: What must be done now? / 今天要做什么？
+      description: Name the constraint and two possible actions. / 给出限制和两种可选行动。
+    validations:
+      required: true
+  - type: textarea
+    id: fact
+    attributes:
+      label: Which earlier fact determines the action? / 哪条旧信息决定行动？
+      description: Say what happened and what you would do. / 写清过去的事实和据此应做的事。
+    validations:
+      required: true
+  - type: textarea
+    id: reversal
+    attributes:
+      label: Change only that fact. What should change now? / 只改这条信息，今天的行动怎么变？
+      description: Keep the current request fixed. / 其他条件和当前请求都保持不变。
+    validations:
+      required: true
+  - type: checkboxes
+    id: disclosure
+    attributes:
+      label: Rights and privacy
+      options:
+        - label: I can publish this synthetic description under Apache-2.0. It contains no private or identifying material.
+          required: true
