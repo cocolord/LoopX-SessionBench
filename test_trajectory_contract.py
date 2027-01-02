@@ -134,6 +134,20 @@ class TrajectoryContractTests(unittest.TestCase):
         self.assertIn("non_unique_gate_tool_call_id", errs)
         self.assertIn("non_unique_submission_tool_call_id", errs)
 
+    def test_receipt_digests_reject_a_trailing_newline(self) -> None:
+        good = _load_fixture("valid_native_canonical.json")[0]
+        self.assertEqual(tc.validate_record(good), [])
+        for receipt in ("gate", "submission"):
+            with self.subTest(receipt=receipt):
+                bad = copy.deepcopy(good)
+                bad["verification"][receipt]["sha256"] += "\n"
+                error = f"bad_{receipt}_sha256"
+                self.assertEqual(tc.validate_record(bad), [error])
+
+                accepted, rejected = tc.export_canonical([bad, good])
+                self.assertEqual(accepted, [good])
+                self.assertEqual([(r["index"], r["errors"]) for r in rejected], [(0, [error])])
+
     def test_receipts_require_exact_string_tool_call_ids(self) -> None:
         for value in (7, True, ["x"], {"id": 7}):
             with self.subTest(value=value):

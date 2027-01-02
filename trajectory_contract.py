@@ -57,7 +57,7 @@ TOKEN_ACCOUNTING_INT_KEYS = (
     "total_tokens",
 )
 TOKEN_ACCOUNTING_STATUSES = ("measured", "incomplete", "unavailable")
-SHA256_HEX_RE = re.compile(r"^[0-9a-f]{64}$")
+SHA256_HEX_RE = re.compile(r"^[0-9a-f]{64}\Z")
 ENV_ASSIGN_RE = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*=")
 NON_EXEC_BUILTINS = {"echo", "printf", ":", "true", "false"}
 PYTHON_RUNNERS = {"python", "python3"}
