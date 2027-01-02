@@ -8,6 +8,7 @@ import subprocess
 import sys
 import tempfile
 import time
+from urllib.parse import quote
 from xml.etree import ElementTree
 
 
@@ -120,10 +121,17 @@ def leased_preparation(sandbox, observed):
         "leased context crosses claim transfer, durable adoption and current execution readback",
         "leased preparation requires exact proof; context cannot inject operational proof",
     )
+    # The seeded lease expires on 2027-01-01. Keep the September 2026
+    # negative fixture expired. Only the Node tests see this Date clock.
+    clock = (
+        'import {mock} from "node:test";'
+        'mock.timers.enable({apis:["Date"], now:Date.parse("2026-12-01T00:00:00Z")});'
+    )
     run = run_check(
         "policy",
         [
-            "node", "--test", "--test-reporter=junit", "--test-name-pattern", "|".join(names),
+            "node", "--import=data:text/javascript," + quote(clock, safe=""),
+            "--test", "--test-reporter=junit", "--test-name-pattern", "|".join(names),
             "tests/control_plane_ts/leased_continuation.test.ts",
         ],
         capture_output=True,

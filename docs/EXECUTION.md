@@ -28,6 +28,10 @@ The source must also be able to reproduce the failure after preparing a leased h
 
 中文说明　任务有租约时，来源会话也要能复现故障。两种存储都要检查当前来源身份、目标和任务。租约检查只使用提交本身在命令行给出的入口作对照，验证器另行核对每次命令行结果与历史要求。撤掉执行凭据、指定其他接收人或缺少产物时，复现命令应消失。恢复原条件后，命令应再次出现，任务状态保持不变。
 
+The four Node lease checks run with `Date` fixed at 2026-12-01 00:00 UTC. The seeded lease expires on 2027-01-01 and the expired control ended in September 2026. Replay must preserve that distinction. Process timeouts and elapsed costs still use real time. Re-export and freeze a new panel before comparing runs. Keep earlier results with their original verifier. A failed reference on an expired fixture cannot establish solver failure.
+
+中文说明　四项 Node 租约检查将日期固定在 2026 年 12 月 1 日零时（UTC）。此时正常租约尚未到期，9 月失效的对照租约已经过期。进程超时和耗时仍按实际时间计算。重新导出并冻结整组题目后再比较，旧成绩保留在原验证器下。若测试租约过期导致参考实现也不通过，该次结果无法证明解题方失败。
+
 A correct recipe can still accompany a broken prepare operation. After pytest, the adoption verifier runs two pinned upstream scenarios on both file and SQLite stores. With valid proof, preparation and replay must work. The new owner must be able to adopt and continue after an explicit transfer. Missing, stale or released proof must leave the state unchanged and produce no prepare receipt. The policy check requires all four distinct Node test results before comparing the recipe. Its time is included in `policy_ms`. Re-export all pairs together because the shared verifier has changed. Keep earlier scores under their original fixture digests.
 
 中文说明　交接题在检查复现命令之前，还会在文件和 SQLite 两种后端运行原有的租约测试。用户缺少有效凭据时，准备交接不得修改状态或写入准备回执。凭据有效时，准备交接和重放都应成功。完成授权转交后，接收方应能接手并继续工作。两种后端的正反两项测试都必须通过。耗时计入 `policy_ms`。共用核验脚本已更新，请重新导出整组题目，按原题包摘要保留旧成绩。
