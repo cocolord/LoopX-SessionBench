@@ -3,6 +3,7 @@
 import argparse
 import hashlib
 import json
+import os
 from pathlib import Path
 import re
 import secrets
@@ -31,6 +32,7 @@ def git(*args):
     result = subprocess.run(
         ["git", "--no-replace-objects", *args],
         cwd=bench.ROOT,
+        env={**os.environ, "GIT_NO_LAZY_FETCH": "1"},
         capture_output=True,
         check=False,
     )
@@ -38,11 +40,47 @@ def git(*args):
     return result.stdout
 
 
+class IncompatibleCase(ValueError):
+    """The local blobs were available but failed the current data contract."""
+
+
+def published_versions(tips):
+    """One reproducible reference per (slug, tree) across all reachable parents."""
+    pins = sorted(set(tips))
+    bench.require(pins, "provide a public commit")
+    bench.require(
+        git("rev-parse", "--is-shallow-repository").strip() == b"false",
+        "public history requires a full clone",
+    )
+    for tip in pins:
+        require_commit(tip)
+    commits = git("rev-list", "--full-history", *pins, "--", "tasks")
+    versions = {}
+    for head in sorted(commits.decode().splitlines()):
+        entries = git("ls-tree", "-z", head, "--", "tasks/")
+        for entry in entries.split(b"\0"):
+            if not entry:
+                continue
+            meta, path = entry.decode().split("\t", 1)
+            _, kind, oid = meta.split()
+            if kind != "tree":
+                continue  # e.g. tasks/INDEX.md
+            slug = path.removeprefix("tasks/")
+            bench.location(slug)
+            versions.setdefault((slug, oid), f"{head}:{slug}")
+    bench.require(versions, "no published task versions")
+    return sorted(versions.values())
+
+
+def require_commit(head):
+    bench.require(re.fullmatch("[a-f0-9]{40}", head), "expected full commit ID")
+    bench.require(git("cat-file", "-t", head).strip() == b"commit", "expected commit")
+
+
 def read_case(head, slug):
     """Use only the four regular data blobs. Never check out the proposed runner."""
-    bench.require(re.fullmatch("[a-f0-9]{40}", head), "expected full commit ID")
+    require_commit(head)
     bench.location(slug)
-    bench.require(git("cat-file", "-t", head).strip() == b"commit", "expected commit")
     tree = git("ls-tree", "-z", f"{head}:tasks/{slug}")
     with tempfile.TemporaryDirectory() as tmp:
         root = Path(tmp)
@@ -56,7 +94,10 @@ def read_case(head, slug):
                 "expected four regular data files",
             )
             (folder / name).write_bytes(git("cat-file", "blob", oid))
-        return bench.load(slug, root=root)
+        try:
+            return bench.load(slug, root=root)
+        except ValueError as exc:
+            raise IncompatibleCase(str(exc)) from exc
 
 
 def worksheet(head, slug, claim, *, omit_events=False):
