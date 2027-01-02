@@ -620,6 +620,48 @@ class External(unittest.TestCase):
                     else:
                         self.assertEqual(len(private_pack.verify(self.pack)[0]), 2)
 
+    def test_public_control_events_are_searchable_even_without_originals(self):
+        west = self.pack / "tasks" / "west"
+        permit = "bridge permit cleared on Tuesday"
+        inspection = "bridge inspected span west"
+        judgment = json.loads((west / "judgment.json").read_text())
+        link = dict(
+            seq=3,
+            span="cleared on Tuesday",
+            control_text="bridge permit pending",
+            control_accept="check the permit",
+        )
+        bench.write(west / "judgment.json", dict(judgment, links=[link]))
+        with TemporaryDirectory() as d, patch.object(bench, "TASKS", Path(d)):
+            public = shutil.copytree(west, Path(d) / "prior")
+            write_history(
+                public,
+                ["bridge permit withdrawn", "bridge inspected span old"],
+                family="prior",
+            )
+            bench.write(
+                public / "judgment.json",
+                dict(
+                    judgment,
+                    seq=2,
+                    span="inspected span old",
+                    control_text=inspection,
+                    links=[
+                        dict(link, seq=1, span="permit withdrawn", control_text=permit)
+                    ],
+                ),
+            )
+            bench.write(self.pack / "lineage.json", self.lineage())
+            for first in (inspection, "bridge inspected span old"):
+                write_history(
+                    west,
+                    [first, "bridge reopened", "bridge  permit cleared on Tuesday"],
+                )
+                with self.assertRaisesRegex(ValueError, "reused evidence"):
+                    private_pack.verify(self.pack)
+            write_history(west, [inspection, "bridge reopened", "rail " + permit])
+            self.assertEqual(len(private_pack.verify(self.pack)[0]), 2)
+
     def test_common_boilerplate_does_not_establish_reuse(self):
         self.assertFalse(private_pack.single_edit(("a", "a", "b"), ("a", "a", "c")))
         self.assertFalse(private_pack.single_edit(("a", "b"), ("a", "c")))

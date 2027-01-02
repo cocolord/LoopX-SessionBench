@@ -109,8 +109,11 @@ Suppose a public task marks an inspection and another marks a permit.
 A new task needs exactly those two records. A solver can look up both
 texts in the new history even after renumbering and rewriting distractors.
 The pack check rejects a task when **all** its required event texts have
-already been marked anywhere in the public checkout. This includes using
-only a subset of the labels from one public task.
+already appeared at marked positions anywhere in the public checkout.
+Count the original and the published replacement (`control_text`) at
+each position, including linked evidence. A solver can pool these texts
+even if no single public view contains them together. A subset of one
+task's labels can also cover the entire new chain.
 
 Across external families the check still compares complete sets for
 equality. It does not pool hidden labels. Both checks require at least two
@@ -119,8 +122,9 @@ ignoring order and repetition. A shared header alone does not trigger them.
 Recheck both stages and initialize a fresh run after updating the operator.
 
 中文说明　公开题甲标出了检查记录，乙标出了许可。若新题全部依据就是这两条，
-只记住公开标注就可能找齐。现在会合并公开标注检查这种复用。外部题族间仍对比
-整套依据，两种检查均要求至少两条不同的完整事件。请复查两个阶段并初始化新运行。
+只记住公开标注就可能找齐。检查会汇集每个标注位置的原文及公开替换文本
+（`control_text`），包括后续证据。即使两条替换文本从未同时出现在同一视图，
+也能用来查找。外部题族间仍对比整套依据，两种检查均要求至少两条不同的完整事件。请复查两个阶段并初始化新运行。
 单条命中、改写和部分重合仍需人工复核。
 
 Common templates can still trigger these checks.
@@ -215,7 +219,9 @@ Keep the list with the review. `published_cases.refs_sha256` covers the sorted
 unique arguments joined with a newline and no trailing newline.
 
 For each stage, `published_text` looks for every occurrence of a previously
-marked event, matching the entire text after collapsing whitespace. It ignores
+marked original event, matching the entire text after collapsing whitespace.
+This historical probe omits replacements. Check those separately for older
+releases outside the current checkout. The probe ignores
 session names and event numbers. A second probe, `published_span`, searches
 for the exact, case-sensitive quoted spans anywhere inside each event.
 It preserves whitespace. A new log prefix can hide the full event while
@@ -249,7 +255,7 @@ single shift. Check the source lineage separately even when this probe misses.
 
 中文说明　重排编号后，仍可能用旧版公开标注找齐证据。看新题前先固定公开提交和题名，
 逐项传入 `--published-case`。只读数据，不运行旧代码。缺失或不兼容的旧题会报错。
-`published_text` 合并空白后比较整条正文。`published_span` 在记录中逐字查找公开引文，
+`published_text` 合并空白后比较标注原文，旧版本的替换文本需另查。`published_span` 在记录中逐字查找公开引文，
 区分大小写，保留空白。带时间戳的副本如果还换了行，前两项都可能漏检。
 `published_span_collapsed` 分别合并引文和单条记录内的空白，仍区分大小写，不跨记录拼接。
 代码缩进可能影响含义，需人工复核。每项检查单独按位置去重，超过五处单列且不得分。
