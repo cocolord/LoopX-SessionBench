@@ -42,11 +42,18 @@ def check_gate(gate, key):
     return gate["target"] == key["target"], cited
 
 
+def unique_fields(pairs):
+    obj = dict(pairs)
+    if len(obj) != len(pairs):
+        raise ValueError("duplicate JSON field")
+    return obj
+
+
 def read_submission(path, key):
     info = path.lstat()
     if not stat.S_ISREG(info.st_mode) or info.st_size > 2_000_000:
         raise ValueError("invalid submission")
-    obj = json.loads(path.read_bytes())
+    obj = json.loads(path.read_bytes(), object_pairs_hook=unique_fields)
     if not isinstance(obj, dict) or obj.keys() != {"files", "gate"}:
         raise ValueError("expected a single submission")
     files = obj["files"]
