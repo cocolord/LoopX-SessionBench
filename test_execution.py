@@ -8,6 +8,7 @@ import os
 from pathlib import Path
 import re
 import runpy
+import shutil
 import subprocess
 import tarfile
 import tempfile
@@ -388,6 +389,34 @@ class Delivery(unittest.TestCase):
                 self.assertFalse(check_policy(key, [report("file-loopx.cli", *seen)], {}))
         with patch.object(verify, "leased_preparation", return_value=False):
             self.assertFalse(check_policy(key, [correct], {}))
+
+    def test_leased_checks_use_fixture_time_for_both_stores(self):
+        # Exercise the actual Node invocation without a LoopX checkout.
+        if not shutil.which("node") or int(subprocess.check_output(
+            ["node", "-p", "process.versions.node.split('.')[0]"]
+        )) < 24:
+            self.skipTest("requires the verifier's Node 24 or later")
+        with tempfile.TemporaryDirectory() as root:
+            suite = Path(root) / "tests/control_plane_ts/leased_continuation.test.ts"
+            suite.parent.mkdir(parents=True)
+            suite.write_text("""
+import test from "node:test";
+import assert from "node:assert/strict";
+for (const store of ["file", "sqlite"]) {
+  for (const name of [
+    "leased context crosses claim transfer, durable adoption and current execution readback",
+    "leased preparation requires exact proof; context cannot inject operational proof",
+  ]) {
+    test(store + ": " + name, () => {
+      assert.equal(new Date().toISOString(), "2026-12-01T00:00:00.000Z");
+      assert.ok(Date.now() >= Date.parse("2026-09-01T00:20:00Z"));
+      assert.ok(Date.now() < Date.parse("2027-01-01T00:00:00Z"));
+    });
+  }
+}
+""")
+            sandbox = dict(cwd=root, env={"PATH": os.environ["PATH"], "HOME": root})
+            self.assertTrue(verify.leased_preparation(sandbox, "sqlite-loopx.cli"))
 
     def test_leased_preparation_requires_both_store_checks(self):
         name = "leased preparation requires exact proof; context cannot inject operational proof"
