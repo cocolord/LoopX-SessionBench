@@ -252,6 +252,9 @@ class Delivery(unittest.TestCase):
             (0, complete.replace('file="suite.py" ', ''), True, "report"),
             (0, complete.replace("/>", "><skipped/></testcase>", 1), True, "report"),
             (0, complete[:-1], True, "report"),
+            (0, '<?xml version="1.0" encoding="x-unknown"?>' + complete, True, "report"),
+            (0, '<?xml version="1.0" encoding="shift_jis"?>' + complete, True, "report"),
+            (0, '<?xml version="1.0" encoding="UTF-8"?>' + complete, True, "passed"),
             (0, complete, False, "policy"),
             (0, complete, True, "passed"),
         ):
@@ -394,6 +397,12 @@ class Delivery(unittest.TestCase):
         accepted = f'<testcase name="file: {valid}"/><testcase name="sqlite: {valid}"/>'
         complete = accepted + file + sqlite
         sandbox = dict(user=65534, env={"HOME": "/tmp"})
+        for encoding, passed in (("UTF-8", True), ("x-unknown", False), ("shift_jis", False)):
+            xml = f'<?xml version="1.0" encoding="{encoding}"?><testsuites>{complete}</testsuites>'
+            with self.subTest(encoding=encoding), patch.object(verify, "run_check") as run:
+                run.return_value = subprocess.CompletedProcess([], 0, xml.encode())
+                self.assertIs(verify.leased_preparation(sandbox, "sqlite-loopx.cli"), passed)
+
         for exit_code, body, passed in [
             (0, complete, True),
             (1, complete, False),

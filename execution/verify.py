@@ -15,6 +15,9 @@ from xml.etree import ElementTree
 # A test exiting with the same status is still a completed, failed regression.
 TIMEOUT_EXITS = {"pytest": 80, "policy": 81}
 
+# ElementTree can raise LookupError or ValueError for unsupported XML encodings.
+JUNIT_PARSE_ERRORS = (ElementTree.ParseError, LookupError, ValueError)
+
 
 class CheckTimeout(subprocess.TimeoutExpired):
     def __init__(self, stage, cause):
@@ -135,7 +138,7 @@ def leased_preparation(sandbox, observed):
         return False
     try:
         report = ElementTree.fromstring(run.stdout)
-    except ElementTree.ParseError:
+    except JUNIT_PARSE_ERRORS:
         return False
     # Node can exit successfully when the pattern matched no tests.
     checks = list(report.iter("testcase"))
@@ -230,7 +233,7 @@ def exercise(key):
             return dict(result, stage="report")
         try:
             cases = list(ElementTree.parse(report).iter("testcase"))
-        except ElementTree.ParseError:
+        except JUNIT_PARSE_ERRORS:
             return dict(result, stage="report")
         # xunit1 includes the source file. A repeated parameter can preserve
         # the test count while omitting an entire backend.
