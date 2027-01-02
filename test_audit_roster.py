@@ -1,3 +1,4 @@
+import hashlib
 import json
 from pathlib import Path
 import shutil
@@ -73,12 +74,95 @@ class Roster(unittest.TestCase):
             )
         (study / "study.json").write_text(json.dumps(plan))
 
-    def audit(self):
+    def audit(self, **options):
         roster = self.root / "roster.json"
         paths = self.root / "paths.json"
         roster.write_text(json.dumps(self.roster))
         paths.write_text(json.dumps(self.paths))
-        return audit_roster.audit(roster, paths)
+        return audit_roster.audit(roster, paths, **options)
+
+    def design(self):
+        # Construct expectations from the prepared inputs, not the trial records.
+        def sha(path):
+            return hashlib.sha256(path.read_bytes()).hexdigest()
+
+        settings = dict(
+            arm="turn",
+            entry="loopx-planned",
+            model="local",
+            effort="high",
+            workload="fixture",
+            revision="test",
+            fixed_window=True,
+        )
+        return dict(
+            grid={
+                label: dict(
+                    slot=dict(arm="turn", entry="loopx-planned", repeat=i, seconds=60),
+                    settings=settings,
+                )
+                for i, label in enumerate(("left", "right"), 1)
+            },
+            inputs=dict(
+                version=(self.root / "seed/version").read_text(),
+                brief=sha(self.root / "brief/instruction.md"),
+                client=sha(autonomous.CLIENT),
+            ),
+            common=dict(
+                protocol=paired.native.PROTOCOL,
+                product="candidate",
+                two_layer=True,
+                runtime=paired.runtime(),
+                views={"a/v": dict(view="view", fixture="fixture")},
+                images={"a/v": "sha256:" + "a" * 64},
+                lineages={"a": "one"},
+                repeats=2,
+                model="solver",
+                effort="high",
+                rates=[2, 1, 4],
+                providers={},
+            ),
+        )
+
+    def test_pin_detects_a_consistent_subset_or_shared_drift(self):
+        pin = audit_roster.design_sha256(self.design())
+        self.paths = dict(reversed(self.paths.items()))
+        self.assertEqual(
+            self.audit(expect_design_sha256=pin), dict(self.audit(), design_sha256=pin)
+        )
+        del self.paths["right"], self.roster["right"]
+        self.assertEqual(self.audit()["assignments"], 1)
+        with self.assertRaisesRegex(ValueError, "predeclared"):
+            self.audit(expect_design_sha256=pin)
+        self.add("replacement", 2)
+        for item in self.paths.values():
+            filename = self.root / item["study"] / "study.json"
+            data = json.loads(filename.read_bytes())
+            del data["two_layer"]
+            filename.write_text(json.dumps(data))
+        design = self.design()
+        design["grid"]["replacement"] = design["grid"].pop("right")
+        self.assertEqual(self.audit()["assignments"], 2)
+        with self.assertRaisesRegex(ValueError, "predeclared"):
+            self.audit(expect_design_sha256=audit_roster.design_sha256(design))
+
+    def test_pin_covers_inputs_profiles_and_slot_assignments(self):
+        for field in ("grid", "inputs", "common", "repeat"):
+            design = self.design()
+            if field == "grid":
+                design["grid"]["left"]["settings"]["fixed_window"] = 1
+            elif field == "inputs":
+                design["inputs"]["client"] = "0" * 64
+            elif field == "common":
+                design["common"]["rates"][0] += 1
+            else:
+                left, right = design["grid"].values()
+                left["slot"]["repeat"], right["slot"]["repeat"] = 2, 1
+            with (
+                self.subTest(field=field),
+                self.assertRaisesRegex(ValueError, "predeclared"),
+            ):
+                self.audit(expect_design_sha256=audit_roster.design_sha256(design))
 
     def test_independent_repeats_can_deliver_the_same_file(self):
         self.add("plain", 1, arm="plain", entry="seeded-todo")
