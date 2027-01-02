@@ -205,13 +205,20 @@ def load(name, *, root=None, expected_hashes=None):
     for link in evidence(gold):
         require(link["seq"] <= len(history), "evidence beyond cutoff")
         text = history[link["seq"] - 1]["text"]
-        span = link["span"].casefold()
         require(
-            len(span) >= 10 and link["span"] in text,
+            len(link["span"]) >= 10 and link["span"] in text,
             "mark a verbatim span of 10+ characters",
         )
+        span = link["span"].casefold()
+        folded = text.casefold()
+        # The verbatim match exists. Compare offsets to catch overlapping copies.
         require(
-            sum(r["text"].casefold().count(span) for r in history) == 1,
+            folded.find(span) == folded.rfind(span)
+            and all(
+                span not in r["text"].casefold()
+                for r in history
+                if r["seq"] != link["seq"]
+            ),
             "ambiguous span",
         )
         require(
@@ -220,7 +227,7 @@ def load(name, *, root=None, expected_hashes=None):
             "answer leak",
         )
         require(
-            (query in text.casefold()) == (query in link["control_text"].casefold()),
+            (query in folded) == (query in link["control_text"].casefold()),
             "changed literal matches",
         )
         require(
