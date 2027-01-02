@@ -100,7 +100,9 @@ class PublicTasks(unittest.TestCase):
 
 
 class EvidenceSpans(unittest.TestCase):
-    def load_span(self, span, text, other="route pending"):
+    def load_span(
+        self, span, text, other="route pending", *, separator="\n", ending="\n"
+    ):
         with tempfile.TemporaryDirectory() as tmp:
             folder = Path(tmp) / "route"
             folder.mkdir()
@@ -116,15 +118,34 @@ class EvidenceSpans(unittest.TestCase):
                 dict(seq=1, session="a", kind="note", text=other),
                 dict(seq=2, session="b", kind="tool_result", text="route " + text),
             ]
-            (folder / "history.jsonl").write_text(
-                "".join(json.dumps(row) + "\n" for row in rows)
-            )
+            history = separator.join(json.dumps(row, ensure_ascii=False) for row in rows)
+            (folder / "history.jsonl").write_bytes((history + ending).encode("utf-8"))
             gold = dict(
                 seq=2, span=span, accept="Proceed.", reject="Cancel.",
                 control_text="route unknown", control_accept="Check the map.",
             )
             bench.write(folder / "judgment.json", gold)
             return bench.load(folder.name, root=folder.parent)
+
+    def test_unicode_separators_inside_evidence_are_verbatim(self):
+        span = "north\u2028gate\u2029is\u0085open"
+        for separator, ending in [("\n", "\n"), ("\r\n", "\r\n"), ("\n", "")]:
+            with self.subTest(separator=separator, ending=ending):
+                _, _, history, gold = self.load_span(
+                    span, span, separator=separator, ending=ending
+                )
+                self.assertEqual(history[1]["text"], "route " + span)
+                self.assertTrue(bench.score(history, [2], gold))
+
+    def test_history_requires_one_object_per_physical_line(self):
+        span = "north gate open"
+        for separator, ending in [
+            ("\u2028", "\n"), ("\u2029", "\n"), ("\u0085", "\n"),
+            ("\n\n", "\n"), ("\n", "\n\n"),
+        ]:
+            with self.subTest(separator=separator, ending=ending):
+                with self.assertRaises(json.JSONDecodeError):
+                    self.load_span(span, span, separator=separator, ending=ending)
 
     def test_minimum_length_uses_verbatim_characters(self):
         _, _, history, gold = self.load_span("Straße 420", "Straße 420")
