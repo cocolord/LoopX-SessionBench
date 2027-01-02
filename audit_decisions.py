@@ -99,8 +99,8 @@ def published_evidence(refs, *, incompatible=None):
     return events, controls, spans, backgrounds
 
 
-def shifted_ids(keys, backgrounds):
-    """Infer a single reference and offset without the new labels or handoff."""
+def background_predictions(keys, backgrounds):
+    """Separate a unique alignment from several that predict identical addresses."""
     current = unique_positions(keys)
     votes = Counter(
         (index, current[key] - pos)
@@ -108,15 +108,29 @@ def shifted_ids(keys, backgrounds):
         for key, pos in positions.items()
         if key in current
     )
-    top = votes.most_common(2)
-    if not top or top[0][1] < 2 or (len(top) == 2 and top[0][1] == top[1][1]):
-        return None
-    (index, delta), _ = top[0]
-    marked, _ = backgrounds[index]
-    shifted = {pos + delta for pos in marked}
-    if all(1 <= pos <= len(keys) for pos in shifted):
-        return shifted
-    return None
+    best = max(votes.values(), default=0)
+    if best < 2:
+        return None, None
+    prediction = None
+    tied = False
+    for (index, delta), count in votes.items():
+        if count != best:
+            continue
+        marked, _ = backgrounds[index]
+        shifted = {pos + delta for pos in marked}
+        if not all(1 <= pos <= len(keys) for pos in shifted):
+            return None, None
+        if prediction is not None:
+            if prediction != shifted:
+                return None, None
+            tied = True
+        prediction = shifted
+    return (None, prediction) if tied else (prediction, None)
+
+
+def shifted_ids(keys, backgrounds):
+    """Keep the original unique-winner probe for standalone callers."""
+    return background_predictions(keys, backgrounds)[0]
 
 
 def reference_summary(refs):
@@ -165,6 +179,7 @@ def audit_pack(pack, *, published=(), tips=()):
                 "published_span",
                 "published_span_collapsed",
                 "published_background",
+                "published_background_tie",
             ):
                 hits[name] = set()
                 counts[name] = dict(attempted=0, exact=0, complete=0, overflow=0)
@@ -176,7 +191,10 @@ def audit_pack(pack, *, published=(), tips=()):
             }
             if refs:
                 keys = private_pack.event_keys(history)
-                predictions["published_background"] = shifted_ids(keys, backgrounds)
+                (
+                    predictions["published_background"],
+                    predictions["published_background_tie"],
+                ) = background_predictions(keys, backgrounds)
                 matches = {i for i, key in enumerate(keys, 1) if key in events}
                 replacements = {i for i, key in enumerate(keys, 1) if key in controls}
                 predictions["published_text"] = matches or None

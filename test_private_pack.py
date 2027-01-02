@@ -92,6 +92,9 @@ class External(unittest.TestCase):
                     overflow=0,
                 ),
             )
+            self.assertEqual(
+                report["stages"][stage].pop("published_background_tie")["attempted"], 0
+            )
             control = report["stages"][stage].pop("published_control")
             self.assertEqual(control["attempted"], 0)
             for probe in (
@@ -296,6 +299,49 @@ class External(unittest.TestCase):
             ),
         )
         self.assertNotIn("opened", json.dumps(report))
+
+    def test_tied_public_versions_do_not_hide_a_shared_prediction(self):
+        prior = (
+            "", {},
+            [{"text": s} for s in ("bridge opened", "old check", "closed")],
+            {"seq": 2, "span": "old check", "control_text": "hold"},
+        )
+        for name, texts, seq in (
+            ("east", ["bridge opened", "new", "closed", "bridge inspected span east"], 4),
+            ("west", ["intro", "bridge opened", "bridge inspected span west", "closed"], 3),
+        ):
+            folder = self.pack / "tasks" / name
+            write_history(folder, texts)
+            key = folder / "judgment.json"
+            bench.write(key, dict(json.loads(key.read_text()), seq=seq))
+        with patch("case_review.read_case", return_value=prior):
+            report = audit_decisions.audit_pack(
+                self.pack, published=[c * 40 + ":prior" for c in "ab"]
+            )
+        for stage, exact in (("checkpoint", 0), ("final", 1)):
+            row = report["stages"][stage]
+            self.assertEqual(row["published_background"]["attempted"], 0)
+            self.assertEqual(
+                row["published_background_tie"],
+                dict(attempted=1, exact=exact, complete=exact,
+                     families_with_complete=exact, overflow=0),
+            )
+        self.assertNotIn("opened", json.dumps(report))
+
+    def test_all_strongest_offsets_must_agree_without_trimming(self):
+        probe = audit_decisions.background_predictions
+        keys = ("a", "b", "c", "d", "e")
+        left = ({1, 3}, {"b": 2, "d": 4})
+        right = ({2, 4}, {"b": 3, "d": 5})
+        weak = ({3}, {"d": 4})
+        self.assertEqual(probe(keys, [left, weak]), ({1, 3}, None))
+        self.assertEqual(probe(keys, [left, right, weak]), (None, {1, 3}))
+        self.assertIsNone(audit_decisions.shifted_ids(keys, [left, right]))
+        self.assertEqual(probe(keys, [weak, weak]), (None, None))
+        for marks in ({1}, {1, 5}, {1, 3, 6}):
+            conflict = (marks, left[1])
+            for refs in ([left, right, conflict], [conflict, right, left]):
+                self.assertEqual(probe(keys, refs), (None, None))
 
     def test_background_abstains_on_ambiguous_or_partial_alignment(self):
         prior = ("a", "b", "c", "d", "e")

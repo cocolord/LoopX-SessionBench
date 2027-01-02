@@ -289,8 +289,15 @@ occurs once in each history votes for a public case and a position shift.
 It uses the same whitespace normalization as `published_text`. A unique winner
 with at least two votes shifts **all** its marked positions. For example, if
 two logs move from 3 and 9 to 7 and 13, a mark at 5 predicts position 9.
-Ties, weaker support or any position outside the history yield no attempt.
-The probe uses the same five-position budget and reports only totals.
+This probe abstains on ties, weaker support or any position outside the history.
+
+A separate `published_background_tie` probe handles a tied lead. Two published
+versions may have identical logs but different instructions. Both would predict
+position 9 in the example above. Count one attempt only if **every** highest
+scoring alignment has at least two votes and predicts exactly the same complete
+set of in-range positions. A third leader predicting 9 and 12 rules out the
+attempt. Neither probe consults the target labels to resolve a tie.
+Both probes use the same five-position budget and report only totals.
 Common setup logs can agree by accident. Edits between marks can break a
 single shift. Check the source lineage separately even when this probe misses.
 
@@ -306,6 +313,9 @@ single shift. Check the source lineage separately even when this probe misses.
 另列 `published_background`。即使改写所有关键证据，未标注的背景日志仍可能暴露位置。
 按整条正文合并空白后，只用两份历史中各出现一次的公开非标注记录，按公开题和位置偏移投票。
 唯一最高票且至少两票时，整体平移该题的全部标注。并列、票数不足或任一位置越界都不作答。
+仅在最高票并列时另查 `published_background_tie`。例如两版题面不同，日志相同，
+都预测第 9 条，仍可暴露位置。所有并列第一的对齐都至少两票，且平移后完整的位置集合相同、
+全部在界内，才记一次尝试。若第三个并列者预测第 9 和 12 条，整组弃答。两项均不以新题答案裁决。
 同样限五处，只报汇总。中途插入记录可能使统一偏移失效。各项检查与题面猜号分别报告，不能相加。
 模板重合需要排查，改写、翻译和清单外的版本仍需核实来源。
 
