@@ -175,7 +175,7 @@ def load(name, *, root=None, expected_hashes=None):
         p = folder / file
         require(not p.is_symlink() and p.is_file(), "expected regular files")
         if expected_hashes is None:
-            return p.read_text(encoding="utf-8").strip()
+            return p.read_text(encoding="utf-8")
         raw = p.read_bytes()
         require(
             hashlib.sha256(raw).digest() == expected_hashes[file],
@@ -183,15 +183,16 @@ def load(name, *, root=None, expected_hashes=None):
         )
         # Decode the exact bytes checked above, including universal newlines.
         with io.TextIOWrapper(io.BytesIO(raw), encoding="utf-8") as stream:
-            return stream.read().strip()
+            return stream.read()
 
-    ask = read("instruction.md")
+    ask = read("instruction.md").strip()
     require(ask and not PRIVATE.search(ask), "missing or sensitive instruction")
-    task = metadata(read("task.json"))
+    task = metadata(read("task.json").strip())
     require(NAME.fullmatch(task["family"]), "family must be a slug")
-    gold = judgment(read("judgment.json"))
+    gold = judgment(read("judgment.json").strip())
     history = []
-    for i, line in enumerate(read("history.jsonl").splitlines(), 1):
+    # Both readers normalize newlines. Unicode separators can be JSON string data.
+    for i, line in enumerate(io.StringIO(read("history.jsonl")), 1):
         row = record(line, {"seq", "session", "kind", "text"})
         require(row["seq"] == i, f"expected sequence {i}")
         require(
